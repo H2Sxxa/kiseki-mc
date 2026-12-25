@@ -99,9 +99,10 @@ void main() {
         // Blend from vivid colored energy body into blazing white-hot plasma center
         vec3 beam_rgb = mix(sheath_rgb * (outer_bloom * 0.95 + body_solid * 0.85), vec3(1.35), core_solid);
         vec3 out_rgb = (beam_rgb + vec3(flare)) * cap_mod * vis;
-        // Balanced radiant alpha: solid enough at center to hide terrain, light enough at
-        // mid/outer sheath so overlapping lasers add light brightly instead of turning muddy!
-        float out_alpha = clamp((core_solid * 0.65 + body_solid * 0.22) * edge_feather * vis, 0.0, 0.70);
+        // Keep colored outer sheath purely additive (`alpha = 0`) so overlapping lasers never
+        // darken missing RGB channels on top of a white beam, while the white-hot core keeps
+        // enough opacity to read crisply against bright daytime skies.
+        float out_alpha = clamp(core_solid * 0.55 * edge_feather * vis, 0.0, 0.55);
         if (max(out_alpha, max(out_rgb.r, max(out_rgb.g, out_rgb.b))) <= 0.003) {
             discard;
         }

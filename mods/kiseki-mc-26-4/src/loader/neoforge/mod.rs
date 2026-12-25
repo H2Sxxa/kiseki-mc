@@ -16,7 +16,7 @@ use mocha_jvm::{JvmObject, mocha_class, mocha_class_impl};
 use neoforge_26_4_sys::net::neoforged::bus::api::SubscribeEvent;
 use neoforge_26_4_sys::net::neoforged::fml::common::{EventBusSubscriber, Mod};
 use neoforge_26_4_sys::net::neoforged::neoforge::client::event::{
-    RenderLevelStageEvent, RenderLevelStageEvent_AfterWeather,
+    RenderLevelStageEvent, RenderLevelStageEvent_AfterTranslucentParticles,
 };
 use neoforge_26_4_sys::net::neoforged::neoforge::event::RegisterCommandsEvent;
 use neoforge_26_4_sys::net::neoforged::neoforge::event::level::block::BreakBlockEvent;
@@ -162,13 +162,14 @@ impl KisekiClientEvents {
         priority: None,
         receiveCanceled: None,
     })]
-    pub fn on_render_level(event: RenderLevelStageEvent_AfterWeather) {
+    pub fn on_render_level(event: RenderLevelStageEvent_AfterTranslucentParticles) {
         if KisekiSharedState::enabled() {
             if KisekiSharedState::client_active_casts() > 0 {
                 let base_ev: RenderLevelStageEvent = event.cast::<RenderLevelStageEvent>();
                 let level_state: LevelRenderState =
                     RenderLevelStageEvent::getLevelRenderState(base_ev);
-                let pass: RenderPass = RenderLevelStageEvent_AfterWeather::getRenderPass(event);
+                let pass: RenderPass =
+                    RenderLevelStageEvent_AfterTranslucentParticles::getRenderPass(event);
                 let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
                 let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
                 KisekiRenderBridge::render_into_pass(level_state, pass, mv_mat);

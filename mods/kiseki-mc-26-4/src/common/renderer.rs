@@ -310,7 +310,7 @@ impl KisekiRenderBridge {
         fsh_path: String,
         mesh_vfmt: VertexFormat,
         inst_vfmt: VertexFormat,
-        write_depth: bool,
+        blend: BlendFunction,
     ) -> RenderPipeline {
         let snippet: RenderPipeline_Snippet = RenderPipelines::MATRICES_FOG_SNIPPET();
         let snippets: Array<RenderPipeline_Snippet> = Array::<RenderPipeline_Snippet>::new(1i32);
@@ -331,11 +331,10 @@ impl KisekiRenderBridge {
         let _b5: RenderPipeline_Builder =
             RenderPipeline_Builder::withPrimitiveTopology(b, PrimitiveTopology::TRIANGLES());
         let _b6: RenderPipeline_Builder = RenderPipeline_Builder::withCull(b, false);
-        let ct: ColorTargetState =
-            ColorTargetState::new(BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA());
+        let ct: ColorTargetState = ColorTargetState::new(blend);
         let _b7: RenderPipeline_Builder = RenderPipeline_Builder::withColorTargetState_1(b, ct);
         let ds: DepthStencilState =
-            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), write_depth);
+            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), false);
         let _b8: RenderPipeline_Builder = RenderPipeline_Builder::withDepthStencilState(b, ds);
         let pipe: RenderPipeline = RenderPipeline_Builder::build(b);
         pipe
@@ -401,7 +400,7 @@ impl KisekiRenderBridge {
             "core/kiseki_mesh_core",
             mesh_vfmt,
             inst_vfmt,
-            true,
+            BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA(),
         );
         let shell_p: RenderPipeline = Self::build_instanced_pipeline(
             "pipeline/kiseki_mesh_shell",
@@ -409,7 +408,7 @@ impl KisekiRenderBridge {
             "core/kiseki_mesh_shell",
             mesh_vfmt,
             inst_vfmt,
-            false,
+            BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA(),
         );
         let bloom_p: RenderPipeline = Self::build_instanced_pipeline(
             "pipeline/kiseki_mesh_bloom",
@@ -417,7 +416,7 @@ impl KisekiRenderBridge {
             "core/kiseki_mesh_bloom",
             mesh_vfmt,
             inst_vfmt,
-            false,
+            BlendFunction::ADDITIVE(),
         );
         let bb_p: RenderPipeline = Self::build_billboard_pipeline();
 
