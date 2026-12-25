@@ -7,7 +7,6 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use crate::common::commands::TypedHandleExt;
 use kiseki_mc_api::Vec3;
 use kiseki_mc_api::billboard::camera_from_basis;
 use kiseki_mc_api::mesh3d::{FramePackerScratch, static_mesh_library};
