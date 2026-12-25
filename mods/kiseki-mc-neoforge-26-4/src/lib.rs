@@ -6,6 +6,7 @@
 
 pub mod combat;
 pub mod commands;
+pub mod fabric;
 pub mod network;
 pub mod renderer;
 

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "kiseki",
+  "version": "0.1.0",
+  "name": "Kiseki Danmaku Engine",
+  "description": "High-performance 3D analytical danmaku library mod powered by the Rust Kiseki kernel and RenderPearl hardware instancing.",
+  "authors": ["H2Sxxa"],
+  "license": "MIT OR Apache-2.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.kiseki.mc.fabric.KisekiFabricMod"
+    ],
+    "client": [
+      "dev.kiseki.mc.fabric.KisekiFabricClientMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "fabric-api": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
+  }
+}

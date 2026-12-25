@@ -306,6 +306,10 @@ pub struct KisekiCommandRegistrar;
 impl KisekiCommandRegistrar {
     pub fn register(event: RegisterCommandsEvent) {
         let dispatcher: CommandDispatcher = RegisterCommandsEvent::getDispatcher(event);
+        Self::register_dispatcher(dispatcher);
+    }
+
+    pub fn register_dispatcher(dispatcher: CommandDispatcher) {
         let root: LiteralArgumentBuilder = Commands::literal("kiseki");
         let root_ab: ArgumentBuilder = root.cast::<ArgumentBuilder>();
 

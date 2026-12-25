@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "bindings/mc-26-4-neoforge-sys",
+    "bindings/mc-26-4-fabric-sys",
     "crates/kiseki-mc-core",
     "crates/kiseki-mc-api",
     "mods/kiseki-mc-neoforge-26-4",

@@ -24,7 +24,8 @@
 
 - **10 种 3D 雕刻弹幕网格 + 体积光束**：`orb`、`orb_glow`、`star_5`、`diamond`、`energy_ring`、`sparkle_4`、`beam_rainbow`、`beam_laser`、`beam_solid`、`rice`、`amulet`、`butterfly`、`heart`、`crescent`，方向性弹幕自动沿 3D 瞬时速度切线对齐。
 - **弹幕碰撞策略（`hit: despawn | pierce | none`）**：激光默认穿透不消弹，蓄力光环/预警线跳过碰撞零开销，普通弹幕命中实体或实心墙体自动消弹。
-- **原生多维度与独立服务端隔离**：每个 `ServerLevel`（主世界、下界、末地及任意模组维度）独立运行仿真、体素快照与维度广播；渲染事件严格隔离在 `Dist.CLIENT`，独立服务端安全加载。
+- **NeoForge + Fabric 26.4 单包双端通用 JAR**：同一个通用 JAR 同时内置 `META-INF/neoforge.mods.toml` 与 `fabric.mod.json`，共享同一套 Rust 内核、3D 着色器与 5 平台原生库，无需分加载器下载。
+- **原生多维度与独立服务端隔离**：每个 `ServerLevel`（主世界、下界、末地及任意模组维度）独立运行仿真、体素快照与维度广播；渲染事件严格隔离在 `Dist.CLIENT` / `ClientModInitializer`，独立服务端安全加载。
 - **跨加载器 Java Modder API（`dev.kiseki.api.*`）**：无需依赖 NeoForge/Fabric API，用标准 Java Lambda 即可施法并监听全部 5 个玩法事件。
 
 ---

@@ -472,6 +472,17 @@ impl KisekiRenderBridge {
     pub fn on_render_level(event: RenderLevelStageEvent_AfterWeather) {
         let base_ev: RenderLevelStageEvent = event.cast::<RenderLevelStageEvent>();
         let level_state: LevelRenderState = RenderLevelStageEvent::getLevelRenderState(base_ev);
+        let pass: RenderPass = RenderLevelStageEvent_AfterWeather::getRenderPass(event);
+        let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
+        let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
+        Self::render_into_pass(level_state, pass, mv_mat);
+    }
+
+    pub fn render_into_pass(
+        level_state: LevelRenderState,
+        pass: RenderPass,
+        mv_mat: Matrix4f,
+    ) {
         let cam: CameraRenderState = LevelRenderState::cameraRenderState(level_state);
         let pos: McVec3 = CameraRenderState::pos(cam);
         let orient: Quaternionf = CameraRenderState::orientation(cam);
@@ -501,11 +512,8 @@ impl KisekiRenderBridge {
 
         let encoder: CommandEncoder = GpuDevice::createCommandEncoder(device);
         let transient: TransientMemory = CommandEncoder::transientMemory(encoder);
-        let pass: RenderPass = RenderLevelStageEvent_AfterWeather::getRenderPass(event);
         let subpass: RenderPassLayout_Subpass = RenderPass::activeSubpass(pass);
 
-        let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
-        let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
         let dyn_u: DynamicGpuData = RenderSystem::getDynamicUniforms();
         let transform_slice: GpuBufferSlice = DynamicGpuData::writeTransform(dyn_u, mv_mat);
 

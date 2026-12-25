@@ -24,7 +24,8 @@ Cast **tens of thousands of glowing 3D bullets, volumetric rainbow lasers, star 
 
 - **10 Sculpted 3D Bullet Meshes + Volumetric Beams**: `orb`, `orb_glow`, `star_5`, `diamond`, `energy_ring`, `sparkle_4`, `beam_rainbow`, `beam_laser`, `beam_solid`, `rice`, `amulet`, `butterfly`, `heart`, `crescent` — directional bullets orient nose-first along their 3D velocity tangent.
 - **Per-Shot Hit Policies (`hit: despawn | pierce | none`)**: Beams pierce cleanly without vanishing on first contact, decorative charge rings skip collision with zero CPU cost, and normal bullets despawn on entity or solid wall impact.
-- **Full Multi-Dimension & Dedicated Server Support**: Every `ServerLevel` (Overworld, Nether, End, modded dimensions) runs its own isolated simulation, voxel terrain snapshot, and dimension-scoped `kiseki:sync` broadcast. Client rendering lives strictly under `Dist.CLIENT`.
+- **Universal NeoForge + Fabric 26.4 Single JAR**: Ships both `META-INF/neoforge.mods.toml` and `fabric.mod.json` inside one universal JAR sharing the exact same Rust kernel, 3D shaders, and 5-platform native libraries.
+- **Full Multi-Dimension & Dedicated Server Support**: Every `ServerLevel` (Overworld, Nether, End, modded dimensions) runs its own isolated simulation, voxel terrain snapshot, and dimension-scoped `kiseki:sync` broadcast. Client rendering lives strictly under `Dist.CLIENT` / `ClientModInitializer`.
 - **Loader-Agnostic Java Modder API (`dev.kiseki.api.*`)**: Cast spells and subscribe to all 5 gameplay events with plain Java lambdas — zero NeoForge/Fabric coupling required.
 
 ---
