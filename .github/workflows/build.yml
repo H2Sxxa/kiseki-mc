@@ -57,7 +57,7 @@ jobs:
         working-directory: kiseki-mc
         env:
           RUSTFLAGS: --cfg mocha_runtime
-        run: cargo check -p kiseki-mc-neoforge-26-4 --release
+        run: cargo check -p kiseki-mc-26-4 --release
 
       - name: Run kiseki-mc-core tests
         working-directory: kiseki-mc
@@ -70,7 +70,7 @@ jobs:
       - name: Smoke pack JAR (PR)
         if: github.event_name == 'pull_request'
         working-directory: kiseki-mc
-        run: ../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release -o target/kiseki-mc-neoforge-26.4-linux-x86_64.jar
+        run: ../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release -o target/kiseki-mc-26.4-linux-x86_64.jar
 
   build-natives:
     name: Build Native (${{ matrix.platform }})
@@ -83,19 +83,19 @@ jobs:
           - platform: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            lib_name: kiseki_mc_neoforge_26_4.dll
+            lib_name: kiseki_mc_26_4.dll
           - platform: linux-aarch64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            lib_name: libkiseki_mc_neoforge_26_4.so
+            lib_name: libkiseki_mc_26_4.so
           - platform: macos-aarch64
             os: macos-latest
             target: aarch64-apple-darwin
-            lib_name: libkiseki_mc_neoforge_26_4.dylib
+            lib_name: libkiseki_mc_26_4.dylib
           - platform: macos-x86_64
             os: macos-latest
             target: x86_64-apple-darwin
-            lib_name: libkiseki_mc_neoforge_26_4.dylib
+            lib_name: libkiseki_mc_26_4.dylib
     steps:
       - name: Checkout kiseki-mc
         uses: actions/checkout@v6
@@ -133,7 +133,7 @@ jobs:
         working-directory: kiseki-mc
         env:
           RUSTFLAGS: --cfg mocha_runtime
-        run: cargo build --release -p kiseki-mc-neoforge-26-4 --target ${{ matrix.target }}
+        run: cargo build --release -p kiseki-mc-26-4 --target ${{ matrix.target }}
 
       - name: Upload native binary
         uses: actions/upload-artifact@v7
@@ -193,30 +193,30 @@ jobs:
       - name: Pack multi-platform universal JAR
         working-directory: kiseki-mc
         run: |
-          ../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release \
-            --native windows-x86_64=../natives/native-windows-x86_64/kiseki_mc_neoforge_26_4.dll \
-            --native linux-aarch64=../natives/native-linux-aarch64/libkiseki_mc_neoforge_26_4.so \
-            --native macos-aarch64=../natives/native-macos-aarch64/libkiseki_mc_neoforge_26_4.dylib \
-            --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_neoforge_26_4.dylib \
-            -o target/kiseki-mc-neoforge-26.4-universal.jar
+          ../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release \
+            --native windows-x86_64=../natives/native-windows-x86_64/kiseki_mc_26_4.dll \
+            --native linux-aarch64=../natives/native-linux-aarch64/libkiseki_mc_26_4.so \
+            --native macos-aarch64=../natives/native-macos-aarch64/libkiseki_mc_26_4.dylib \
+            --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_26_4.dylib \
+            -o target/kiseki-mc-26.4-universal.jar
 
       - name: Verify bundled natives
         working-directory: kiseki-mc
         run: |
-          unzip -l target/kiseki-mc-neoforge-26.4-universal.jar | grep "META-INF/natives/"
+          unzip -l target/kiseki-mc-26.4-universal.jar | grep "META-INF/natives/"
           for entry in \
-            "META-INF/natives/linux-x86_64/libkiseki_mc_neoforge_26_4.so" \
-            "META-INF/natives/linux-aarch64/libkiseki_mc_neoforge_26_4.so" \
-            "META-INF/natives/windows-x86_64/kiseki_mc_neoforge_26_4.dll" \
-            "META-INF/natives/macos-aarch64/libkiseki_mc_neoforge_26_4.dylib" \
-            "META-INF/natives/macos-x86_64/libkiseki_mc_neoforge_26_4.dylib"; do
-            unzip -l target/kiseki-mc-neoforge-26.4-universal.jar | grep -q "$entry" || { echo "Missing $entry"; exit 1; }
+            "META-INF/natives/linux-x86_64/libkiseki_mc_26_4.so" \
+            "META-INF/natives/linux-aarch64/libkiseki_mc_26_4.so" \
+            "META-INF/natives/windows-x86_64/kiseki_mc_26_4.dll" \
+            "META-INF/natives/macos-aarch64/libkiseki_mc_26_4.dylib" \
+            "META-INF/natives/macos-x86_64/libkiseki_mc_26_4.dylib"; do
+            unzip -l target/kiseki-mc-26.4-universal.jar | grep -q "$entry" || { echo "Missing $entry"; exit 1; }
           done
 
       - name: Upload universal JAR
         uses: actions/upload-artifact@v7
         with:
-          name: kiseki-mc-neoforge-26.4-universal
-          path: kiseki-mc/target/kiseki-mc-neoforge-26.4-universal.jar
+          name: kiseki-mc-26.4-universal
+          path: kiseki-mc/target/kiseki-mc-26.4-universal.jar
           if-no-files-found: error
           retention-days: 14

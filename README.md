@@ -125,7 +125,8 @@ friendly_fire = false
 | `crates/kiseki-mc-core` | Pure-Rust MC scheduler (`ServerScheduler`, `ClientScheduler`), dual-radius AOI, `SyncPacket` binary codec, PLL clock sync, zero MC/Mocha deps |
 | `crates/kiseki-mc-api` | Loader-agnostic public Java API (`KisekiApi`, `KisekiEvents`), static 3D mesh library & instanced frame packer, `.dmk` disk loader, `config/kiseki.toml` |
 | `bindings/mc-26-4-neoforge-sys` | Auto-generated strongly typed MC 26.4 + NeoForge bindings via `mocha bindgen --manifest bindings/mc-26-4-neoforge.toml` |
-| `mods/kiseki-mc-neoforge-26-4` | Pure JVM bytecode NeoForge 26.4 adapter: Vulkan/RenderPearl 3-pass renderer, `LevelTickEvent` combat & voxel sync, `kiseki:sync` networking, Brigadier commands |
+| `bindings/mc-26-4-fabric-sys` | Auto-generated strongly typed Fabric Loader + Fabric API 26.4 bindings via `mocha bindgen --manifest bindings/mc-26-4-fabric.toml` |
+| `mods/kiseki-mc-26-4` | Universal NeoForge + Fabric 26.4 JAR: loader-agnostic `src/common/` (RenderPearl 3-pass renderer, combat, voxel sync, commands, payload) + isolated `src/loader/{neoforge,fabric}/` adapters |
 
 ---
 
@@ -137,8 +138,8 @@ Requires Rust `1.85+` and sibling checkouts of [`kiseki`](https://github.com/H2S
 # Run core scheduler & protocol tests
 cargo test -p kiseki-mc-core
 
-# Pack NeoForge 26.4 JAR (includes native runtime + compiled JVM bytecode + shaders)
-../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release
+# Pack universal NeoForge + Fabric 26.4 JAR (includes native runtime + compiled JVM bytecode + shaders)
+../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release
 ```
 
 ## License

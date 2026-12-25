@@ -4,10 +4,10 @@
 //! `KisekiCommandRegistrar`, and `KisekiSyncPayload`/`KisekiSyncCodec` inside the same
 //! universal JAR as NeoForge 26.4.
 
-use crate::combat::{JUtilList, KisekiCombatTick};
-use crate::commands::{KisekiCommandRegistrar, TypedHandleExt};
-use crate::network::{KisekiSyncCodec, KisekiSyncPayload};
-use crate::renderer::KisekiRenderBridge;
+use crate::common::combat::{JUtilList, KisekiCombatTick};
+use crate::common::commands::{KisekiCommandRegistrar, TypedHandleExt};
+use crate::common::network::{KisekiSyncCodec, KisekiSyncPayload};
+use crate::common::renderer::KisekiRenderBridge;
 use kiseki_mc_api::{KisekiBridge, KisekiSharedState};
 use mc_26_4_fabric_sys::net::fabricmc::api::{ClientModInitializer, ModInitializer};
 use mc_26_4_fabric_sys::net::fabricmc::fabric::api::client::networking::v1::{

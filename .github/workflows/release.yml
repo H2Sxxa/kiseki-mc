@@ -28,19 +28,19 @@ jobs:
           - platform: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            lib_name: kiseki_mc_neoforge_26_4.dll
+            lib_name: kiseki_mc_26_4.dll
           - platform: linux-aarch64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            lib_name: libkiseki_mc_neoforge_26_4.so
+            lib_name: libkiseki_mc_26_4.so
           - platform: macos-aarch64
             os: macos-latest
             target: aarch64-apple-darwin
-            lib_name: libkiseki_mc_neoforge_26_4.dylib
+            lib_name: libkiseki_mc_26_4.dylib
           - platform: macos-x86_64
             os: macos-latest
             target: x86_64-apple-darwin
-            lib_name: libkiseki_mc_neoforge_26_4.dylib
+            lib_name: libkiseki_mc_26_4.dylib
     steps:
       - name: Checkout kiseki-mc
         uses: actions/checkout@v6
@@ -78,7 +78,7 @@ jobs:
         working-directory: kiseki-mc
         env:
           RUSTFLAGS: --cfg mocha_runtime
-        run: cargo build --release -p kiseki-mc-neoforge-26-4 --target ${{ matrix.target }}
+        run: cargo build --release -p kiseki-mc-26-4 --target ${{ matrix.target }}
 
       - name: Upload native binary
         uses: actions/upload-artifact@v7
@@ -145,7 +145,7 @@ jobs:
           fi
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "jar=kiseki-mc-neoforge-26.4-${VERSION}-universal.jar" >> "$GITHUB_OUTPUT"
+          echo "jar=kiseki-mc-26.4-${VERSION}-universal.jar" >> "$GITHUB_OUTPUT"
 
       - name: Build mocha CLI
         working-directory: mocha
@@ -155,11 +155,11 @@ jobs:
         working-directory: kiseki-mc
         run: |
           mkdir -p dist
-          ../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release \
-            --native windows-x86_64=../natives/native-windows-x86_64/kiseki_mc_neoforge_26_4.dll \
-            --native linux-aarch64=../natives/native-linux-aarch64/libkiseki_mc_neoforge_26_4.so \
-            --native macos-aarch64=../natives/native-macos-aarch64/libkiseki_mc_neoforge_26_4.dylib \
-            --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_neoforge_26_4.dylib \
+          ../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release \
+            --native windows-x86_64=../natives/native-windows-x86_64/kiseki_mc_26_4.dll \
+            --native linux-aarch64=../natives/native-linux-aarch64/libkiseki_mc_26_4.so \
+            --native macos-aarch64=../natives/native-macos-aarch64/libkiseki_mc_26_4.dylib \
+            --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_26_4.dylib \
             -o "dist/${{ steps.meta.outputs.jar }}"
 
       - name: Verify bundled natives & generate SHA256
@@ -168,11 +168,11 @@ jobs:
           JAR="${{ steps.meta.outputs.jar }}"
           unzip -l "$JAR" | grep "META-INF/natives/"
           for entry in \
-            "META-INF/natives/linux-x86_64/libkiseki_mc_neoforge_26_4.so" \
-            "META-INF/natives/linux-aarch64/libkiseki_mc_neoforge_26_4.so" \
-            "META-INF/natives/windows-x86_64/kiseki_mc_neoforge_26_4.dll" \
-            "META-INF/natives/macos-aarch64/libkiseki_mc_neoforge_26_4.dylib" \
-            "META-INF/natives/macos-x86_64/libkiseki_mc_neoforge_26_4.dylib"; do
+            "META-INF/natives/linux-x86_64/libkiseki_mc_26_4.so" \
+            "META-INF/natives/linux-aarch64/libkiseki_mc_26_4.so" \
+            "META-INF/natives/windows-x86_64/kiseki_mc_26_4.dll" \
+            "META-INF/natives/macos-aarch64/libkiseki_mc_26_4.dylib" \
+            "META-INF/natives/macos-x86_64/libkiseki_mc_26_4.dylib"; do
             unzip -l "$JAR" | grep -q "$entry" || { echo "Missing $entry"; exit 1; }
           done
           sha256sum "$JAR" > SHA256SUMS.txt

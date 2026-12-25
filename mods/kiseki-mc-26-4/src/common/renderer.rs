@@ -7,7 +7,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use crate::commands::TypedHandleExt;
+use crate::common::commands::TypedHandleExt;
 use kiseki_mc_api::Vec3;
 use kiseki_mc_api::billboard::camera_from_basis;
 use kiseki_mc_api::mesh3d::{FramePackerScratch, static_mesh_library};
@@ -37,10 +37,7 @@ use mc_26_4_neoforge_sys::net::minecraft::client::renderer::state::level::{
 };
 use mc_26_4_neoforge_sys::net::minecraft::resources::Identifier;
 use mc_26_4_neoforge_sys::net::minecraft::world::phys::Vec3 as McVec3;
-use mc_26_4_neoforge_sys::net::neoforged::neoforge::client::event::{
-    RenderLevelStageEvent, RenderLevelStageEvent_AfterWeather,
-};
-use mc_26_4_neoforge_sys::org::joml::{Matrix4f, Matrix4fc, Quaternionf};
+use mc_26_4_neoforge_sys::org::joml::{Matrix4f, Quaternionf};
 use mocha_jvm::jni::objects::{JByteBuffer, JObject, JValue};
 use mocha_jvm::{
     Array, JvmObject, JvmStatic, NativeContext, clear_pending_exception_for_fallback, mocha_class,
@@ -426,8 +423,8 @@ impl KisekiRenderBridge {
         let bb_p: RenderPipeline = Self::build_billboard_pipeline();
 
         let null_sup: Supplier = JvmObject::null().cast::<Supplier>();
-        let vbo_data: JvmByteBuffer = crate::renderer::native_static_vbo_buffer();
-        let ibo_data: JvmByteBuffer = crate::renderer::native_static_ibo_buffer();
+        let vbo_data: JvmByteBuffer = crate::common::renderer::native_static_vbo_buffer();
+        let ibo_data: JvmByteBuffer = crate::common::renderer::native_static_ibo_buffer();
         let vbo: GpuBuffer = GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_VERTEX(), vbo_data);
         let vbo_slice: GpuBufferSlice = GpuBuffer::slice_1(vbo);
         let ibo: GpuBuffer = GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_INDEX(), ibo_data);
@@ -460,22 +457,13 @@ impl KisekiRenderBridge {
 
         let mut i: i32 = 0i32;
         while i < bucket_count {
-            let idx_cnt: i32 = crate::renderer::native_bucket_index_count(i);
-            let inst_cnt: i32 = crate::renderer::native_bucket_instance_count(i);
-            let first_idx: i32 = crate::renderer::native_bucket_first_index(i);
-            let first_inst: i32 = crate::renderer::native_bucket_first_instance(i);
+            let idx_cnt: i32 = crate::common::renderer::native_bucket_index_count(i);
+            let inst_cnt: i32 = crate::common::renderer::native_bucket_instance_count(i);
+            let first_idx: i32 = crate::common::renderer::native_bucket_first_index(i);
+            let first_inst: i32 = crate::common::renderer::native_bucket_first_instance(i);
             RenderPass::drawIndexed(pass, idx_cnt, inst_cnt, first_idx, 0i32, first_inst);
             i = i + 1i32;
         }
-    }
-
-    pub fn on_render_level(event: RenderLevelStageEvent_AfterWeather) {
-        let base_ev: RenderLevelStageEvent = event.cast::<RenderLevelStageEvent>();
-        let level_state: LevelRenderState = RenderLevelStageEvent::getLevelRenderState(base_ev);
-        let pass: RenderPass = RenderLevelStageEvent_AfterWeather::getRenderPass(event);
-        let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
-        let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
-        Self::render_into_pass(level_state, pass, mv_mat);
     }
 
     pub fn render_into_pass(
@@ -490,7 +478,7 @@ impl KisekiRenderBridge {
         let game_time: i64 = LevelRenderState::gameTime(level_state);
         let world_partial_ticks: f32 = LevelRenderState::worldPartialTicks(level_state);
 
-        let inst_bytes: i32 = crate::renderer::native_pack_frame(
+        let inst_bytes: i32 = crate::common::renderer::native_pack_frame(
             McVec3::x(pos),
             McVec3::y(pos),
             McVec3::z(pos),
@@ -502,7 +490,7 @@ impl KisekiRenderBridge {
             game_time,
             world_partial_ticks,
         );
-        let bb_bytes: i32 = crate::renderer::native_billboard_bytes_len();
+        let bb_bytes: i32 = crate::common::renderer::native_billboard_bytes_len();
         if inst_bytes <= 0i32 && bb_bytes <= 0i32 {
             return;
         }
@@ -525,11 +513,11 @@ impl KisekiRenderBridge {
                 GpuBuffer::USAGE_VERTEX(),
             );
             let data_buf: JvmByteBuffer = GpuBufferSlice_MappedView::data(view);
-            crate::renderer::native_copy_instances(data_buf);
+            crate::common::renderer::native_copy_instances(data_buf);
             let inst_slice: GpuBufferSlice = GpuBufferSlice_MappedView::slice(view);
             GpuBufferSlice_MappedView::close(view);
 
-            let buckets: i32 = crate::renderer::native_bucket_count();
+            let buckets: i32 = crate::common::renderer::native_bucket_count();
             Self::submit_instanced_pass(
                 pass,
                 subpass,
@@ -558,7 +546,7 @@ impl KisekiRenderBridge {
         }
 
         if bb_bytes > 0i32 {
-            let bb_verts: i32 = crate::renderer::native_billboard_vertex_count();
+            let bb_verts: i32 = crate::common::renderer::native_billboard_vertex_count();
             if bb_verts > 0i32 {
                 let view: GpuBufferSlice_MappedView = TransientMemory::allocateGpuMapped(
                     transient,
@@ -567,7 +555,7 @@ impl KisekiRenderBridge {
                     GpuBuffer::USAGE_VERTEX(),
                 );
                 let data_buf: JvmByteBuffer = GpuBufferSlice_MappedView::data(view);
-                crate::renderer::native_copy_billboards(data_buf);
+                crate::common::renderer::native_copy_billboards(data_buf);
                 let bb_slice: GpuBufferSlice = GpuBufferSlice_MappedView::slice(view);
                 GpuBufferSlice_MappedView::close(view);
 

@@ -123,7 +123,8 @@ friendly_fire = false
 | `crates/kiseki-mc-core` | 纯 Rust 调度器（`ServerScheduler` / `ClientScheduler`）、双半径 AOI、`SyncPacket` 二进制协议、PLL 时钟同步（零 MC/Mocha 依赖） |
 | `crates/kiseki-mc-api` | 跨加载器公共 Java API（`KisekiApi` / `KisekiEvents`）、静态 3D 网格库与实例化打包器、`.dmk` 磁盘热加载、`config/kiseki.toml` |
 | `bindings/mc-26-4-neoforge-sys` | 通过 `mocha bindgen --manifest bindings/mc-26-4-neoforge.toml` 自动生成的 MC 26.4 + NeoForge 强类型绑定 |
-| `mods/kiseki-mc-neoforge-26-4` | 纯 JVM 字节码 NeoForge 26.4 适配器：RenderPearl 3-Pass 渲染、`LevelTickEvent` 多维度战斗与体素同步、`kiseki:sync` 联机网络、Brigadier 命令 |
+| `bindings/mc-26-4-fabric-sys` | 通过 `mocha bindgen --manifest bindings/mc-26-4-fabric.toml` 自动生成的 Fabric Loader + Fabric API 26.4 强类型绑定 |
+| `mods/kiseki-mc-26-4` | NeoForge + Fabric 26.4 通用 JAR：加载器无关的 `src/common/`（RenderPearl 3-Pass 渲染、战斗、体素同步、命令、Payload）+ 隔离的 `src/loader/{neoforge,fabric}/` 适配层 |
 
 ---
 
@@ -135,8 +136,8 @@ friendly_fire = false
 # 运行核心调度与协议测试
 cargo test -p kiseki-mc-core
 
-# 打包 NeoForge 26.4 模组 JAR（包含原生动态库 + JVM 字节码 + 着色器）
-../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release
+# 打包 NeoForge + Fabric 26.4 通用 JAR（包含原生动态库 + JVM 字节码 + 着色器）
+../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release
 ```
 
 ## 开源协议

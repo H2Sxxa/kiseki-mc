@@ -24,7 +24,6 @@ use mc_26_4_neoforge_sys::net::minecraft::server::level::ServerLevel;
 use mc_26_4_neoforge_sys::net::minecraft::world::entity::Entity;
 use mc_26_4_neoforge_sys::net::minecraft::world::level::Level;
 use mc_26_4_neoforge_sys::net::minecraft::world::phys::{Vec2 as McVec2, Vec3 as McVec3};
-use mc_26_4_neoforge_sys::net::neoforged::neoforge::event::RegisterCommandsEvent;
 use mocha_jvm::{JvmObject, mocha_class, mocha_class_impl, mocha_native};
 
 /// Host-side type-check shim for Mocha's bytecode `.cast::<T>()` / `.is_instance::<T>()` translation.
@@ -152,8 +151,8 @@ impl KisekiDemoCommand {
         }
 
         let slevel: ServerLevel = CommandSourceStack::getLevel(src);
-        let dim_id: i32 = crate::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
-        let msg: String = crate::commands::native_cast_spell(
+        let dim_id: i32 = crate::common::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
+        let msg: String = crate::common::commands::native_cast_spell(
             dim_id, "demo", ox, oy, oz, yaw_deg, pitch_deg, caster_id,
         );
         let comp: MutableComponent = Component::literal(msg);
@@ -197,8 +196,8 @@ impl KisekiCastCommand {
         }
 
         let slevel: ServerLevel = CommandSourceStack::getLevel(src);
-        let dim_id: i32 = crate::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
-        let msg: String = crate::commands::native_cast_spell(
+        let dim_id: i32 = crate::common::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
+        let msg: String = crate::common::commands::native_cast_spell(
             dim_id, name, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
         );
         let comp: MutableComponent = Component::literal(msg);
@@ -219,7 +218,7 @@ impl KisekiInfoCommand {
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let name: String = StringArgument::getString(ctx, "name");
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::commands::native_spell_info(name);
+        let msg: String = crate::common::commands::native_spell_info(name);
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32
@@ -237,7 +236,7 @@ impl KisekiReloadCommand {
 
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::commands::native_reload_spells();
+        let msg: String = crate::common::commands::native_reload_spells();
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32
@@ -255,7 +254,7 @@ impl KisekiListCommand {
 
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::commands::native_list_spells();
+        let msg: String = crate::common::commands::native_list_spells();
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32
@@ -273,7 +272,7 @@ impl KisekiStatusCommand {
 
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::commands::native_status_summary();
+        let msg: String = crate::common::commands::native_status_summary();
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32
@@ -291,7 +290,7 @@ impl KisekiClearCommand {
 
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::commands::native_clear_casts();
+        let msg: String = crate::common::commands::native_clear_casts();
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32
@@ -304,11 +303,6 @@ pub struct KisekiCommandRegistrar;
 
 #[mocha_class_impl]
 impl KisekiCommandRegistrar {
-    pub fn register(event: RegisterCommandsEvent) {
-        let dispatcher: CommandDispatcher = RegisterCommandsEvent::getDispatcher(event);
-        Self::register_dispatcher(dispatcher);
-    }
-
     pub fn register_dispatcher(dispatcher: CommandDispatcher) {
         let root: LiteralArgumentBuilder = Commands::literal("kiseki");
         let root_ab: ArgumentBuilder = root.cast::<ArgumentBuilder>();

@@ -1,5 +1,5 @@
 [package]
-name = "kiseki-mc-neoforge-26-4"
+name = "kiseki-mc-26-4"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,14 +7,14 @@ license.workspace = true
 publish = false
 
 [lib]
-name = "kiseki_mc_neoforge_26_4"
+name = "kiseki_mc_26_4"
 crate-type = ["cdylib"]
 
 [lints.clippy]
 all = "warn"
 
 [package.metadata.mocha]
-output = "../../target/kiseki-mc-neoforge-26.4.jar"
+output = "../../target/kiseki-mc-26.4-universal.jar"
 resources = "target/generated-resources"
 bundle_native = true
 

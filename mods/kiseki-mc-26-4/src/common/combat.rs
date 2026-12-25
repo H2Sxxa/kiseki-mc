@@ -8,8 +8,7 @@
 //! 5. Applies `LivingEntity::hurtServer(level, damageSources.magic(), damage)` and despawns hit
 //!    bullets (`KillUnitsBatch`) unless cancelled by a listener.
 
-use crate::commands::TypedHandleExt;
-use crate::network::KisekiNetwork;
+use crate::common::commands::TypedHandleExt;
 use kiseki_mc_api::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
     KisekiSpellEndEvent,
@@ -21,18 +20,11 @@ use mc_26_4_neoforge_sys::net::minecraft::resources::ResourceKey;
 use mc_26_4_neoforge_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
 use mc_26_4_neoforge_sys::net::minecraft::world::damagesource::{DamageSource, DamageSources};
 use mc_26_4_neoforge_sys::net::minecraft::world::entity::{Entity, LivingEntity};
-use mc_26_4_neoforge_sys::net::minecraft::world::level::{Level, LevelAccessor};
+use mc_26_4_neoforge_sys::net::minecraft::world::level::Level;
 use mc_26_4_neoforge_sys::net::minecraft::world::level::block::state::{
     BlockBehaviour_BlockStateBase, BlockState,
 };
 use mc_26_4_neoforge_sys::net::minecraft::world::phys::{AABB, Vec3 as McVec3};
-use mc_26_4_neoforge_sys::net::neoforged::neoforge::event::level::block::BreakBlockEvent;
-use mc_26_4_neoforge_sys::net::neoforged::neoforge::event::level::{
-    BlockEvent, BlockEvent_EntityPlaceEvent, LevelEvent, LevelEvent_Unload,
-};
-use mc_26_4_neoforge_sys::net::neoforged::neoforge::event::tick::{
-    LevelTickEvent, LevelTickEvent_Post,
-};
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
 
 #[mocha_bind("java/lang/Object")]
@@ -101,26 +93,12 @@ impl KisekiCombatTick {
         );
     }
 
-    pub fn on_block_break(event: BreakBlockEvent) {
-        let base: BlockEvent = event.cast::<BlockEvent>();
-        let lvl_acc: LevelAccessor = BlockEvent::getLevel(base);
-        let lvl_obj: JvmObject = lvl_acc.cast::<JvmObject>();
+    pub fn on_block_place_direct(base_level: Level, pos: BlockPos, state: BlockState) {
+        let lvl_obj: JvmObject = base_level.cast::<JvmObject>();
         if !lvl_obj.is_instance::<ServerLevel>() {
             return;
         }
-        Self::on_block_break_direct(lvl_obj.cast::<Level>(), BlockEvent::getPos(base));
-    }
-
-    pub fn on_block_place(event: BlockEvent_EntityPlaceEvent) {
-        let base: BlockEvent = event.cast::<BlockEvent>();
-        let lvl_acc: LevelAccessor = BlockEvent::getLevel(base);
-        let lvl_obj: JvmObject = lvl_acc.cast::<JvmObject>();
-        if !lvl_obj.is_instance::<ServerLevel>() {
-            return;
-        }
-        let dim_id: i32 = Self::level_dim_id(lvl_obj.cast::<Level>());
-        let pos: BlockPos = BlockEvent::getPos(base);
-        let state: BlockState = BlockEvent::getState(base);
+        let dim_id: i32 = Self::level_dim_id(base_level);
         let state_base: BlockBehaviour_BlockStateBase = state.cast::<BlockBehaviour_BlockStateBase>();
         let solid: bool = !BlockBehaviour_BlockStateBase::isAir(state_base)
             && BlockBehaviour_BlockStateBase::canOcclude(state_base);
@@ -134,14 +112,9 @@ impl KisekiCombatTick {
         );
     }
 
-    pub fn on_level_unload(event: LevelEvent_Unload) {
-        let base: LevelEvent = event.cast::<LevelEvent>();
-        let lvl_acc: LevelAccessor = LevelEvent::getLevel(base);
-        let lvl_obj: JvmObject = lvl_acc.cast::<JvmObject>();
-        if lvl_obj.is_instance::<ServerLevel>() {
-            let dim_id: i32 = Self::level_dim_id(lvl_obj.cast::<Level>());
-            kiseki_mc_api::native_unload_dimension(dim_id);
-        }
+    pub fn on_server_level_unload_direct(base_level: Level) {
+        let dim_id: i32 = Self::level_dim_id(base_level);
+        kiseki_mc_api::native_unload_dimension(dim_id);
     }
 
     fn sync_active_voxel_sections(
@@ -209,18 +182,6 @@ impl KisekiCombatTick {
             }
             cx = cx + 1i32;
         }
-    }
-
-    pub fn on_level_tick(event: LevelTickEvent_Post) {
-        let base_ev: LevelTickEvent = event.cast::<LevelTickEvent>();
-        let base_level: Level = LevelTickEvent::getLevel(base_ev);
-        let lvl_obj: JvmObject = base_level.cast::<JvmObject>();
-        if !lvl_obj.is_instance::<ServerLevel>() {
-            return;
-        }
-        let level: ServerLevel = lvl_obj.cast::<ServerLevel>();
-        let dim_id: i32 = Self::on_server_level_tick_core(level, base_level);
-        KisekiNetwork::broadcast_pending_packets(level, dim_id);
     }
 
     /// Loader-agnostic server level tick: pre-syncs voxels, advances dimension tick,

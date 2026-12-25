@@ -275,6 +275,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kiseki-mc-26-4"
+version = "0.1.0"
+dependencies = [
+ "kiseki-mc-api",
+ "mc-26-4-fabric-sys",
+ "mc-26-4-neoforge-sys",
+ "mocha-jvm",
+]
+
+[[package]]
 name = "kiseki-mc-api"
 version = "0.1.0"
 dependencies = [
@@ -291,16 +301,6 @@ dependencies = [
  "kiseki-ir",
  "kiseki-render",
  "thiserror 2.0.23",
-]
-
-[[package]]
-name = "kiseki-mc-neoforge-26-4"
-version = "0.1.0"
-dependencies = [
- "kiseki-mc-api",
- "mc-26-4-fabric-sys",
- "mc-26-4-neoforge-sys",
- "mocha-jvm",
 ]
 
 [[package]]
