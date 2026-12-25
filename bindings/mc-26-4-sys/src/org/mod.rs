@@ -2,3 +2,4 @@
 
 pub mod joml;
 pub mod lwjgl;
+pub mod slf4j;

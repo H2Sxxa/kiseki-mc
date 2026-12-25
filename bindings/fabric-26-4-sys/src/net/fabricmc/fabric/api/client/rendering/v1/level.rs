@@ -9,11 +9,11 @@ impl AbstractLevelRenderContext {
     /// JVM method `gameRenderer()Lnet/minecraft/client/renderer/GameRenderer;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn gameRenderer(this: Self) -> super::super::super::super::super::super::super::minecraft::client::renderer::GameRenderer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn gameRenderer(this: Self) -> ::mc_26_4_sys::net::minecraft::client::renderer::GameRenderer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `levelRenderer()Lnet/minecraft/client/renderer/LevelRenderer;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn levelRenderer(this: Self) -> super::super::super::super::super::super::super::minecraft::client::renderer::LevelRenderer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn levelRenderer(this: Self) -> ::mc_26_4_sys::net::minecraft::client::renderer::LevelRenderer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `levelState()Lnet/minecraft/client/renderer/state/level/LevelRenderState;`.
     #[inline]
     #[allow(unused_variables)]

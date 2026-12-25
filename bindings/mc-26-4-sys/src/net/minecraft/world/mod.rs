@@ -6,6 +6,7 @@ pub mod damagesource;
 pub mod effect;
 pub mod entity;
 pub mod flag;
+pub mod inventory;
 pub mod item;
 pub mod level;
 pub mod phys;

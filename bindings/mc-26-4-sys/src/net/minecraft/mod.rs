@@ -3,6 +3,7 @@
 pub mod client;
 pub mod commands;
 pub mod core;
+pub mod gizmos;
 pub mod nbt;
 pub mod network;
 pub mod resources;

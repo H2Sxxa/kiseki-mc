@@ -46,11 +46,7 @@
     "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking": "net::fabricmc::fabric::api::networking::v1::ServerPlayNetworking",
     "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$Context": "net::fabricmc::fabric::api::networking::v1::ServerPlayNetworking_Context",
     "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking$PlayPayloadHandler": "net::fabricmc::fabric::api::networking::v1::ServerPlayNetworking_PlayPayloadHandler",
-    "net/fabricmc/fabric/api/networking/v1/context/PacketContext": "net::fabricmc::fabric::api::networking::v1::context::PacketContext",
-    "net/minecraft/client/Minecraft": "net::minecraft::client::Minecraft",
-    "net/minecraft/client/player/LocalPlayer": "net::minecraft::client::player::LocalPlayer",
-    "net/minecraft/client/renderer/GameRenderer": "net::minecraft::client::renderer::GameRenderer",
-    "net/minecraft/client/renderer/LevelRenderer": "net::minecraft::client::renderer::LevelRenderer"
+    "net/fabricmc/fabric/api/networking/v1/context/PacketContext": "net::fabricmc::fabric::api::networking::v1::context::PacketContext"
   },
   "extern_crates": [
     {

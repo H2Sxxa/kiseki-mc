@@ -18,6 +18,7 @@ pub mod redstone;
 pub mod saveddata;
 pub mod storage;
 pub mod timers;
+pub mod validation;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Level_ExplosionInteraction(pub ::mocha_jvm::JvmObject);

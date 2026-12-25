@@ -105,6 +105,32 @@ impl ::mocha_jvm::JvmClass for CommandBlockEntity {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct JigsawBlockEntity(pub ::mocha_jvm::JvmObject);
+
+impl JigsawBlockEntity {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/block/entity/JigsawBlockEntity";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/block/entity/JigsawBlockEntity;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for JigsawBlockEntity {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for JigsawBlockEntity {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct SignBlockEntity(pub ::mocha_jvm::JvmObject);
 
 impl SignBlockEntity {
@@ -153,6 +179,84 @@ unsafe impl ::mocha_jvm::JvmType for SignTextSlot {
 }
 
 impl ::mocha_jvm::JvmClass for SignTextSlot {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StructureBlockEntity(pub ::mocha_jvm::JvmObject);
+
+impl StructureBlockEntity {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/block/entity/StructureBlockEntity";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/block/entity/StructureBlockEntity;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for StructureBlockEntity {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for StructureBlockEntity {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct TestBlockEntity(pub ::mocha_jvm::JvmObject);
+
+impl TestBlockEntity {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/block/entity/TestBlockEntity";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/block/entity/TestBlockEntity;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for TestBlockEntity {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for TestBlockEntity {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct TestInstanceBlockEntity(pub ::mocha_jvm::JvmObject);
+
+impl TestInstanceBlockEntity {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/block/entity/TestInstanceBlockEntity";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/block/entity/TestInstanceBlockEntity;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for TestInstanceBlockEntity {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for TestInstanceBlockEntity {
     const CLASS_NAME: &'static str = Self::CLASS_NAME;
 }
 

@@ -2,6 +2,7 @@
 
 pub mod pipeline;
 pub mod platform;
+pub mod resource;
 pub mod systems;
 pub mod vertex;
 

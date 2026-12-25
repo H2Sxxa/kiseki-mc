@@ -225,6 +225,286 @@ impl ::mocha_jvm::JvmClass for DefaultVertexFormat {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct PoseStack_Pose(pub ::mocha_jvm::JvmObject);
+
+impl PoseStack_Pose {
+    pub const CLASS_NAME: &'static str = "com/mojang/blaze3d/vertex/PoseStack$Pose";
+    pub const DESCRIPTOR: &'static str = "Lcom/mojang/blaze3d/vertex/PoseStack$Pose;";
+    /// JVM constructor `<init>()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn new() -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `set(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn set(this: Self, pose: PoseStack_Pose) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `pose()Lorg/joml/Matrix4f;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn pose(this: Self) -> super::super::super::super::org::joml::Matrix4f { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `normal()Lorg/joml/Matrix3f;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn normal(this: Self) -> super::super::super::super::org::joml::Matrix3f { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `transformNormal(Lorg/joml/Vector3fc;Lorg/joml/Vector3f;)Lorg/joml/Vector3f;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn transformNormal(this: Self, normal: super::super::super::super::org::joml::Vector3fc, destination: super::super::super::super::org::joml::Vector3f) -> super::super::super::super::org::joml::Vector3f { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `transformNormal(FFFLorg/joml/Vector3f;)Lorg/joml/Vector3f;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn transformNormal_1(this: Self, x: f32, y: f32, z: f32, destination: super::super::super::super::org::joml::Vector3f) -> super::super::super::super::org::joml::Vector3f { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `translate(FFF)Lorg/joml/Matrix4f;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn translate(this: Self, xo: f32, yo: f32, zo: f32) -> super::super::super::super::org::joml::Matrix4f { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `scale(FFF)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn scale(this: Self, xScale: f32, yScale: f32, zScale: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotate(Lorg/joml/Quaternionfc;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotate(this: Self, by: super::super::super::super::org::joml::Quaternionfc) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotate(Lcom/mojang/math/Axis;F)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotate_1(this: Self, axis: super::super::math::Axis, angle: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotateDegrees(Lcom/mojang/math/Axis;F)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotateDegrees(this: Self, axis: super::super::math::Axis, angle: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotateAround(Lorg/joml/Quaternionfc;FFF)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotateAround(this: Self, rotation: super::super::super::super::org::joml::Quaternionfc, pivotX: f32, pivotY: f32, pivotZ: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `setIdentity()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn setIdentity(this: Self) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `mulPose(Lorg/joml/Matrix4fc;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn mulPose(this: Self, matrix: super::super::super::super::org::joml::Matrix4fc) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `mulPose(Lcom/mojang/math/Transformation;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn mulPose_1(this: Self, transformation: super::super::math::Transformation) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `copy()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn copy(this: Self) -> PoseStack_Pose { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    ::mocha_jvm::if_pack! {
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_ctor_descriptor() -> ::std::string::String { ::std::string::String::from("()V") }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_set(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "set", "(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_pose(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "pose", "()Lorg/joml/Matrix4f;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_normal(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "normal", "()Lorg/joml/Matrix3f;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_transformNormal(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "transformNormal", "(Lorg/joml/Vector3fc;Lorg/joml/Vector3f;)Lorg/joml/Vector3f;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_transformNormal_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "transformNormal", "(FFFLorg/joml/Vector3f;)Lorg/joml/Vector3f;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_translate(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "translate", "(FFF)Lorg/joml/Matrix4f;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_scale(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "scale", "(FFF)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotate(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "rotate", "(Lorg/joml/Quaternionfc;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotate_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "rotate", "(Lcom/mojang/math/Axis;F)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotateDegrees(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "rotateDegrees", "(Lcom/mojang/math/Axis;F)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotateAround(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "rotateAround", "(Lorg/joml/Quaternionfc;FFF)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_setIdentity(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "setIdentity", "()V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_mulPose(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "mulPose", "(Lorg/joml/Matrix4fc;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_mulPose_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "mulPose", "(Lcom/mojang/math/Transformation;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_copy(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack$Pose", "copy", "()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;"); ::mocha_jvm::__private::JavaValueKind::Object }
+    }
+}
+
+unsafe impl ::mocha_jvm::JvmType for PoseStack_Pose {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for PoseStack_Pose {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PoseStack(pub ::mocha_jvm::JvmObject);
+
+impl PoseStack {
+    pub const CLASS_NAME: &'static str = "com/mojang/blaze3d/vertex/PoseStack";
+    pub const DESCRIPTOR: &'static str = "Lcom/mojang/blaze3d/vertex/PoseStack;";
+    /// JVM constructor `<init>()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn new() -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `translate(DDD)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn translate(this: Self, xo: f64, yo: f64, zo: f64) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `translate(FFF)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn translate_1(this: Self, xo: f32, yo: f32, zo: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `translate(Lnet/minecraft/world/phys/Vec3;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn translate_2(this: Self, offset: super::super::super::super::net::minecraft::world::phys::Vec3) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `scale(FFF)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn scale(this: Self, xScale: f32, yScale: f32, zScale: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotate(Lorg/joml/Quaternionfc;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotate(this: Self, by: super::super::super::super::org::joml::Quaternionfc) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotate(Lcom/mojang/math/Axis;F)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotate_1(this: Self, axis: super::super::math::Axis, angle: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotateDegrees(Lcom/mojang/math/Axis;F)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotateDegrees(this: Self, axis: super::super::math::Axis, angle: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `rotateAround(Lorg/joml/Quaternionfc;FFF)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn rotateAround(this: Self, rotation: super::super::super::super::org::joml::Quaternionfc, pivotX: f32, pivotY: f32, pivotZ: f32) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `pushPose()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn pushPose(this: Self) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `popPose()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn popPose(this: Self) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `last()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn last(this: Self) -> PoseStack_Pose { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `isEmpty()Z`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn isEmpty(this: Self) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `setIdentity()V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn setIdentity(this: Self) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `mulPose(Lorg/joml/Matrix4fc;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn mulPose(this: Self, matrix: super::super::super::super::org::joml::Matrix4fc) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `mulPose(Lcom/mojang/math/Transformation;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn mulPose_1(this: Self, matrix: super::super::math::Transformation) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    ::mocha_jvm::if_pack! {
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_ctor_descriptor() -> ::std::string::String { ::std::string::String::from("()V") }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_translate(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "translate", "(DDD)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_translate_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "translate", "(FFF)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_translate_2(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "translate", "(Lnet/minecraft/world/phys/Vec3;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_scale(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "scale", "(FFF)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotate(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "rotate", "(Lorg/joml/Quaternionfc;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotate_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "rotate", "(Lcom/mojang/math/Axis;F)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotateDegrees(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "rotateDegrees", "(Lcom/mojang/math/Axis;F)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_rotateAround(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "rotateAround", "(Lorg/joml/Quaternionfc;FFF)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_pushPose(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "pushPose", "()V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_popPose(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "popPose", "()V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_last(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "last", "()Lcom/mojang/blaze3d/vertex/PoseStack$Pose;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_isEmpty(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "isEmpty", "()Z"); ::mocha_jvm::__private::JavaValueKind::Int }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_setIdentity(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "setIdentity", "()V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_mulPose(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "mulPose", "(Lorg/joml/Matrix4fc;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_mulPose_1(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("com/mojang/blaze3d/vertex/PoseStack", "mulPose", "(Lcom/mojang/math/Transformation;)V"); ::mocha_jvm::__private::JavaValueKind::Void }
+    }
+}
+
+unsafe impl ::mocha_jvm::JvmType for PoseStack {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for PoseStack {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct VertexFormat_Builder(pub ::mocha_jvm::JvmObject);
 
 impl VertexFormat_Builder {

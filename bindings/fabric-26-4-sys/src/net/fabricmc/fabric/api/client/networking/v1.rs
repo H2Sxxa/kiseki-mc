@@ -9,11 +9,11 @@ impl ClientPlayNetworking_Context {
     /// JVM method `client()Lnet/minecraft/client/Minecraft;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn client(this: Self) -> super::super::super::super::super::super::minecraft::client::Minecraft { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn client(this: Self) -> ::mc_26_4_sys::net::minecraft::client::Minecraft { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `player()Lnet/minecraft/client/player/LocalPlayer;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn player(this: Self) -> super::super::super::super::super::super::minecraft::client::player::LocalPlayer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn player(this: Self) -> ::mc_26_4_sys::net::minecraft::client::player::LocalPlayer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `responseSender()Lnet/fabricmc/fabric/api/networking/v1/PacketSender;`.
     #[inline]
     #[allow(unused_variables)]
