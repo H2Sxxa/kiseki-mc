@@ -212,17 +212,6 @@ pub fn native_advance_dimension_tick(dim_id: i32) -> i64 {
         enqueue_outbound_sync_packet(dim, &out.packet);
     }
 
-    if let Ok(mut client) = client_scheduler().lock() {
-        if let Some(pkt) = clock_pkt {
-            let _ = client.apply_packet(pkt);
-        }
-        for out in expired_packets {
-            let _ = client.apply_packet(out.packet);
-        }
-        KisekiSharedState::set_client_gpu_segments(client.gpu_segments_used() as i32);
-        KisekiSharedState::set_client_active_casts(client.subscribed_cast_count() as i32);
-    }
-
     if dim.0 == 0 {
         KisekiSharedState::set_overworld_epoch(epoch as i64);
     }
@@ -929,11 +918,6 @@ pub fn native_despawn_bullet_unit(dim_id: i32, cast_id: i64, unit_id: i32) {
     };
     for out in &packets {
         enqueue_outbound_sync_packet(dim, &out.packet);
-    }
-    if let Ok(mut client) = client_scheduler().lock() {
-        for out in packets {
-            let _ = client.apply_packet(out.packet);
-        }
     }
 }
 
