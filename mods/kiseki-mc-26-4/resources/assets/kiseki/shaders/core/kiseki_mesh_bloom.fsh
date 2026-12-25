@@ -10,7 +10,7 @@ layout(location = 2) in vec4 vertexColor;
 layout(location = 3) in float styleTag;
 layout(location = 4) in float sphericalVertexDistance;
 layout(location = 5) in float cylindricalVertexDistance;
-layout(location = 6) in vec3 beamData;
+layout(location = 6) in vec4 beamData;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -28,7 +28,8 @@ vec3 boost_vivid(vec3 c, float gain) {
 void main() {
     vec3 n = normalize(worldNormal);
     vec3 v = normalize(viewDir);
-    float facing = dot(n, v);
+    float inside_bloom = styleTag >= 0.65 ? beamData.w : 0.0;
+    float facing = inside_bloom > 0.5 ? -dot(n, v) : dot(n, v);
     if (facing <= 0.0) {
         discard;
     }
@@ -52,7 +53,9 @@ void main() {
         float angle = beamData.z;
 
         // Smooth Gaussian-like radial falloff vanishing cleanly to 0 at grazing silhouette
-        float falloff = pow(facing, 2.8) * smoothstep(0.0, 0.25, facing);
+        float falloff = inside_bloom > 0.5
+            ? (pow(facing, 1.6) * smoothstep(0.0, 0.12, facing) * 0.55)
+            : (pow(facing, 2.8) * smoothstep(0.0, 0.25, facing));
 
         if (styleTag < 0.74) {
             // Telegraph sightline soft glow

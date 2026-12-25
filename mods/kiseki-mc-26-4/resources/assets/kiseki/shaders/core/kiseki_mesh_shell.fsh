@@ -10,7 +10,7 @@ layout(location = 2) in vec4 vertexColor;
 layout(location = 3) in float styleTag;
 layout(location = 4) in float sphericalVertexDistance;
 layout(location = 5) in float cylindricalVertexDistance;
-layout(location = 6) in vec3 beamAlongLen;
+layout(location = 6) in vec4 beamAlongLen;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -42,11 +42,11 @@ void main() {
     float vis = vertexColor.a * fog_factor;
 
     // 3D Volumetric Radiant Energy Lasers (`telegraph`, `beam_solid`, `beam_laser`, `beam_rainbow`)
-    // Single-sided (`dot(n, v) > 0.0`) so the back wall never renders -> zero hollow-tube artifact!
-    // Dense opaque white-hot plasma center (`out_alpha -> 0.96`) + vivid solid colored body +
-    // soft feathered radiant outer rim (`out_alpha -> 0.0` at grazing silhouette, zero plastic edge).
+    // Single-sided (`dot(n, v) > 0.0` outside, `-dot(n, v) > 0.0` when camera is inside the beam)
+    // so both external viewers and first-person casters see a solid radiant beam with zero hollow-tube artifact!
     if (styleTag >= 0.65) {
-        float facing = dot(n, v);
+        float inside_beam = beamAlongLen.w;
+        float facing = inside_beam > 0.5 ? -dot(n, v) : dot(n, v);
         if (facing <= 0.0) {
             discard;
         }
@@ -56,10 +56,10 @@ void main() {
 
         if (styleTag < 0.74) {
             // Telegraph warning line (预告线): crisp pulsing radiant laser sight
-            float edge_soft = smoothstep(0.0, 0.22, facing);
+            float edge_soft = smoothstep(0.0, inside_beam > 0.5 ? 0.06 : 0.22, facing);
             float pulse = 0.78 + 0.22 * sin(sim_time * 24.0);
-            float core = pow(facing, 2.0) * edge_soft;
-            float aura = pow(facing, 0.9) * edge_soft;
+            float core = pow(facing, inside_beam > 0.5 ? 1.2 : 2.0) * edge_soft;
+            float aura = pow(facing, 0.85) * edge_soft;
             vec3 rgb = (boost_vivid(vertexColor.rgb, 1.15) * aura * pulse + vec3(core * 1.2)) * vis;
             if (max(rgb.r, max(rgb.g, rgb.b)) <= 0.003) {
                 discard;
@@ -72,10 +72,15 @@ void main() {
         // - `core_solid`: dense pure-white plasma spine (`facing > 0.55`)
         // - `body_solid`: vivid saturated beam body (`facing > 0.22`)
         // - `outer_bloom`: soft feathered glow fading cleanly to 0 at grazing edge
-        float edge_feather = smoothstep(0.0, 0.22, facing);
+        // Inside the beam (first-person caster view), soften grazing fade so the surrounding
+        // plasma tunnel stays vivid while looking downrange toward the blazing far core.
+        float edge_feather = smoothstep(0.0, inside_beam > 0.5 ? 0.08 : 0.22, facing);
         float core_solid = smoothstep(0.50, 0.86, facing);
         float body_solid = smoothstep(0.14, 0.62, facing);
-        float outer_bloom = pow(facing, 1.35) * edge_feather;
+        if (inside_beam > 0.5) {
+            body_solid = max(body_solid, 0.42 * edge_feather);
+        }
+        float outer_bloom = pow(facing, inside_beam > 0.5 ? 0.85 : 1.35) * edge_feather;
 
         // Keep BOTH rounded 3D hemisphere caps fully lit (never zero out `along == 0` or `1`,
         // which would slice off the hemisphere ends and make the beam look like a cut pipe!).

@@ -21,7 +21,7 @@ layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out float styleTag;
 layout(location = 4) out float sphericalVertexDistance;
 layout(location = 5) out float cylindricalVertexDistance;
-layout(location = 6) out vec3 beamData;
+layout(location = 6) out vec4 beamData;
 
 mat3 build_flight_basis(vec3 dir, float spin) {
     float dlen = length(dir);
@@ -45,7 +45,7 @@ void main() {
     float shell_scale = InstMeta.y;
     vec3 world_offset;
     vec3 wn;
-    vec3 bdata = vec3(0.5, 1.0, 0.0);
+    vec4 bdata = vec4(0.5, 1.0, 0.0, 0.0);
 
     if (style >= 0.65) {
         // Wide volumetric bloom envelope around lasers & Master Spark
@@ -66,7 +66,19 @@ void main() {
         world_offset = basis * local_3d;
         wn = normalize(basis * LocalNormal);
         float angle = atan(LocalPos.y, LocalPos.x);
-        bdata = vec3(along, half_len, angle);
+
+        vec3 fwd = basis[2];
+        vec3 cam_rel = -InstPosScale.xyz;
+        float cam_proj = clamp(dot(cam_rel, fwd), -half_len, half_len);
+        float cam_dist = length(cam_rel - fwd * cam_proj);
+        float cam_along = clamp(0.5 * (cam_proj / max(half_len, 1e-4)) + 0.5, 0.0, 1.0);
+        float cam_flare = style > 0.88
+            ? (mix(0.55, 1.0, smoothstep(0.0, 0.08, cam_along))
+                * (1.0 + 0.24 * cam_along)
+                * mix(1.0, 0.78, smoothstep(0.92, 1.0, cam_along)))
+            : 1.0;
+        float inside_bloom = cam_dist < (r * cam_flare * 1.04) ? 1.0 : 0.0;
+        bdata = vec4(along, half_len, angle, inside_bloom);
     } else {
         // Lush luminous magic halo around orbs, stars, crystals, butterflies, hearts & rings
         mat3 basis = build_flight_basis(InstDirSpin.xyz, InstDirSpin.w);
