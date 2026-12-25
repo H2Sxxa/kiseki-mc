@@ -10,33 +10,33 @@ use std::sync::{Mutex, OnceLock};
 use kiseki_mc_api::Vec3;
 use kiseki_mc_api::billboard::camera_from_basis;
 use kiseki_mc_api::mesh3d::{FramePackerScratch, static_mesh_library};
-use mc_26_4_neoforge_sys::com::mojang::blaze3d::pipeline::{
+use mc_26_4_sys::com::mojang::blaze3d::pipeline::{
     RenderPipeline, RenderPipeline_Builder, RenderPipeline_Snippet,
 };
-use mc_26_4_neoforge_sys::com::mojang::blaze3d::systems::RenderSystem;
-use mc_26_4_neoforge_sys::com::mojang::blaze3d::vertex::{
+use mc_26_4_sys::com::mojang::blaze3d::systems::RenderSystem;
+use mc_26_4_sys::com::mojang::blaze3d::vertex::{
     DefaultVertexFormat, VertexFormat, VertexFormat_Builder,
 };
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::GpuFormat;
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::buffers::{
+use mc_26_4_sys::com::mojang::renderpearl::api::GpuFormat;
+use mc_26_4_sys::com::mojang::renderpearl::api::buffers::{
     GpuBuffer, GpuBufferSlice, GpuBufferSlice_MappedView, TransientMemory,
 };
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::commands::{CommandEncoder, RenderPass};
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::device::GpuDevice;
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::pipeline::{
+use mc_26_4_sys::com::mojang::renderpearl::api::commands::{CommandEncoder, RenderPass};
+use mc_26_4_sys::com::mojang::renderpearl::api::device::GpuDevice;
+use mc_26_4_sys::com::mojang::renderpearl::api::pipeline::{
     BlendFunction, ColorTargetState, CompareOp, CompiledRenderPipeline, DepthStencilState,
     IndexType, PrimitiveTopology, RenderPassLayout_Subpass,
 };
-use mc_26_4_neoforge_sys::java::nio::ByteBuffer as JvmByteBuffer;
-use mc_26_4_neoforge_sys::java::util::function::Supplier;
-use mc_26_4_neoforge_sys::net::minecraft::client::renderer::DynamicGpuData;
-use mc_26_4_neoforge_sys::net::minecraft::client::renderer::pipeline::RenderPipelines;
-use mc_26_4_neoforge_sys::net::minecraft::client::renderer::state::level::{
+use mc_26_4_sys::java::nio::ByteBuffer as JvmByteBuffer;
+use mc_26_4_sys::java::util::function::Supplier;
+use mc_26_4_sys::net::minecraft::client::renderer::DynamicGpuData;
+use mc_26_4_sys::net::minecraft::client::renderer::pipeline::RenderPipelines;
+use mc_26_4_sys::net::minecraft::client::renderer::state::level::{
     CameraRenderState, LevelRenderState,
 };
-use mc_26_4_neoforge_sys::net::minecraft::resources::Identifier;
-use mc_26_4_neoforge_sys::net::minecraft::world::phys::Vec3 as McVec3;
-use mc_26_4_neoforge_sys::org::joml::{Matrix4f, Quaternionf};
+use mc_26_4_sys::net::minecraft::resources::Identifier;
+use mc_26_4_sys::net::minecraft::world::phys::Vec3 as McVec3;
+use mc_26_4_sys::org::joml::{Matrix4f, Quaternionf};
 use mocha_jvm::jni::objects::{JByteBuffer, JObject, JValue};
 use mocha_jvm::{
     Array, JvmObject, JvmStatic, NativeContext, clear_pending_exception_for_fallback, mocha_class,

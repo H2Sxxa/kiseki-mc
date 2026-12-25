@@ -124,8 +124,9 @@ friendly_fire = false
 | :--- | :--- |
 | `crates/kiseki-mc-core` | Pure-Rust MC scheduler (`ServerScheduler`, `ClientScheduler`), dual-radius AOI, `SyncPacket` binary codec, PLL clock sync, zero MC/Mocha deps |
 | `crates/kiseki-mc-api` | Loader-agnostic public Java API (`KisekiApi`, `KisekiEvents`), static 3D mesh library & instanced frame packer, `.dmk` disk loader, `config/kiseki.toml` |
-| `bindings/mc-26-4-neoforge-sys` | Auto-generated strongly typed MC 26.4 + NeoForge bindings via `mocha bindgen --manifest bindings/mc-26-4-neoforge.toml` |
-| `bindings/mc-26-4-fabric-sys` | Auto-generated strongly typed Fabric Loader + Fabric API 26.4 bindings via `mocha bindgen --manifest bindings/mc-26-4-fabric.toml` |
+| `bindings/mc-26-4-sys` | Vanilla MC 26.4 + RenderPearl + Blaze3D + Brigadier + JOML bindings (`mocha bindgen --manifest bindings/mc-26-4.toml`), consumed by `src/common/` |
+| `bindings/neoforge-26-4-sys` | NeoForge 26.4 + FML + Bus loader-only bindings (`bindings/neoforge-26-4.toml`), consumed only by `src/loader/neoforge/` |
+| `bindings/fabric-26-4-sys` | Fabric Loader + Fabric API 26.4 loader-only bindings (`bindings/fabric-26-4.toml`), consumed only by `src/loader/fabric/` |
 | `mods/kiseki-mc-26-4` | Universal NeoForge + Fabric 26.4 JAR: loader-agnostic `src/common/` (RenderPearl 3-pass renderer, combat, voxel sync, commands, payload) + isolated `src/loader/{neoforge,fabric}/` adapters |
 
 ---

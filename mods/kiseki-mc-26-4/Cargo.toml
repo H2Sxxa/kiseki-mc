@@ -20,6 +20,7 @@ bundle_native = true
 
 [dependencies]
 kiseki-mc-api = { path = "../../crates/kiseki-mc-api" }
-mc-26-4-neoforge-sys = { path = "../../bindings/mc-26-4-neoforge-sys" }
-mc-26-4-fabric-sys = { path = "../../bindings/mc-26-4-fabric-sys" }
+mc-26-4-sys = { path = "../../bindings/mc-26-4-sys" }
+neoforge-26-4-sys = { path = "../../bindings/neoforge-26-4-sys" }
+fabric-26-4-sys = { path = "../../bindings/fabric-26-4-sys" }
 mocha-jvm.workspace = true

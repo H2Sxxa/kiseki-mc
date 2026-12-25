@@ -9,42 +9,42 @@ use crate::common::commands::{KisekiCommandRegistrar, TypedHandleExt};
 use crate::common::network::{KisekiSyncCodec, KisekiSyncPayload};
 use crate::common::renderer::KisekiRenderBridge;
 use kiseki_mc_api::{KisekiBridge, KisekiSharedState};
-use mc_26_4_fabric_sys::net::fabricmc::api::{ClientModInitializer, ModInitializer};
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::client::networking::v1::{
+use fabric_26_4_sys::net::fabricmc::api::{ClientModInitializer, ModInitializer};
+use fabric_26_4_sys::net::fabricmc::fabric::api::client::networking::v1::{
     ClientPlayNetworking, ClientPlayNetworking_Context, ClientPlayNetworking_PlayPayloadHandler,
 };
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::client::rendering::v1::level::{
+use fabric_26_4_sys::net::fabricmc::fabric::api::client::rendering::v1::level::{
     AbstractLevelRenderContext, LevelRenderEvents, LevelRenderEvents_AfterTranslucentFeatures,
     LevelRenderPassRenderContext, LevelTranslucentRenderContext,
 };
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::command::v2::CommandRegistrationCallback;
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::event::Event as FabricEvent;
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::event::lifecycle::v1::{
+use fabric_26_4_sys::net::fabricmc::fabric::api::command::v2::CommandRegistrationCallback;
+use fabric_26_4_sys::net::fabricmc::fabric::api::event::Event as FabricEvent;
+use fabric_26_4_sys::net::fabricmc::fabric::api::event::lifecycle::v1::{
     ServerTickEvents, ServerTickEvents_EndLevelTick,
 };
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::event::player::{
+use fabric_26_4_sys::net::fabricmc::fabric::api::event::player::{
     PlayerBlockBreakEvents, PlayerBlockBreakEvents_After,
 };
-use mc_26_4_fabric_sys::net::fabricmc::fabric::api::networking::v1::{
+use fabric_26_4_sys::net::fabricmc::fabric::api::networking::v1::{
     PayloadTypeRegistry, ServerPlayNetworking,
 };
-use mc_26_4_fabric_sys::net::minecraft::network::codec::StreamCodec as FabricStreamCodec;
-use mc_26_4_fabric_sys::net::minecraft::network::protocol::common::custom::{
+use fabric_26_4_sys::net::minecraft::network::codec::StreamCodec as FabricStreamCodec;
+use fabric_26_4_sys::net::minecraft::network::protocol::common::custom::{
     CustomPacketPayload as FabricCustomPayload,
     CustomPacketPayload_Type as FabricCustomPayloadType,
 };
-use mc_26_4_fabric_sys::net::minecraft::server::level::{
+use fabric_26_4_sys::net::minecraft::server::level::{
     ServerLevel as FabricServerLevel, ServerPlayer as FabricServerPlayer,
 };
-use mc_26_4_neoforge_sys::com::mojang::blaze3d::systems::RenderSystem;
-use mc_26_4_neoforge_sys::com::mojang::brigadier::CommandDispatcher;
-use mc_26_4_neoforge_sys::com::mojang::renderpearl::api::commands::RenderPass;
-use mc_26_4_neoforge_sys::java::util::List as JList;
-use mc_26_4_neoforge_sys::net::minecraft::client::renderer::state::level::LevelRenderState;
-use mc_26_4_neoforge_sys::net::minecraft::core::BlockPos;
-use mc_26_4_neoforge_sys::net::minecraft::server::level::ServerLevel;
-use mc_26_4_neoforge_sys::net::minecraft::world::level::Level;
-use mc_26_4_neoforge_sys::org::joml::Matrix4f;
+use mc_26_4_sys::com::mojang::blaze3d::systems::RenderSystem;
+use mc_26_4_sys::com::mojang::brigadier::CommandDispatcher;
+use mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass;
+use mc_26_4_sys::java::util::List as JList;
+use mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState;
+use mc_26_4_sys::net::minecraft::core::BlockPos;
+use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
+use mc_26_4_sys::net::minecraft::world::level::Level;
+use mc_26_4_sys::org::joml::Matrix4f;
 use mocha_jvm::{Array, JvmObject, mocha_class, mocha_class_impl};
 
 /// Fabric `CommandRegistrationCallback` forwarding to the shared Brigadier `/kiseki` tree.

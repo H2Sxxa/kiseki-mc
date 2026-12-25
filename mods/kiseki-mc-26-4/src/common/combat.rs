@@ -13,18 +13,18 @@ use kiseki_mc_api::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
     KisekiSpellEndEvent,
 };
-use mc_26_4_neoforge_sys::java::util::List as JList;
-use mc_26_4_neoforge_sys::java::util::function::Predicate;
-use mc_26_4_neoforge_sys::net::minecraft::core::{BlockPos, BlockPos_MutableBlockPos};
-use mc_26_4_neoforge_sys::net::minecraft::resources::ResourceKey;
-use mc_26_4_neoforge_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
-use mc_26_4_neoforge_sys::net::minecraft::world::damagesource::{DamageSource, DamageSources};
-use mc_26_4_neoforge_sys::net::minecraft::world::entity::{Entity, LivingEntity};
-use mc_26_4_neoforge_sys::net::minecraft::world::level::Level;
-use mc_26_4_neoforge_sys::net::minecraft::world::level::block::state::{
+use mc_26_4_sys::java::util::List as JList;
+use mc_26_4_sys::java::util::function::Predicate;
+use mc_26_4_sys::net::minecraft::core::{BlockPos, BlockPos_MutableBlockPos};
+use mc_26_4_sys::net::minecraft::resources::ResourceKey;
+use mc_26_4_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
+use mc_26_4_sys::net::minecraft::world::damagesource::{DamageSource, DamageSources};
+use mc_26_4_sys::net::minecraft::world::entity::{Entity, LivingEntity};
+use mc_26_4_sys::net::minecraft::world::level::Level;
+use mc_26_4_sys::net::minecraft::world::level::block::state::{
     BlockBehaviour_BlockStateBase, BlockState,
 };
-use mc_26_4_neoforge_sys::net::minecraft::world::phys::{AABB, Vec3 as McVec3};
+use mc_26_4_sys::net::minecraft::world::phys::{AABB, Vec3 as McVec3};
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
 
 #[mocha_bind("java/lang/Object")]

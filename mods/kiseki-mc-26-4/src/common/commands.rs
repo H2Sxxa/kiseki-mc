@@ -11,19 +11,19 @@
 //! - `/kiseki clear`        — clears all active casts
 
 use kiseki_mc_api::events::{KisekiEvents, KisekiSpellCastEvent};
-use mc_26_4_neoforge_sys::com::mojang::brigadier::builder::{
+use mc_26_4_sys::com::mojang::brigadier::builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder,
 };
-use mc_26_4_neoforge_sys::com::mojang::brigadier::context::CommandContext;
-use mc_26_4_neoforge_sys::com::mojang::brigadier::tree::LiteralCommandNode;
-use mc_26_4_neoforge_sys::com::mojang::brigadier::{Command, CommandDispatcher};
-use mc_26_4_neoforge_sys::net::minecraft::commands::arguments::StringArgument;
-use mc_26_4_neoforge_sys::net::minecraft::commands::{CommandSourceStack, Commands};
-use mc_26_4_neoforge_sys::net::minecraft::network::chat::{Component, MutableComponent};
-use mc_26_4_neoforge_sys::net::minecraft::server::level::ServerLevel;
-use mc_26_4_neoforge_sys::net::minecraft::world::entity::Entity;
-use mc_26_4_neoforge_sys::net::minecraft::world::level::Level;
-use mc_26_4_neoforge_sys::net::minecraft::world::phys::{Vec2 as McVec2, Vec3 as McVec3};
+use mc_26_4_sys::com::mojang::brigadier::context::CommandContext;
+use mc_26_4_sys::com::mojang::brigadier::tree::LiteralCommandNode;
+use mc_26_4_sys::com::mojang::brigadier::{Command, CommandDispatcher};
+use mc_26_4_sys::net::minecraft::commands::arguments::StringArgument;
+use mc_26_4_sys::net::minecraft::commands::{CommandSourceStack, Commands};
+use mc_26_4_sys::net::minecraft::network::chat::{Component, MutableComponent};
+use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
+use mc_26_4_sys::net::minecraft::world::entity::Entity;
+use mc_26_4_sys::net::minecraft::world::level::Level;
+use mc_26_4_sys::net::minecraft::world::phys::{Vec2 as McVec2, Vec3 as McVec3};
 use mocha_jvm::{JvmObject, mocha_class, mocha_class_impl, mocha_native};
 
 /// Host-side type-check shim for Mocha's bytecode `.cast::<T>()` / `.is_instance::<T>()` translation.

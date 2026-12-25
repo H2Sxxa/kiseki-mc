@@ -122,8 +122,9 @@ friendly_fire = false
 | :--- | :--- |
 | `crates/kiseki-mc-core` | 纯 Rust 调度器（`ServerScheduler` / `ClientScheduler`）、双半径 AOI、`SyncPacket` 二进制协议、PLL 时钟同步（零 MC/Mocha 依赖） |
 | `crates/kiseki-mc-api` | 跨加载器公共 Java API（`KisekiApi` / `KisekiEvents`）、静态 3D 网格库与实例化打包器、`.dmk` 磁盘热加载、`config/kiseki.toml` |
-| `bindings/mc-26-4-neoforge-sys` | 通过 `mocha bindgen --manifest bindings/mc-26-4-neoforge.toml` 自动生成的 MC 26.4 + NeoForge 强类型绑定 |
-| `bindings/mc-26-4-fabric-sys` | 通过 `mocha bindgen --manifest bindings/mc-26-4-fabric.toml` 自动生成的 Fabric Loader + Fabric API 26.4 强类型绑定 |
+| `bindings/mc-26-4-sys` | 纯原版 MC 26.4 + RenderPearl + Blaze3D + Brigadier + JOML 绑定（`bindings/mc-26-4.toml`），仅由 `src/common/` 消费 |
+| `bindings/neoforge-26-4-sys` | 纯 NeoForge 26.4 + FML + Bus 绑定（`bindings/neoforge-26-4.toml`），仅由 `src/loader/neoforge/` 消费 |
+| `bindings/fabric-26-4-sys` | 纯 Fabric Loader + Fabric API 26.4 绑定（`bindings/fabric-26-4.toml`），仅由 `src/loader/fabric/` 消费 |
 | `mods/kiseki-mc-26-4` | NeoForge + Fabric 26.4 通用 JAR：加载器无关的 `src/common/`（RenderPearl 3-Pass 渲染、战斗、体素同步、命令、Payload）+ 隔离的 `src/loader/{neoforge,fabric}/` 适配层 |
 
 ---

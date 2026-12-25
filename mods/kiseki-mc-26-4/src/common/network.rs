@@ -3,12 +3,12 @@
 //! Shared identically by both NeoForge (`loader::neoforge::network`) and Fabric (`loader::fabric`).
 
 use crate::common::commands::TypedHandleExt;
-use mc_26_4_neoforge_sys::net::minecraft::network::FriendlyByteBuf;
-use mc_26_4_neoforge_sys::net::minecraft::network::codec::StreamCodec;
-use mc_26_4_neoforge_sys::net::minecraft::network::protocol::common::custom::{
+use mc_26_4_sys::net::minecraft::network::FriendlyByteBuf;
+use mc_26_4_sys::net::minecraft::network::codec::StreamCodec;
+use mc_26_4_sys::net::minecraft::network::protocol::common::custom::{
     CustomPacketPayload, CustomPacketPayload_Type,
 };
-use mc_26_4_neoforge_sys::net::minecraft::resources::Identifier;
+use mc_26_4_sys::net::minecraft::resources::Identifier;
 use mocha_jvm::{Array, JvmObject, JvmStatic, mocha_class, mocha_class_impl};
 
 /// `CustomPacketPayload` carrying one binary-encoded `kiseki_mc_core::SyncPacket`.

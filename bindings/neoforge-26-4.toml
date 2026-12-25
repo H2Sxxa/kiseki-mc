@@ -1,0 +1,28 @@
+# Cross-platform bindgen manifest for NeoForge 26.4 + FML + Bus (loader-only bindings)
+# Usage:
+#   mocha bindgen --manifest bindings/neoforge-26-4.toml --input-root <path/to/.minecraft/libraries>
+
+output = "neoforge-26-4-sys"
+crate_name = "neoforge-26-4-sys"
+crate_path = "mocha_jvm"
+include_private = false
+
+inputs = [
+  "net/neoforged/neoforge/26.4.0.34-beta/neoforge-26.4.0.34-beta-universal.jar",
+  "net/neoforged/fancymodloader/loader/13.0.5/loader-13.0.5.jar",
+  "net/neoforged/bus/8.0.5/bus-8.0.5.jar",
+]
+
+filters = [
+  "net.neoforged.bus.api",
+  "net.neoforged.fml.common",
+  "net.neoforged.neoforge.event.RegisterCommandsEvent",
+  "net.neoforged.neoforge.event.tick",
+  "net.neoforged.neoforge.event.level",
+  "net.neoforged.neoforge.client.event.RenderLevelStageEvent",
+  "net.neoforged.neoforge.network.PacketDistributor",
+  "net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent",
+  "net.neoforged.neoforge.network.handling.IPayloadContext",
+  "net.neoforged.neoforge.network.handling.IPayloadHandler",
+  "net.neoforged.neoforge.network.registration.PayloadRegistrar",
+]

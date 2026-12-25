@@ -1,0 +1,33 @@
+# Cross-platform bindgen manifest for Fabric Loader + Fabric API 26.4 (loader-only bindings)
+# Usage:
+#   mocha bindgen --manifest bindings/fabric-26-4.toml --input-root <path/to/.minecraft/libraries>
+
+output = "fabric-26-4-sys"
+crate_name = "fabric-26-4-sys"
+crate_path = "mocha_jvm"
+include_private = false
+
+inputs = [
+  "net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-api-base-2.1.2+59cb0b3b72.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-command-api-v2-4.0.5+ba26b90c72.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-events-interaction-v0-5.3.23+766e951b72.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-lifecycle-events-v1-4.1.15+766e951b72.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-networking-api-v1-6.4.10+76502a6c72.jar",
+  "net/fabricmc/fabric-api/0.169.4+26.4/fabric-rendering-v1-30.0.3+766e951b72.jar",
+]
+
+filters = [
+  "net.fabricmc.api.ModInitializer",
+  "net.fabricmc.api.ClientModInitializer",
+  "net.fabricmc.fabric.api.event.Event",
+  "net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents",
+  "net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents",
+  "net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback",
+  "net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry",
+  "net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking",
+  "net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking",
+  "net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext",
+  "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents",
+  "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext",
+]
