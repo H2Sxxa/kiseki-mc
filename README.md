@@ -1,0 +1,145 @@
+# Kiseki MC
+
+English | [简体中文](README.zh.md)
+
+**Next-generation 3D analytical danmaku library mod for Minecraft 26.4+** — powered by the pure-Rust [Kiseki](https://github.com/H2Sxxa/kiseki) continuous-time danmaku kernel, [Mocha](https://github.com/H2Sxxa/mocha) zero-Java bytecode compilation, and Vulkan / RenderPearl hardware instancing.
+
+Cast **tens of thousands of glowing 3D bullets, volumetric rainbow lasers, star sigils, and spherical fireworks** at 60–144+ FPS with **zero Minecraft `Entity` objects, zero JVM GC churn, O(1) multiplayer bandwidth, and live `.dmk` hot-reload**.
+
+---
+
+## Why Kiseki MC?
+
+| Capability | Traditional Java Danmaku Mods | Kiseki MC |
+| :--- | :--- | :--- |
+| **Motion Kernel** | 20 TPS per-tick integration (`pos += vel * dt`) over Java heap objects | Immutable closed-form `f64` trajectories evaluated in `O(1)` in Rust; silky-smooth at 144/240 Hz and automatically frozen on ESC pause & `/tick freeze` |
+| **Client Rendering** | Per-bullet CPU vertex building (`BufferBuilder`) | **Vulkan/RenderPearl hardware instancing**: 10 sculpted 3D meshes resident in static VRAM, `48 B/instance` upload, 3-pass Core + Fresnel Shell + Bloom shaders, automatic distant Billboard LOD |
+| **Collision & Terrain** | Discrete 20 TPS AABB checks (fast bullets & lasers tunnel through targets/walls) | **Continuous-time swept SDF collision** (spheres + 3D capsule beams), Rayon multi-core parallel, lazy per-cast `SimulationWorld`, live voxel terrain sync, deduplicated player graze |
+| **Multiplayer Sync** | Per-bullet spawn/update packets (hundreds of KB to MB bursts) | **O(1) ~50-byte `EnterCast`** over `kiseki:sync` (`CustomPacketPayload`); deterministic client reconstruction per dimension |
+| **Spell Authoring** | Hardcoded Java `tick()` classes requiring full rebuilds | Declarative `.dmk` DSL with math builtins, `hsv()`, 10 3D patterns (`ring`, `fan`, `spiral`, `sphere`, `line`, `polygon`, `star`, `helix`, `grid`), `wave()` splines, `envelope` lasers, and **`/kiseki reload` hot-reload** |
+
+---
+
+## Features
+
+- **10 Sculpted 3D Bullet Meshes + Volumetric Beams**: `orb`, `orb_glow`, `star_5`, `diamond`, `energy_ring`, `sparkle_4`, `beam_rainbow`, `beam_laser`, `beam_solid`, `rice`, `amulet`, `butterfly`, `heart`, `crescent` — directional bullets orient nose-first along their 3D velocity tangent.
+- **Per-Shot Hit Policies (`hit: despawn | pierce | none`)**: Beams pierce cleanly without vanishing on first contact, decorative charge rings skip collision with zero CPU cost, and normal bullets despawn on entity or solid wall impact.
+- **Full Multi-Dimension & Dedicated Server Support**: Every `ServerLevel` (Overworld, Nether, End, modded dimensions) runs its own isolated simulation, voxel terrain snapshot, and dimension-scoped `kiseki:sync` broadcast. Client rendering lives strictly under `Dist.CLIENT`.
+- **Loader-Agnostic Java Modder API (`dev.kiseki.api.*`)**: Cast spells and subscribe to all 5 gameplay events with plain Java lambdas — zero NeoForge/Fabric coupling required.
+
+---
+
+## In-Game Commands
+
+Drop any `.dmk` spell card into `config/kiseki/spells/` and run `/kiseki reload` — no restart required.
+
+| Command | Description |
+| :--- | :--- |
+| `/kiseki demo` | Cast the built-in 3D showcase spell along your look direction |
+| `/kiseki cast <name>` | Cast any registered `.dmk` spell oriented along your look yaw & pitch |
+| `/kiseki info <name>` | Inspect the spell's `BindingManifest` (assets, tags, anchors, parameters, `///` docs) |
+| `/kiseki reload` | Hot-reload all `.dmk` files from `config/kiseki/spells/` |
+| `/kiseki list` | List all registered spell names and compiled instance counts |
+| `/kiseki status` | Show active casts, GPU segments, and world voxel epoch |
+| `/kiseki clear` | Clear all active casts across all dimensions |
+
+---
+
+## Java Modder Quick Start
+
+### 1. Listen to Gameplay Events (`dev.kiseki.api.event.KisekiEvents`)
+
+All 5 events are loader-agnostic and use standard `java.util.function.Consumer`:
+
+```java
+import dev.kiseki.api.event.KisekiEvents;
+
+public final class MySpellMod {
+    public static void init() {
+        // 1. Cancel or inspect casts before they spawn
+        KisekiEvents.onSpellCast(ev -> {
+            if (isSafeZone(ev.ox, ev.oy, ev.oz)) {
+                ev.setCancelled(true);
+            }
+        });
+
+        // 2. Customize damage, cancel friendly hits, or override bullet despawn
+        KisekiEvents.onBulletHit(ev -> {
+            if (ev.targetEntityId == myBossId) {
+                ev.setDamage(ev.getDamage() * 0.5f);
+            }
+        });
+
+        // 3. Reward players on deduplicated graze (fires once per bullet per player)
+        KisekiEvents.onGraze(ev -> {
+            awardGrazeScore(ev.playerEntityId);
+        });
+
+        // 4. React to solid terrain impacts (sparks, sounds, or prevent despawn)
+        KisekiEvents.onBulletWallHit(ev -> {
+            spawnWallSpark(ev.hit_x, ev.hit_y, ev.hit_z);
+        });
+
+        // 5. Trigger follow-up phases when a spell naturally finishes
+        KisekiEvents.onSpellEnd(ev -> {
+            onSpellFinished(ev.cast_id);
+        });
+    }
+}
+```
+
+### 2. Register & Cast Spells from Java (`dev.kiseki.api.KisekiApi`)
+
+```java
+import dev.kiseki.api.KisekiApi;
+
+// Register a custom .dmk spell at runtime (or drop it in config/kiseki/spells/)
+KisekiApi.registerSpell("my_mod:lotus", dmkSourceString);
+
+// Cast in the world
+long castId = KisekiApi.castNamed("my_mod:lotus", x, y, z, 256.0f, true);
+```
+
+---
+
+## Configuration (`config/kiseki.toml`)
+
+Generated automatically on first launch:
+
+```toml
+enabled = true
+max_gpu_segments = 65536
+default_hit_damage = 2.0
+player_hitbox_radius = 0.25
+player_graze_radius = 0.90
+friendly_fire = false
+```
+
+---
+
+## Architecture
+
+| Crate | Role |
+| :--- | :--- |
+| `crates/kiseki-mc-core` | Pure-Rust MC scheduler (`ServerScheduler`, `ClientScheduler`), dual-radius AOI, `SyncPacket` binary codec, PLL clock sync, zero MC/Mocha deps |
+| `crates/kiseki-mc-api` | Loader-agnostic public Java API (`KisekiApi`, `KisekiEvents`), static 3D mesh library & instanced frame packer, `.dmk` disk loader, `config/kiseki.toml` |
+| `bindings/mc-26-4-neoforge-sys` | Auto-generated strongly typed MC 26.4 + NeoForge bindings via `mocha bindgen --manifest bindings/mc-26-4-neoforge.toml` |
+| `mods/kiseki-mc-neoforge-26-4` | Pure JVM bytecode NeoForge 26.4 adapter: Vulkan/RenderPearl 3-pass renderer, `LevelTickEvent` combat & voxel sync, `kiseki:sync` networking, Brigadier commands |
+
+---
+
+## Building from Source
+
+Requires Rust `1.85+` and sibling checkouts of [`kiseki`](https://github.com/H2Sxxa/kiseki) and [`mocha`](https://github.com/H2Sxxa/mocha):
+
+```bash
+# Run core scheduler & protocol tests
+cargo test -p kiseki-mc-core
+
+# Pack NeoForge 26.4 JAR (includes native runtime + compiled JVM bytecode + shaders)
+../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release
+```
+
+## License
+
+Dual-licensed under **MIT** or **Apache-2.0**.

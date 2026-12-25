@@ -1,0 +1,222 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check, Test & Smoke Pack (Linux x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kiseki-mc
+        uses: actions/checkout@v6
+        with:
+          path: kiseki-mc
+
+      - name: Checkout kiseki
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/kiseki
+          ref: main
+          path: kiseki
+          token: ${{ secrets.REPO_TOKEN || github.token }}
+
+      - name: Checkout mocha
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/mocha
+          ref: main
+          path: mocha
+          token: ${{ secrets.MOCHA_TOKEN || github.token }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            kiseki-mc -> target
+            mocha -> target
+
+      - name: Check kiseki-mc workspace (pack mode)
+        working-directory: kiseki-mc
+        run: cargo check --workspace --release
+
+      - name: Check kiseki-mc mod (runtime split mode)
+        working-directory: kiseki-mc
+        env:
+          RUSTFLAGS: --cfg mocha_runtime
+        run: cargo check -p kiseki-mc-neoforge-26-4 --release
+
+      - name: Run kiseki-mc-core tests
+        working-directory: kiseki-mc
+        run: cargo test -p kiseki-mc-core
+
+      - name: Build mocha CLI
+        working-directory: mocha
+        run: cargo build --release -p mocha-cli
+
+      - name: Smoke pack JAR (PR)
+        if: github.event_name == 'pull_request'
+        working-directory: kiseki-mc
+        run: ../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release -o target/kiseki-mc-neoforge-26.4-linux-x86_64.jar
+
+  build-natives:
+    name: Build Native (${{ matrix.platform }})
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            lib_name: kiseki_mc_neoforge_26_4.dll
+          - platform: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            lib_name: libkiseki_mc_neoforge_26_4.so
+          - platform: macos-aarch64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            lib_name: libkiseki_mc_neoforge_26_4.dylib
+          - platform: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            lib_name: libkiseki_mc_neoforge_26_4.dylib
+    steps:
+      - name: Checkout kiseki-mc
+        uses: actions/checkout@v6
+        with:
+          path: kiseki-mc
+
+      - name: Checkout kiseki
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/kiseki
+          ref: main
+          path: kiseki
+          token: ${{ secrets.REPO_TOKEN || github.token }}
+
+      - name: Checkout mocha
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/mocha
+          ref: main
+          path: mocha
+          token: ${{ secrets.MOCHA_TOKEN || github.token }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: native-${{ matrix.platform }}
+          workspaces: kiseki-mc -> target
+
+      - name: Build runtime cdylib
+        working-directory: kiseki-mc
+        env:
+          RUSTFLAGS: --cfg mocha_runtime
+        run: cargo build --release -p kiseki-mc-neoforge-26-4 --target ${{ matrix.target }}
+
+      - name: Upload native binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.platform }}
+          path: kiseki-mc/target/${{ matrix.target }}/release/${{ matrix.lib_name }}
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    name: Pack Universal JAR
+    if: github.event_name != 'pull_request'
+    needs: [check, build-natives]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kiseki-mc
+        uses: actions/checkout@v6
+        with:
+          path: kiseki-mc
+
+      - name: Checkout kiseki
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/kiseki
+          ref: main
+          path: kiseki
+          token: ${{ secrets.REPO_TOKEN || github.token }}
+
+      - name: Checkout mocha
+        uses: actions/checkout@v6
+        with:
+          repository: H2Sxxa/mocha
+          ref: main
+          path: mocha
+          token: ${{ secrets.MOCHA_TOKEN || github.token }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            kiseki-mc -> target
+            mocha -> target
+
+      - name: Download platform natives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          path: natives
+
+      - name: Build mocha CLI
+        working-directory: mocha
+        run: cargo build --release -p mocha-cli
+
+      - name: Pack multi-platform universal JAR
+        working-directory: kiseki-mc
+        run: |
+          ../mocha/target/release/mocha pack mods/kiseki-mc-neoforge-26-4 --release \
+            --native windows-x86_64=../natives/native-windows-x86_64/kiseki_mc_neoforge_26_4.dll \
+            --native linux-aarch64=../natives/native-linux-aarch64/libkiseki_mc_neoforge_26_4.so \
+            --native macos-aarch64=../natives/native-macos-aarch64/libkiseki_mc_neoforge_26_4.dylib \
+            --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_neoforge_26_4.dylib \
+            -o target/kiseki-mc-neoforge-26.4-universal.jar
+
+      - name: Verify bundled natives
+        working-directory: kiseki-mc
+        run: |
+          unzip -l target/kiseki-mc-neoforge-26.4-universal.jar | grep "META-INF/natives/"
+          for entry in \
+            "META-INF/natives/linux-x86_64/libkiseki_mc_neoforge_26_4.so" \
+            "META-INF/natives/linux-aarch64/libkiseki_mc_neoforge_26_4.so" \
+            "META-INF/natives/windows-x86_64/kiseki_mc_neoforge_26_4.dll" \
+            "META-INF/natives/macos-aarch64/libkiseki_mc_neoforge_26_4.dylib" \
+            "META-INF/natives/macos-x86_64/libkiseki_mc_neoforge_26_4.dylib"; do
+            unzip -l target/kiseki-mc-neoforge-26.4-universal.jar | grep -q "$entry" || { echo "Missing $entry"; exit 1; }
+          done
+
+      - name: Upload universal JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: kiseki-mc-neoforge-26.4-universal
+          path: kiseki-mc/target/kiseki-mc-neoforge-26.4-universal.jar
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT OR Apache-2.0"
+
+[[mods]]
+modId="kiseki"
+version="0.1.0"
+displayName="Kiseki Danmaku Engine"
+description='''
+Analytical 3D danmaku and spatial field engine bridged into Minecraft 26.4+ via Mocha.
+'''
+
+[[dependencies.kiseki]]
+modId="neoforge"
+type="required"
+versionRange="[26.4,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.kiseki]]
+modId="minecraft"
+type="required"
+versionRange="[26.4,)"
+ordering="NONE"
+side="BOTH"

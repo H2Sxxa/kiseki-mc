@@ -1,0 +1,1240 @@
+//! Loader-agnostic public Java Modder API (`dev.kiseki.api.*`) and internal FFM runtime bridge
+//! (`dev.kiseki.internal.*`).
+//!
+//! Every loader mod crate (`mods/kiseki-mc-neoforge-26-4`, and future `mods/kiseki-mc-fabric-26-4`)
+//! depends on this crate so downstream Java Modders program against one identical, stable
+//! `dev.kiseki.api.KisekiApi` contract regardless of mod loader.
+
+pub mod billboard;
+pub mod config;
+pub mod demo;
+pub mod events;
+pub mod mesh3d;
+pub mod spells;
+pub mod version;
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{Mutex, OnceLock};
+
+pub use kiseki_mc_core::{Vec3, mc_tick_to_sim_time};
+
+use kiseki_mc_core::{
+    AnalyticSolid, CameraSnapshot, CastControlOp, CastEntityHit, CastId, CastSpec, CastWallHit,
+    ClientScheduler, DimensionId, EntityVolume, PlayerId, PlayerObserver, ServerScheduler, SpellId,
+    SyncPacket,
+};
+use mocha_jvm::{NativeContext, mocha_class, mocha_class_impl, mocha_native, mocha_shared};
+
+static SERVER: OnceLock<Mutex<ServerScheduler>> = OnceLock::new();
+static CLIENT: OnceLock<Mutex<ClientScheduler>> = OnceLock::new();
+static MOD_CONFIG: OnceLock<config::KisekiModConfig> = OnceLock::new();
+static DIMENSION_IDS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+static OUTBOUND_PACKETS: OnceLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> = OnceLock::new();
+static SYNCED_VOXEL_SECTIONS: OnceLock<Mutex<HashSet<(u32, i32, i32, i32)>>> = OnceLock::new();
+
+fn dimension_ids() -> &'static Mutex<HashMap<String, u32>> {
+    DIMENSION_IDS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn outbound_packets() -> &'static Mutex<HashMap<u32, VecDeque<Vec<u8>>>> {
+    OUTBOUND_PACKETS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn synced_voxel_sections() -> &'static Mutex<HashSet<(u32, i32, i32, i32)>> {
+    SYNCED_VOXEL_SECTIONS.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// Resolves a Minecraft `ResourceKey<Level>.toString()` key into a dense `DimensionId`
+/// and ensures that dimension exists in `ServerScheduler`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_resolve_dimension_id(dim_key: String) -> i32 {
+    let id = {
+        let Ok(mut map) = dimension_ids().lock() else {
+            return 0;
+        };
+        if let Some(&existing) = map.get(&dim_key) {
+            existing
+        } else {
+            let next = map.len() as u32;
+            map.insert(dim_key, next);
+            next
+        }
+    };
+    if let Some(lock) = server_scheduler()
+        && let Ok(mut server) = lock.lock()
+    {
+        server.ensure_dimension(DimensionId(id));
+    }
+    id as i32
+}
+
+fn enqueue_outbound_sync_packet(dim_id: DimensionId, packet: &SyncPacket) {
+    let bytes = packet.encode();
+    if let Ok(mut map) = outbound_packets().lock() {
+        let queue = map.entry(dim_id.0).or_default();
+        if queue.len() >= 256 {
+            let _ = queue.pop_front();
+        }
+        queue.push_back(bytes);
+    }
+}
+
+#[derive(Default)]
+struct CombatTickScratch {
+    core_entities: Vec<EntityVolume>,
+    graze_entities: Vec<EntityVolume>,
+    hits: Vec<CastEntityHit>,
+    grazes: Vec<CastEntityHit>,
+    wall_hits: Vec<CastWallHit>,
+    ended_casts: Vec<i64>,
+    bounds: [f64; 6],
+    has_bounds: bool,
+}
+
+static COMBAT_SCRATCH: OnceLock<Mutex<CombatTickScratch>> = OnceLock::new();
+
+fn combat_scratch() -> &'static Mutex<CombatTickScratch> {
+    COMBAT_SCRATCH.get_or_init(|| Mutex::new(CombatTickScratch::default()))
+}
+
+fn mod_config() -> config::KisekiModConfig {
+    *MOD_CONFIG.get_or_init(|| config::load_or_create_config(&config::default_config_path()))
+}
+
+fn server_scheduler() -> Option<&'static Mutex<ServerScheduler>> {
+    if let Some(s) = SERVER.get() {
+        return Some(s);
+    }
+    let cfg = config::load_or_create_config(&config::default_config_path());
+    let server_cfg = cfg.to_server_config()?;
+    let mut server = ServerScheduler::new(server_cfg);
+    server.set_host_bindings(spells::studio_host_bindings());
+    let _ = SERVER.set(Mutex::new(server));
+    SERVER.get()
+}
+
+fn client_scheduler() -> &'static Mutex<ClientScheduler> {
+    CLIENT.get_or_init(|| {
+        let cfg = config::load_or_create_config(&config::default_config_path());
+        let mut client = ClientScheduler::new(cfg.to_client_budget());
+        client.set_host_bindings(spells::studio_host_bindings());
+        Mutex::new(client)
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Internal off-heap shared state & FFM runtime entrypoints (dev.kiseki.internal.*)
+// ---------------------------------------------------------------------------
+
+/// Internal lock-free off-heap shared state readable from JVM bytecode with zero JNI.
+#[mocha_shared(class = "dev/kiseki/internal/KisekiSharedState")]
+pub struct KisekiSharedState {
+    pub enabled: bool,
+    pub server_tick: i64,
+    pub overworld_epoch: i64,
+    pub server_active_casts: i32,
+    pub client_gpu_segments: i32,
+    pub client_active_casts: i32,
+}
+
+/// Initializes the shared Kiseki runtime from a loader entrypoint (e.g. `"neoforge"` or `"fabric"`).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_on_loader_init(ctx: &mut NativeContext, loader_name: String) {
+    let mc_ver = version::init_detected_version(ctx);
+    let cfg = config::load_or_create_config(&config::default_config_path());
+
+    if let Some(lock) = server_scheduler()
+        && let Ok(mut server) = lock.lock()
+    {
+        server.ensure_dimension(DimensionId(0));
+    }
+    let _ = client_scheduler();
+
+    let report = reload_spells_from_disk();
+    for err in &report.errors {
+        eprintln!("[kiseki-mc] spell reload warning: {err}");
+    }
+
+    KisekiSharedState::set_enabled(cfg.enabled);
+
+    eprintln!(
+        "[kiseki-mc] initialized on {loader_name} (mc={}, supported_26_4+={}, enabled={}, loaded_spells={}, max_gpu_segments={})",
+        mc_ver.raw,
+        mc_ver.is_supported_26_4_plus(),
+        cfg.enabled,
+        report.loaded,
+        cfg.max_gpu_segments,
+    );
+}
+
+/// Advances `dim_id` server state by one tick, flushing staged voxel deltas once,
+/// GC'ing expired casts, and queueing clock/expiration packets for that dimension.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_advance_dimension_tick(dim_id: i32) -> i64 {
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let Some(lock) = server_scheduler() else {
+        return -1;
+    };
+    let (epoch, casts, expired_packets, clock_pkt) = {
+        let Ok(mut server) = lock.lock() else {
+            return -1;
+        };
+        server.ensure_dimension(dim);
+        match server.advance_tick(dim) {
+            Ok((epoch, expired_packets)) => {
+                let casts = server.active_cast_count(dim) as i32;
+                let clock_pkt = server.clock_sync_packet(dim).ok();
+                (epoch, casts, expired_packets, clock_pkt)
+            }
+            Err(err) => {
+                eprintln!("[kiseki-mc] advance_dimension_tick({dim_id}) error: {err}");
+                return -1;
+            }
+        }
+    };
+
+    if let Ok(mut scratch) = combat_scratch().lock() {
+        scratch.ended_casts.clear();
+        for out in &expired_packets {
+            if let kiseki_mc_core::SyncPacket::LeaveCast { cast_id } = out.packet {
+                let cid = cast_id.0 as i64;
+                if !scratch.ended_casts.contains(&cid) {
+                    scratch.ended_casts.push(cid);
+                }
+            }
+        }
+    }
+
+    if let Some(ref pkt) = clock_pkt {
+        enqueue_outbound_sync_packet(dim, pkt);
+    }
+    for out in &expired_packets {
+        enqueue_outbound_sync_packet(dim, &out.packet);
+    }
+
+    if let Ok(mut client) = client_scheduler().lock() {
+        if let Some(pkt) = clock_pkt {
+            let _ = client.apply_packet(pkt);
+        }
+        for out in expired_packets {
+            let _ = client.apply_packet(out.packet);
+        }
+        KisekiSharedState::set_client_gpu_segments(client.gpu_segments_used() as i32);
+        KisekiSharedState::set_client_active_casts(client.subscribed_cast_count() as i32);
+    }
+
+    if dim.0 == 0 {
+        KisekiSharedState::set_overworld_epoch(epoch as i64);
+    }
+    KisekiSharedState::set_server_active_casts(casts);
+    epoch as i64
+}
+
+/// Advances Overworld (`DimensionId(0)`) server state by one tick.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_advance_overworld_tick() -> i64 {
+    native_advance_dimension_tick(0)
+}
+
+/// Registers (or hot-replaces) a named `.dmk` spell on both server and client registries.
+pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId, usize), String> {
+    let docs = spells::parse_import_doc_comments(dmk_source);
+    let id = spells::lookup_named_spell(name)
+        .unwrap_or_else(|| spells::upsert_named_spell_id(name, 0, docs.clone()));
+
+    let count = {
+        let Some(lock) = server_scheduler() else {
+            return Err("server scheduler unavailable".to_string());
+        };
+        let Ok(mut server) = lock.lock() else {
+            return Err("server scheduler lock poisoned".to_string());
+        };
+        let asset = server
+            .spells_mut()
+            .register_dmk(id, dmk_source)
+            .map_err(|e| e.to_string())?;
+        asset.instance_count
+    };
+
+    if let Ok(mut client) = client_scheduler().lock() {
+        client
+            .spells_mut()
+            .register_dmk(id, dmk_source)
+            .map_err(|e| e.to_string())?;
+    }
+
+    spells::upsert_named_spell_id(name, count, docs);
+    Ok((id, count))
+}
+
+/// Formats complete 5-category binding & execution diagnostics for `/kiseki info <name>`.
+pub fn spell_info_summary(name: &str) -> String {
+    let Some(spell_id) = spells::lookup_named_spell(name) else {
+        return format!(
+            "[Kiseki] Spell '{name}' not found (use /kiseki list to see registered spells)."
+        );
+    };
+    let Some(lock) = server_scheduler() else {
+        return "[Kiseki] Server scheduler unavailable.".to_string();
+    };
+    let Ok(server) = lock.lock() else {
+        return "[Kiseki] Server scheduler lock poisoned.".to_string();
+    };
+    let Ok(asset) = server.spells().get(spell_id) else {
+        return format!("[Kiseki] Spell '{name}' metadata unavailable.");
+    };
+    let docs = spells::lookup_spell_binding_docs(name);
+    let bindings = spells::studio_host_bindings();
+    spells::format_spell_info(name, asset, &bindings, &docs)
+}
+
+/// Scans `config/kiseki/spells/*.dmk`, compiling and hot-reloading every spell card.
+pub fn reload_spells_from_disk() -> spells::ReloadReport {
+    let dir = spells::default_spells_dir();
+    spells::scan_and_load_dmk_dir(&dir, |name, src| {
+        register_named_dmk_spell(name, src).map(|(_, count)| count)
+    })
+}
+
+/// Converts Minecraft entity look angles (`mc_yaw_deg` = `yRot`, `mc_pitch_deg` = `xRot`)
+/// into Kiseki canonical `(yaw_rad, pitch_rad)` where local `+X` aims along the look direction.
+#[inline]
+pub fn mc_look_deg_to_kiseki_pose(mc_yaw_deg: f32, mc_pitch_deg: f32) -> (f32, f32) {
+    let yaw_rad = -(mc_yaw_deg + 90.0).to_radians();
+    let pitch_rad = -mc_pitch_deg.to_radians();
+    (yaw_rad, pitch_rad)
+}
+
+/// Casts any named spell at `(ox, oy, oz)` oriented along Minecraft `(mc_yaw_deg, mc_pitch_deg)`
+/// with optional `caster_entity_id` (`-1` if none).
+/// Casts any named spell in `dim_id` at `(ox, oy, oz)` oriented along Minecraft
+/// `(mc_yaw_deg, mc_pitch_deg)` on the server and queues/syncs packets for that dimension.
+#[allow(clippy::too_many_arguments)]
+pub fn cast_named_at_local_in_dim(
+    dim_id: i32,
+    name: &str,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    mc_yaw_deg: f32,
+    mc_pitch_deg: f32,
+    visibility_range: f32,
+    collidable: bool,
+    caster_entity_id: i32,
+) -> Result<(CastId, usize), String> {
+    let Some(spell_id) = spells::lookup_named_spell(name) else {
+        return Err(format!(
+            "spell '{name}' not found (use /kiseki list or drop {name}.dmk into config/kiseki/spells/ and run /kiseki reload)"
+        ));
+    };
+
+    let (yaw_rad, pitch_rad) = mc_look_deg_to_kiseki_pose(mc_yaw_deg, mc_pitch_deg);
+    let dim = DimensionId(dim_id.max(0) as u32);
+
+    let Some(lock) = server_scheduler() else {
+        return Err("server scheduler unavailable".to_string());
+    };
+    let (cast_id, packets, clock_pkt) = {
+        let Ok(mut server) = lock.lock() else {
+            return Err("server scheduler lock poisoned".to_string());
+        };
+        server.ensure_dimension(dim);
+        let cast_id = server
+            .cast_spell(CastSpec {
+                dim_id: dim,
+                spell_id,
+                origin: Vec3::new(ox, oy, oz),
+                yaw_rad,
+                pitch_rad,
+                visibility_range,
+                collidable,
+                caster_entity_id,
+            })
+            .map_err(|e| match e {
+                kiseki_mc_core::BridgeError::MissingBindings { summary, .. } => format!(
+                    "missing bindings -> {summary}. Run '/kiseki info {name}' for details."
+                ),
+                other => other.to_string(),
+            })?;
+        let observer = PlayerObserver {
+            player_id: PlayerId(1),
+            position: Vec3::new(ox, oy, oz),
+            view_distance: f64::from(visibility_range),
+        };
+        let packets = server
+            .sync_player_aoi(dim, &[observer])
+            .map_err(|e| e.to_string())?;
+        let clock_pkt = server.clock_sync_packet(dim).ok();
+        KisekiSharedState::set_server_active_casts(server.active_cast_count(dim) as i32);
+        (cast_id, packets, clock_pkt)
+    };
+
+    if let Some(ref pkt) = clock_pkt {
+        enqueue_outbound_sync_packet(dim, pkt);
+    }
+    for out in &packets {
+        enqueue_outbound_sync_packet(dim, &out.packet);
+    }
+
+    let mut gpu_segs = 0usize;
+    if let Ok(mut client) = client_scheduler().lock() {
+        if let Some(pkt) = clock_pkt {
+            client.apply_packet(pkt).map_err(|e| e.to_string())?;
+        }
+        for out in packets {
+            client.apply_packet(out.packet).map_err(|e| match e {
+                kiseki_mc_core::BridgeError::MissingBindings { summary, .. } => format!(
+                    "missing bindings -> {summary}. Run '/kiseki info {name}' for details."
+                ),
+                other => other.to_string(),
+            })?;
+        }
+        gpu_segs = client.gpu_segments_used();
+        KisekiSharedState::set_client_gpu_segments(gpu_segs as i32);
+        KisekiSharedState::set_client_active_casts(client.subscribed_cast_count() as i32);
+    }
+
+    Ok((cast_id, gpu_segs))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn cast_named_at_local_with_caster(
+    name: &str,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    mc_yaw_deg: f32,
+    mc_pitch_deg: f32,
+    visibility_range: f32,
+    collidable: bool,
+    caster_entity_id: i32,
+) -> Result<(CastId, usize), String> {
+    cast_named_at_local_in_dim(
+        0,
+        name,
+        ox,
+        oy,
+        oz,
+        mc_yaw_deg,
+        mc_pitch_deg,
+        visibility_range,
+        collidable,
+        caster_entity_id,
+    )
+}
+
+/// Casts any named spell at `(ox, oy, oz)` oriented along Minecraft `(mc_yaw_deg, mc_pitch_deg)`
+/// on the server and syncs immediately for local rendering.
+#[allow(clippy::too_many_arguments)]
+pub fn cast_named_at_local_directed(
+    name: &str,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    mc_yaw_deg: f32,
+    mc_pitch_deg: f32,
+    visibility_range: f32,
+    collidable: bool,
+) -> Result<(CastId, usize), String> {
+    cast_named_at_local_with_caster(
+        name,
+        ox,
+        oy,
+        oz,
+        mc_yaw_deg,
+        mc_pitch_deg,
+        visibility_range,
+        collidable,
+        -1,
+    )
+}
+
+/// Casts any named spell at `(ox, oy, oz)` with default orientation.
+pub fn cast_named_at_local(
+    name: &str,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    visibility_range: f32,
+    collidable: bool,
+) -> Result<(CastId, usize), String> {
+    cast_named_at_local_directed(name, ox, oy, oz, -90.0, 0.0, visibility_range, collidable)
+}
+
+/// Casts the built-in `demo` spell at `(ox, oy, oz)`.
+pub fn cast_demo_at_local(ox: f64, oy: f64, oz: f64) -> Result<(CastId, usize), String> {
+    cast_named_at_local(demo::DEMO_SPELL_NAME, ox, oy, oz, 256.0, true)
+}
+
+/// Clears all active casts across all loaded dimensions on both server and client schedulers.
+pub fn clear_all_casts_local() -> usize {
+    let mut cleared = 0usize;
+    let dim_ids: Vec<u32> = dimension_ids()
+        .lock()
+        .map(|m| m.values().copied().collect())
+        .unwrap_or_else(|_| vec![0]);
+    if let Some(lock) = server_scheduler()
+        && let Ok(mut server) = lock.lock()
+    {
+        for raw_id in dim_ids.iter().copied().chain(std::iter::once(0)) {
+            let dim = DimensionId(raw_id);
+            cleared += server.active_cast_count(dim);
+            server.unload_dimension(dim);
+            server.ensure_dimension(dim);
+        }
+        KisekiSharedState::set_server_active_casts(0);
+    }
+    if let Ok(mut client) = client_scheduler().lock() {
+        client.clear_all_casts();
+        KisekiSharedState::set_client_gpu_segments(0);
+        KisekiSharedState::set_client_active_casts(0);
+    }
+    cleared
+}
+
+/// Builds a concise status summary for `/kiseki status`.
+pub fn status_summary() -> String {
+    let mc_ver = version::detected_version()
+        .map(|v| v.raw.as_str())
+        .unwrap_or("unknown");
+    let enabled = KisekiSharedState::enabled();
+    let casts = KisekiSharedState::server_active_casts();
+    let gpu_segs = KisekiSharedState::client_gpu_segments();
+    let epoch = KisekiSharedState::overworld_epoch();
+    let spell_count = spells::list_named_spells().len();
+    format!(
+        "[Kiseki] MC {mc_ver} | enabled={enabled} | spells={spell_count} | active_casts={casts} | gpu_segments={gpu_segs} | world_epoch={epoch}"
+    )
+}
+
+/// Formats all registered spell names and instance counts for `/kiseki list`.
+pub fn format_spell_list() -> String {
+    let list = spells::list_named_spells();
+    if list.is_empty() {
+        return "[Kiseki] No spells registered. Drop .dmk files in config/kiseki/spells/ and run /kiseki reload".to_string();
+    }
+    let items: Vec<String> = list
+        .into_iter()
+        .map(|(name, count)| format!("{name} ({count})"))
+        .collect();
+    format!("[Kiseki] Registered spells: {}", items.join(", "))
+}
+
+/// Runs `f` with a shared reference to the client scheduler.
+pub fn with_client_scheduler<R>(f: impl FnOnce(&ClientScheduler) -> R) -> Option<R> {
+    let client = client_scheduler().lock().ok()?;
+    Some(f(&client))
+}
+
+/// Runs `f` with a mutable reference to the client scheduler (advances smooth render clock).
+pub fn with_client_scheduler_mut<R>(f: impl FnOnce(&mut ClientScheduler) -> R) -> Option<R> {
+    let mut client = client_scheduler().lock().ok()?;
+    Some(f(&mut client))
+}
+
+/// Prepares the combat scratch for `dim_id` this tick and returns `true` if any collidable casts
+/// have active world bounds requiring entity & voxel sampling.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_prepare_combat_tick(dim_id: i32) -> bool {
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let bounds = server_scheduler()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.active_collidable_bounds(dim));
+    let Ok(mut scratch) = combat_scratch().lock() else {
+        return false;
+    };
+    scratch.core_entities.clear();
+    scratch.graze_entities.clear();
+    scratch.hits.clear();
+    scratch.grazes.clear();
+    if let Some(b) = bounds {
+        scratch.bounds = [
+            b.min().x,
+            b.min().y,
+            b.min().z,
+            b.max().x,
+            b.max().y,
+            b.max().z,
+        ];
+        scratch.has_bounds = true;
+        true
+    } else {
+        scratch.has_bounds = false;
+        false
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_combat_bound(idx: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.bounds.get(idx as usize).copied())
+        .unwrap_or(0.0)
+}
+
+/// Pushes a sampled Minecraft `LivingEntity` into the current tick's continuous collision batch.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+#[allow(clippy::too_many_arguments)]
+pub fn native_push_combat_entity(
+    entity_id: i32,
+    is_player: bool,
+    x: f64,
+    y: f64,
+    z: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+    bb_width: f32,
+    bb_height: f32,
+) {
+    let cfg = mod_config();
+    let Ok(mut scratch) = combat_scratch().lock() else {
+        return;
+    };
+    let center = Vec3::new(x, y + f64::from(bb_height) * 0.55, z);
+    let vel = Vec3::new(vx * 20.0, vy * 20.0, vz * 20.0);
+    let core_r = if is_player {
+        cfg.player_hitbox_radius
+    } else {
+        (f64::from(bb_width.max(bb_height)) * 0.45).clamp(0.25, 4.0)
+    };
+    scratch.core_entities.push(EntityVolume {
+        entity_id: entity_id as u64,
+        tag_bits: 0,
+        collision_group: 0xFFFF_FFFF,
+        collision_mask: 0xFFFF_FFFF,
+        position: center,
+        velocity: vel,
+        shape: AnalyticSolid::Sphere {
+            center: Vec3::ZERO,
+            radius: core_r,
+        },
+    });
+    if is_player {
+        scratch.graze_entities.push(EntityVolume {
+            entity_id: entity_id as u64,
+            tag_bits: 0,
+            collision_group: 0xFFFF_FFFF,
+            collision_mask: 0xFFFF_FFFF,
+            position: center,
+            velocity: vel,
+            shape: AnalyticSolid::Sphere {
+                center: Vec3::ZERO,
+                radius: cfg.player_graze_radius,
+            },
+        });
+    }
+}
+
+/// Runs continuous-time collision, graze, and wall-impact queries over `dim_id`'s tick window.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_run_combat_queries(dim_id: i32) -> i32 {
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let cfg = mod_config();
+    let Some(server_lock) = server_scheduler() else {
+        return 0;
+    };
+    let Ok(mut scratch) = combat_scratch().lock() else {
+        return 0;
+    };
+    let Ok(mut server) = server_lock.lock() else {
+        return 0;
+    };
+    let Some(window) = server.current_tick_window(dim) else {
+        return 0;
+    };
+    match server.query_entity_hits_and_grazes(
+        dim,
+        &scratch.core_entities,
+        &scratch.graze_entities,
+        window,
+        cfg.friendly_fire,
+    ) {
+        Ok((hits, grazes)) => {
+            let count = hits.len() as i32;
+            scratch.hits = hits;
+            scratch.grazes = grazes;
+            scratch.wall_hits = server.query_wall_hits(dim, window).unwrap_or_default();
+            count
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] query_entity_hits_and_grazes({dim_id}) error: {err}");
+            scratch.wall_hits.clear();
+            0
+        }
+    }
+}
+
+/// Claims an unsynced `16x16x16` chunk section `(dim_id, cx, cy, cz)` for initial voxel population.
+/// Returns `true` the first time a section is visited, and `false` if already synced.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_claim_voxel_section(dim_id: i32, cx: i32, cy: i32, cz: i32) -> bool {
+    let Ok(mut set) = synced_voxel_sections().lock() else {
+        return false;
+    };
+    set.insert((dim_id.max(0) as u32, cx, cy, cz))
+}
+
+/// Unloads a dimension's voxel section cache, outbound packets, and active server casts.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_unload_dimension(dim_id: i32) {
+    let raw = dim_id.max(0) as u32;
+    if let Ok(mut set) = synced_voxel_sections().lock() {
+        set.retain(|&(d, _, _, _)| d != raw);
+    }
+    if let Ok(mut map) = outbound_packets().lock() {
+        map.remove(&raw);
+    }
+    if let Some(lock) = server_scheduler()
+        && let Ok(mut server) = lock.lock()
+    {
+        server.unload_dimension(DimensionId(raw));
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_wall_hit_count() -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .map(|s| s.wall_hits.len() as i32)
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_wall_hit_cast_id(i: i32) -> i64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.cast_id.0 as i64))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_wall_hit_unit_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.unit_id as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_wall_hit_coord(i: i32, axis: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.wall_hits.get(i as usize).map(|h| match axis {
+                0 => h.position.x,
+                1 => h.position.y,
+                _ => h.position.z,
+            })
+        })
+        .unwrap_or(0.0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_outbound_packet_count(dim_id: i32) -> i32 {
+    outbound_packets()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(&(dim_id.max(0) as u32)).map(|q| q.len() as i32))
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_pop_outbound_packet(dim_id: i32) -> Vec<u8> {
+    outbound_packets()
+        .lock()
+        .ok()
+        .and_then(|mut m| m.get_mut(&(dim_id.max(0) as u32))?.pop_front())
+        .unwrap_or_default()
+}
+
+/// Applies an opaque binary `SyncPacket` received over multiplayer `CustomPacketPayload`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_client_apply_sync_packet(packet_bytes: Vec<u8>) -> i32 {
+    client_apply_sync_packet(&packet_bytes)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_default_hit_damage() -> f32 {
+    mod_config().default_hit_damage
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_cast_id(i: i32) -> i64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.hits.get(i as usize).map(|h| h.cast_id.0 as i64))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_unit_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.hits.get(i as usize).map(|h| h.contact.unit.0 as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_target_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.hits.get(i as usize).map(|h| h.contact.entity_id as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_caster_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.hits.get(i as usize).map(|h| h.caster_entity_id))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_coord(i: i32, axis: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.hits.get(i as usize).map(|h| match axis {
+                0 => h.contact.position.x,
+                1 => h.contact.position.y,
+                _ => h.contact.position.z,
+            })
+        })
+        .unwrap_or(0.0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_hit_despawns(i: i32) -> bool {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.hits
+                .get(i as usize)
+                .map(|h| h.contact.hit_policy == kiseki_mc_core::HitPolicy::Despawn)
+        })
+        .unwrap_or(true)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_count() -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .map(|s| s.grazes.len() as i32)
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_cast_id(i: i32) -> i64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.grazes.get(i as usize).map(|h| h.cast_id.0 as i64))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_unit_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.grazes.get(i as usize).map(|h| h.contact.unit.0 as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_player_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.grazes.get(i as usize).map(|h| h.contact.entity_id as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_coord(i: i32, axis: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.grazes.get(i as usize).map(|h| match axis {
+                0 => h.contact.position.x,
+                1 => h.contact.position.y,
+                _ => h.contact.position.z,
+            })
+        })
+        .unwrap_or(0.0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_ended_cast_count() -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .map(|s| s.ended_casts.len() as i32)
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_ended_cast_id(i: i32) -> i64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.ended_casts.get(i as usize).copied())
+        .unwrap_or(-1)
+}
+
+/// Despawns a single bullet unit in `dim_id` on both server and client (`KillUnitsBatch`).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_despawn_bullet_unit(dim_id: i32, cast_id: i64, unit_id: i32) {
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let Some(lock) = server_scheduler() else {
+        return;
+    };
+    let packets = {
+        let Ok(mut server) = lock.lock() else {
+            return;
+        };
+        let t_kill = server
+            .clock_sync_packet(dim)
+            .ok()
+            .and_then(|pkt| match pkt {
+                kiseki_mc_core::SyncPacket::ClockSync { server_time, .. } => Some(server_time),
+                _ => None,
+            })
+            .unwrap_or(0.0);
+        server
+            .apply_cast_control(
+                dim,
+                CastId(cast_id as u64),
+                CastControlOp::KillUnitsBatch {
+                    t_kill,
+                    local_unit_ids: vec![unit_id as u32],
+                },
+            )
+            .unwrap_or_default()
+    };
+    for out in &packets {
+        enqueue_outbound_sync_packet(dim, &out.packet);
+    }
+    if let Ok(mut client) = client_scheduler().lock() {
+        for out in packets {
+            let _ = client.apply_packet(out.packet);
+        }
+    }
+}
+
+/// Stages a single block solidity edit into `dim_id` for the next batched server tick flush.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn stage_voxel_delta(dim_id: i32, x: i32, y: i32, z: i32, solid: bool) {
+    let Some(lock) = server_scheduler() else {
+        return;
+    };
+    if let Ok(mut server) = lock.lock() {
+        server.stage_voxel_delta(DimensionId(dim_id as u32), x, y, z, solid);
+    }
+}
+
+/// Applies an opaque binary `SyncPacket` received by the client over MC networking.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn client_apply_sync_packet(packet_bytes: &[u8]) -> i32 {
+    let Ok(mut client) = client_scheduler().lock() else {
+        return -1;
+    };
+    match client.apply_packet_bytes(packet_bytes) {
+        Ok(()) => {
+            KisekiSharedState::set_client_gpu_segments(client.gpu_segments_used() as i32);
+            KisekiSharedState::set_client_active_casts(client.subscribed_cast_count() as i32);
+            0
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] client_apply_sync_packet error: {err}");
+            -1
+        }
+    }
+}
+
+/// Extracts Tier-A CPU fallback instances (`80 B` `ExportInstanceAbi` stride) into `out_bytes`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn client_extract_fallback_frame(camera_f64: &[f64], out_bytes: &mut [u8]) -> i32 {
+    if camera_f64.len() < 16 {
+        return -1;
+    }
+    let Ok(client) = client_scheduler().lock() else {
+        return -1;
+    };
+    let camera = CameraSnapshot {
+        position: Vec3::new(camera_f64[0], camera_f64[1], camera_f64[2]),
+        forward: Vec3::new(camera_f64[3], camera_f64[4], camera_f64[5]),
+        right: Vec3::new(camera_f64[6], camera_f64[7], camera_f64[8]),
+        up: Vec3::new(camera_f64[9], camera_f64[10], camera_f64[11]),
+        near: camera_f64[12],
+        far: camera_f64[13],
+        fov_y_rad: camera_f64[14],
+        aspect: camera_f64[15],
+    };
+    match client.extract_cpu_fallback_bytes_into(&camera, out_bytes) {
+        Ok(count) => count as i32,
+        Err(err) => {
+            eprintln!("[kiseki-mc] client_extract_fallback_frame error: {err}");
+            -1
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Public Java Modder API (dev.kiseki.api.*)
+// ---------------------------------------------------------------------------
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_mc_version() -> String {
+    version::detected_version()
+        .map(|v| v.raw.clone())
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_register_named_dmk(name: String, dmk_source: String) -> i32 {
+    match register_named_dmk_spell(&name, &dmk_source) {
+        Ok((_, count)) => count as i32,
+        Err(err) => {
+            eprintln!("[kiseki-mc] KisekiApi.registerNamedDmk('{name}') error: {err}");
+            -1
+        }
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_cast_named(
+    name: String,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    visibility_range: f32,
+    collidable: bool,
+) -> i64 {
+    match cast_named_at_local(&name, ox, oy, oz, visibility_range, collidable) {
+        Ok((cast_id, _)) => cast_id.0 as i64,
+        Err(err) => {
+            eprintln!("[kiseki-mc] KisekiApi.castNamed('{name}') error: {err}");
+            -1
+        }
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_cast_named_directed(
+    name: String,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    mc_yaw_deg: f32,
+    mc_pitch_deg: f32,
+    visibility_range: f32,
+    collidable: bool,
+) -> i64 {
+    match cast_named_at_local_directed(
+        &name,
+        ox,
+        oy,
+        oz,
+        mc_yaw_deg,
+        mc_pitch_deg,
+        visibility_range,
+        collidable,
+    ) {
+        Ok((cast_id, _)) => cast_id.0 as i64,
+        Err(err) => {
+            eprintln!("[kiseki-mc] KisekiApi.castNamedDirected('{name}') error: {err}");
+            -1
+        }
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_reload_spells_dir() -> i32 {
+    reload_spells_from_disk().loaded as i32
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_list_spells() -> String {
+    format_spell_list()
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_cancel_cast(dim_id: i32, cast_id: i64, t_kill: f64) -> bool {
+    let Some(lock) = server_scheduler() else {
+        return false;
+    };
+    let Ok(mut server) = lock.lock() else {
+        return false;
+    };
+    server
+        .apply_cast_control(
+            DimensionId(dim_id as u32),
+            CastId(cast_id as u64),
+            CastControlOp::CancelCast { t_kill },
+        )
+        .is_ok()
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+fn native_clear_volume(
+    dim_id: i32,
+    cast_id: i64,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    radius: f64,
+    t_kill: f64,
+    mask: i32,
+) -> bool {
+    let Some(lock) = server_scheduler() else {
+        return false;
+    };
+    let Ok(mut server) = lock.lock() else {
+        return false;
+    };
+    server
+        .apply_cast_control(
+            DimensionId(dim_id as u32),
+            CastId(cast_id as u64),
+            CastControlOp::ClearVolume {
+                center: Vec3::new(cx, cy, cz),
+                radius,
+                t_kill,
+                mask: mask as u32,
+            },
+        )
+        .is_ok()
+}
+
+/// Internal JVM bytecode facade (`dev.kiseki.internal.KisekiBridge`) invoked by
+/// loader-specific crates (`kiseki-mc-neoforge-26-4`, future `kiseki-mc-fabric-26-4`).
+#[mocha_class("dev/kiseki/internal/KisekiBridge")]
+pub struct KisekiBridge;
+
+#[mocha_class_impl]
+impl KisekiBridge {
+    /// Initializes the Kiseki runtime for `loader_name`.
+    pub fn on_loader_init(loader_name: String) {
+        crate::native_on_loader_init(loader_name);
+    }
+
+    /// Advances the Overworld server tick and returns the resulting `world_epoch`.
+    pub fn advance_overworld_tick() -> i64 {
+        let epoch: i64 = crate::native_advance_overworld_tick();
+        epoch
+    }
+}
+
+/// Public Java entrypoint (`dev.kiseki.api.KisekiApi`) callable by third-party Java Modders.
+#[mocha_class("dev/kiseki/api/KisekiApi")]
+pub struct KisekiApi;
+
+#[mocha_class_impl]
+impl KisekiApi {
+    /// Returns whether the Kiseki runtime is enabled (`0 JNI` off-heap read).
+    #[rename("isEnabled")]
+    pub fn is_enabled() -> bool {
+        KisekiSharedState::enabled()
+    }
+
+    /// Returns the detected Minecraft version string (e.g. `"26.4"`).
+    #[rename("mcVersion")]
+    pub fn mc_version() -> String {
+        native_mc_version()
+    }
+
+    /// Compiles and registers (or hot-replaces) a named `.dmk` spell card for third-party mods.
+    /// Returns the expanded instance count, or `-1` on compile/validation error.
+    #[rename("registerNamedDmk")]
+    pub fn register_named_dmk(name: String, dmk_source: String) -> i32 {
+        native_register_named_dmk(name, dmk_source)
+    }
+
+    /// Casts any registered named spell at `(ox, oy, oz)`.
+    /// Returns the unique `castId`, or `-1` on error.
+    #[rename("castNamed")]
+    pub fn cast_named(
+        name: String,
+        ox: f64,
+        oy: f64,
+        oz: f64,
+        visibility_range: f32,
+        collidable: bool,
+    ) -> i64 {
+        native_cast_named(name, ox, oy, oz, visibility_range, collidable)
+    }
+
+    /// Casts any registered named spell at `(ox, oy, oz)` oriented along Minecraft look angles
+    /// `(mcYawDeg, mcPitchDeg)` (matching `Entity.getYRot()` / `Entity.getXRot()`).
+    #[rename("castNamedDirected")]
+    pub fn cast_named_directed(
+        name: String,
+        ox: f64,
+        oy: f64,
+        oz: f64,
+        mc_yaw_deg: f32,
+        mc_pitch_deg: f32,
+        visibility_range: f32,
+        collidable: bool,
+    ) -> i64 {
+        native_cast_named_directed(
+            name,
+            ox,
+            oy,
+            oz,
+            mc_yaw_deg,
+            mc_pitch_deg,
+            visibility_range,
+            collidable,
+        )
+    }
+
+    /// Hot-reloads all `*.dmk` spell cards from `config/kiseki/spells/` and returns the count loaded.
+    #[rename("reloadSpellsDir")]
+    pub fn reload_spells_dir() -> i32 {
+        native_reload_spells_dir()
+    }
+
+    /// Returns a formatted summary of all registered spells.
+    #[rename("listSpells")]
+    pub fn list_spells() -> String {
+        native_list_spells()
+    }
+
+    /// Cancels an active cast at simulation timestamp `tKill`.
+    #[rename("cancelCast")]
+    pub fn cancel_cast(dim_id: i32, cast_id: i64, t_kill: f64) -> bool {
+        native_cancel_cast(dim_id, cast_id, t_kill)
+    }
+
+    /// Clears units within sphere `(cx, cy, cz, radius)` matching `mask` at `tKill`.
+    #[rename("clearVolume")]
+    pub fn clear_volume(
+        dim_id: i32,
+        cast_id: i64,
+        cx: f64,
+        cy: f64,
+        cz: f64,
+        radius: f64,
+        t_kill: f64,
+        mask: i32,
+    ) -> bool {
+        native_clear_volume(dim_id, cast_id, cx, cy, cz, radius, t_kill, mask)
+    }
+}

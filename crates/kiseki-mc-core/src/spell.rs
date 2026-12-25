@@ -1,0 +1,206 @@
+//! Content-addressed `.kir` spell registry with precomputed `O(ops)` bounds and lifetime metadata.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use kiseki_dsl::compile_dmk_to_kir;
+use kiseki_core::{BindingKind, HostBindings};
+use kiseki_ir::{Aabb3, BindingManifest, CURRENT_SCHEMA_VERSION, KirProgram, Vec3};
+
+use crate::error::BridgeError;
+
+/// Compact numeric identifier for a registered `.kir` spell shared by server and clients.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct SpellId(pub u32);
+
+/// Complete 5-category binding validation report (`asset`, `anchor`, `material`, `param`, `tag`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ManifestCheckReport {
+    /// Required `asset` symbols missing from host bindings.
+    pub missing_assets: Vec<String>,
+    /// Required `anchor` symbols missing from host bindings.
+    pub missing_anchors: Vec<String>,
+    /// Required `material` symbols missing from host bindings.
+    pub missing_materials: Vec<String>,
+    /// Required `param` symbols (without defaults) missing from host bindings.
+    pub missing_params: Vec<String>,
+    /// Required entity `tag` symbols unsupported by the host snapshot pipeline.
+    pub missing_tags: Vec<String>,
+}
+
+impl ManifestCheckReport {
+    /// Returns `true` when every required binding across all 5 categories is satisfied.
+    pub fn is_ok(&self) -> bool {
+        self.missing_assets.is_empty()
+            && self.missing_anchors.is_empty()
+            && self.missing_materials.is_empty()
+            && self.missing_params.is_empty()
+            && self.missing_tags.is_empty()
+    }
+
+    /// Formats a concise multi-category summary (e.g. `anchor:[boss], param:[speed], tag:[enemy]`).
+    pub fn missing_summary(&self) -> String {
+        let mut parts = Vec::new();
+        if !self.missing_assets.is_empty() {
+            parts.push(format!("asset:[{}]", self.missing_assets.join(", ")));
+        }
+        if !self.missing_anchors.is_empty() {
+            parts.push(format!("anchor:[{}]", self.missing_anchors.join(", ")));
+        }
+        if !self.missing_materials.is_empty() {
+            parts.push(format!("material:[{}]", self.missing_materials.join(", ")));
+        }
+        if !self.missing_params.is_empty() {
+            parts.push(format!("param:[{}]", self.missing_params.join(", ")));
+        }
+        if !self.missing_tags.is_empty() {
+            parts.push(format!("tag:[{}]", self.missing_tags.join(", ")));
+        }
+        parts.join(", ")
+    }
+}
+
+/// Immutable registered `.kir` spell asset with precomputed `O(ops)` scheduling metadata.
+#[derive(Clone, Debug)]
+pub struct SpellAsset {
+    /// Stable spell identifier.
+    pub id: SpellId,
+    /// Validated `.kir` bytecode payload.
+    pub kir_bytes: Arc<[u8]>,
+    /// Exact total expanded instance count.
+    pub instance_count: usize,
+    /// Estimated maximum natural end time in local spell seconds.
+    pub max_end_time: f64,
+    /// Conservative local-space bounding box (`None` if empty or unbounded).
+    pub local_bounds: Option<Aabb3>,
+    /// Static 5-category binding contract (`asset`, `anchor`, `material`, `param`, `tag`).
+    pub manifest: BindingManifest,
+    /// `true` if the spell uses dynamic features (`triggers`, `burst_ops`, `color_cycle`, or `anchor`).
+    pub is_dynamic: bool,
+}
+
+impl SpellAsset {
+    /// Validates all 5 binding categories in `self.manifest` against `bindings`, reporting
+    /// every missing item in one pass instead of failing on the first miss.
+    pub fn check_bindings(&self, bindings: &HostBindings) -> ManifestCheckReport {
+        let mut report = ManifestCheckReport::default();
+        for entry in &self.manifest.bindings {
+            if !entry.required && entry.default_value.is_some() {
+                continue;
+            }
+            if bindings.resolve(entry.kind, &entry.symbol).is_none() {
+                match entry.kind {
+                    BindingKind::Asset => report.missing_assets.push(entry.symbol.clone()),
+                    BindingKind::Anchor => report.missing_anchors.push(entry.symbol.clone()),
+                    BindingKind::Material => report.missing_materials.push(entry.symbol.clone()),
+                    BindingKind::Parameter => report.missing_params.push(entry.symbol.clone()),
+                }
+            }
+        }
+        for tag in &self.manifest.required_tags {
+            if !bindings.supports_tag(tag) {
+                report.missing_tags.push(tag.clone());
+            }
+        }
+        report
+    }
+
+    /// Returns the conservative world-space bounding box when cast at `origin` with orientation
+    /// `(yaw_rad, pitch_rad)`.
+    pub fn world_bounds_at_pose(&self, origin: Vec3, yaw_rad: f64, pitch_rad: f64) -> Option<Aabb3> {
+        let local = self.local_bounds?;
+        if yaw_rad.abs() <= 1e-12 && pitch_rad.abs() <= 1e-12 {
+            return Aabb3::new(local.min() + origin, local.max() + origin).ok();
+        }
+        let lo = local.min();
+        let hi = local.max();
+        let (sp, cp) = pitch_rad.sin_cos();
+        let (sy, cy) = yaw_rad.sin_cos();
+        let mut min_v = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
+        let mut max_v = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for &cx in &[lo.x, hi.x] {
+            for &cy_c in &[lo.y, hi.y] {
+                for &cz in &[lo.z, hi.z] {
+                    // Pitch around +Z then yaw around +Y (matching kiseki-core `FixedPose`)
+                    let px = cx * cp - cy_c * sp;
+                    let py = cx * sp + cy_c * cp;
+                    let pz = cz;
+                    let rx = px * cy + pz * sy + origin.x;
+                    let ry = py + origin.y;
+                    let rz = -px * sy + pz * cy + origin.z;
+                    min_v = Vec3::new(min_v.x.min(rx), min_v.y.min(ry), min_v.z.min(rz));
+                    max_v = Vec3::new(max_v.x.max(rx), max_v.y.max(ry), max_v.z.max(rz));
+                }
+            }
+        }
+        Aabb3::new(min_v, max_v).ok()
+    }
+
+    /// Returns the conservative world-space bounding box when cast at `origin` with zero rotation.
+    pub fn world_bounds_at(&self, origin: Vec3) -> Option<Aabb3> {
+        self.world_bounds_at_pose(origin, 0.0, 0.0)
+    }
+}
+
+/// Shared registry of validated `.kir` spells indexed by [`SpellId`].
+#[derive(Clone, Debug, Default)]
+pub struct SpellRegistry {
+    spells: HashMap<SpellId, SpellAsset>,
+}
+
+impl SpellRegistry {
+    /// Creates an empty spell registry.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Validates `.kir` bytecode atomically, computes `O(ops)` metadata without creating a
+    /// `SimulationWorld`, and registers it under `id`.
+    pub fn register_kir(&mut self, id: SpellId, kir_bytes: Vec<u8>) -> Result<&SpellAsset, BridgeError> {
+        let program = KirProgram::decode(&kir_bytes, CURRENT_SCHEMA_VERSION)?;
+        let instance_count = program.total_instance_count()?;
+        let max_end_time = program.estimated_max_end_time();
+        let local_bounds = program.estimated_spatial_bounds()?;
+        let is_dynamic = !program.burst_ops.is_empty()
+            || program.templates.iter().any(|tpl| {
+                tpl.anchor_symbol.is_some()
+                    || tpl.color_cycle.is_some()
+                    || !tpl.triggers.is_empty()
+            });
+
+        let asset = SpellAsset {
+            id,
+            kir_bytes: Arc::from(kir_bytes),
+            instance_count,
+            max_end_time,
+            local_bounds,
+            manifest: program.manifest,
+            is_dynamic,
+        };
+        self.spells.insert(id, asset);
+        self.get(id)
+    }
+
+    /// Compiles `.dmk` source text into `.kir` bytecode and registers it under `id`.
+    pub fn register_dmk(&mut self, id: SpellId, dmk_source: &str) -> Result<&SpellAsset, BridgeError> {
+        let kir = compile_dmk_to_kir(dmk_source)?;
+        self.register_kir(id, kir)
+    }
+
+    /// Looks up a registered spell asset by `id`.
+    pub fn get(&self, id: SpellId) -> Result<&SpellAsset, BridgeError> {
+        self.spells
+            .get(&id)
+            .ok_or(BridgeError::SpellNotRegistered(id.0))
+    }
+
+    /// Returns the number of registered spells.
+    pub fn len(&self) -> usize {
+        self.spells.len()
+    }
+
+    /// Returns `true` if no spells are registered.
+    pub fn is_empty(&self) -> bool {
+        self.spells.is_empty()
+    }
+}

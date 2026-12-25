@@ -1,0 +1,36 @@
+[workspace]
+members = [
+    "bindings/mc-26-4-neoforge-sys",
+    "crates/kiseki-mc-core",
+    "crates/kiseki-mc-api",
+    "mods/kiseki-mc-neoforge-26-4",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[workspace.dependencies]
+kiseki-core = { path = "../kiseki/crates/kiseki-core" }
+kiseki-dsl = { path = "../kiseki/crates/kiseki-dsl" }
+kiseki-ir = { path = "../kiseki/crates/kiseki-ir" }
+kiseki-render = { path = "../kiseki/crates/kiseki-render" }
+mocha-jvm = { path = "../mocha/crates/mocha-jvm" }
+thiserror = "2"
+
+[patch.crates-io]
+ristretto_classfile = { git = "https://github.com/theseus-rs/ristretto", rev = "bbdaa31e1c0761cb10c019d67e80d3484429f4e0" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "unwind"

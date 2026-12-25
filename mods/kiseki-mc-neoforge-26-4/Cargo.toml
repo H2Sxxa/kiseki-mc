@@ -1,0 +1,24 @@
+[package]
+name = "kiseki-mc-neoforge-26-4"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "kiseki_mc_neoforge_26_4"
+crate-type = ["cdylib"]
+
+[lints.clippy]
+all = "warn"
+
+[package.metadata.mocha]
+output = "../../target/kiseki-mc-neoforge-26.4.jar"
+resources = "target/generated-resources"
+bundle_native = true
+
+[dependencies]
+kiseki-mc-api = { path = "../../crates/kiseki-mc-api" }
+mc-26-4-neoforge-sys = { path = "../../bindings/mc-26-4-neoforge-sys" }
+mocha-jvm.workspace = true

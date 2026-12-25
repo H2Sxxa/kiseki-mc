@@ -1,0 +1,351 @@
+//! Loader-agnostic compact binary SC synchronization protocol (`SyncPacket`).
+//!
+//! Minecraft mod adapters (NeoForge, Fabric) pass these encoded byte buffers through
+//! `CustomPacketPayload` without duplicating field serialization logic.
+
+use kiseki_core::{SimTime, Vec3};
+
+use crate::error::BridgeError;
+use crate::spell::SpellId;
+
+/// Opaque numeric identifier for a Minecraft dimension.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct DimensionId(pub u32);
+
+/// Globally unique identifier for a single spell cast instance.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct CastId(pub u64);
+
+/// Opaque server-assigned player identifier used for AOI subscription routing.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct PlayerId(pub u64);
+
+/// Sparse control operation scoped to a single [`CastId`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum CastControlOp {
+    /// Truncates every unit in this cast at `t_kill`.
+    CancelCast {
+        /// Global simulation timestamp at which the cast ends.
+        t_kill: SimTime,
+    },
+    /// Truncates units inside the world-space sphere `(center, radius)` matching `mask`.
+    ClearVolume {
+        /// Sphere center in world space.
+        center: Vec3,
+        /// Sphere radius in blocks.
+        radius: f64,
+        /// Global simulation timestamp at which cleared units die.
+        t_kill: SimTime,
+        /// Collision group mask selecting which units are cleared.
+        mask: u32,
+    },
+    /// Truncates specific local unit indices within this cast at `t_kill`.
+    KillUnitsBatch {
+        /// Global simulation timestamp at which the listed units die.
+        t_kill: SimTime,
+        /// Deterministic per-cast local `UnitId` raw indices.
+        local_unit_ids: Vec<u32>,
+    },
+    /// Updates a dynamic world-space anchor position for this cast.
+    AnchorUpdate {
+        /// Global simulation timestamp of the anchor sample.
+        t_sample: SimTime,
+        /// World-space anchor position.
+        position: Vec3,
+    },
+}
+
+/// Server-to-client synchronization packet encoded as an opaque byte payload.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SyncPacket {
+    /// Periodic dimension clock calibration (`21` bytes).
+    ClockSync {
+        /// Target dimension.
+        dim_id: DimensionId,
+        /// Authoritative monotonic server Kiseki tick.
+        server_tick: u64,
+        /// Authoritative continuous simulation time in seconds.
+        server_time: SimTime,
+    },
+    /// Subscribes a player to a cast (covers both initial cast and Late-Join).
+    EnterCast {
+        /// Unique cast identifier.
+        cast_id: CastId,
+        /// Target dimension.
+        dim_id: DimensionId,
+        /// Registered `.kir` spell identifier.
+        spell_id: SpellId,
+        /// Global simulation time at which local `tau = 0` begins.
+        t_origin: SimTime,
+        /// World-space cast origin.
+        origin: Vec3,
+        /// Cast horizontal yaw in radians (Kiseki canonical `+X` forward).
+        yaw_rad: f32,
+        /// Cast vertical pitch in radians (`+` pitches upward).
+        pitch_rad: f32,
+        /// Maximum visibility distance in blocks.
+        visibility_range: f32,
+        /// Sparse control events already recorded for this cast (for Late-Join parity).
+        history: Vec<CastControlOp>,
+    },
+    /// Unsubscribes a player from a cast (`9` bytes); client drops memory and GPU slot immediately.
+    LeaveCast {
+        /// Cast identifier to unload.
+        cast_id: CastId,
+    },
+    /// Incremental sparse control operation routed only to current subscribers of `cast_id`.
+    CastControl {
+        /// Target cast identifier.
+        cast_id: CastId,
+        /// Sparse control operation.
+        op: CastControlOp,
+    },
+}
+
+const TAG_CLOCK_SYNC: u8 = 1;
+const TAG_ENTER_CAST: u8 = 2;
+const TAG_LEAVE_CAST: u8 = 3;
+const TAG_CAST_CONTROL: u8 = 4;
+
+const OP_CANCEL_CAST: u8 = 1;
+const OP_CLEAR_VOLUME: u8 = 2;
+const OP_KILL_UNITS_BATCH: u8 = 3;
+const OP_ANCHOR_UPDATE: u8 = 4;
+
+impl SyncPacket {
+    /// Encodes this packet into a compact little-endian binary payload.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut buf = Vec::with_capacity(64);
+        match self {
+            Self::ClockSync {
+                dim_id,
+                server_tick,
+                server_time,
+            } => {
+                buf.push(TAG_CLOCK_SYNC);
+                buf.extend_from_slice(&dim_id.0.to_le_bytes());
+                buf.extend_from_slice(&server_tick.to_le_bytes());
+                buf.extend_from_slice(&server_time.to_le_bytes());
+            }
+            Self::EnterCast {
+                cast_id,
+                dim_id,
+                spell_id,
+                t_origin,
+                origin,
+                yaw_rad,
+                pitch_rad,
+                visibility_range,
+                history,
+            } => {
+                buf.push(TAG_ENTER_CAST);
+                buf.extend_from_slice(&cast_id.0.to_le_bytes());
+                buf.extend_from_slice(&dim_id.0.to_le_bytes());
+                buf.extend_from_slice(&spell_id.0.to_le_bytes());
+                buf.extend_from_slice(&t_origin.to_le_bytes());
+                write_vec3(&mut buf, *origin);
+                buf.extend_from_slice(&yaw_rad.to_le_bytes());
+                buf.extend_from_slice(&pitch_rad.to_le_bytes());
+                buf.extend_from_slice(&visibility_range.to_le_bytes());
+                buf.extend_from_slice(&(history.len() as u32).to_le_bytes());
+                for op in history {
+                    encode_control_op(&mut buf, op);
+                }
+            }
+            Self::LeaveCast { cast_id } => {
+                buf.push(TAG_LEAVE_CAST);
+                buf.extend_from_slice(&cast_id.0.to_le_bytes());
+            }
+            Self::CastControl { cast_id, op } => {
+                buf.push(TAG_CAST_CONTROL);
+                buf.extend_from_slice(&cast_id.0.to_le_bytes());
+                encode_control_op(&mut buf, op);
+            }
+        }
+        buf
+    }
+
+    /// Decodes a compact little-endian binary payload into a [`SyncPacket`].
+    pub fn decode(bytes: &[u8]) -> Result<Self, BridgeError> {
+        let mut cursor = ByteCursor::new(bytes);
+        let tag = cursor.read_u8()?;
+        let packet = match tag {
+            TAG_CLOCK_SYNC => Self::ClockSync {
+                dim_id: DimensionId(cursor.read_u32()?),
+                server_tick: cursor.read_u64()?,
+                server_time: cursor.read_f64()?,
+            },
+            TAG_ENTER_CAST => {
+                let cast_id = CastId(cursor.read_u64()?);
+                let dim_id = DimensionId(cursor.read_u32()?);
+                let spell_id = SpellId(cursor.read_u32()?);
+                let t_origin = cursor.read_f64()?;
+                let origin = cursor.read_vec3()?;
+                let yaw_rad = cursor.read_f32()?;
+                let pitch_rad = cursor.read_f32()?;
+                let visibility_range = cursor.read_f32()?;
+                let history_len = cursor.read_u32()? as usize;
+                let mut history = Vec::with_capacity(history_len.min(1024));
+                for _ in 0..history_len {
+                    history.push(decode_control_op(&mut cursor)?);
+                }
+                Self::EnterCast {
+                    cast_id,
+                    dim_id,
+                    spell_id,
+                    t_origin,
+                    origin,
+                    yaw_rad,
+                    pitch_rad,
+                    visibility_range,
+                    history,
+                }
+            }
+            TAG_LEAVE_CAST => Self::LeaveCast {
+                cast_id: CastId(cursor.read_u64()?),
+            },
+            TAG_CAST_CONTROL => Self::CastControl {
+                cast_id: CastId(cursor.read_u64()?),
+                op: decode_control_op(&mut cursor)?,
+            },
+            _ => {
+                return Err(BridgeError::InvalidPacket {
+                    reason: "unknown packet tag",
+                });
+            }
+        };
+        if !cursor.is_empty() {
+            return Err(BridgeError::InvalidPacket {
+                reason: "trailing unread bytes",
+            });
+        }
+        Ok(packet)
+    }
+}
+
+fn write_vec3(buf: &mut Vec<u8>, v: Vec3) {
+    buf.extend_from_slice(&v.x.to_le_bytes());
+    buf.extend_from_slice(&v.y.to_le_bytes());
+    buf.extend_from_slice(&v.z.to_le_bytes());
+}
+
+fn encode_control_op(buf: &mut Vec<u8>, op: &CastControlOp) {
+    match op {
+        CastControlOp::CancelCast { t_kill } => {
+            buf.push(OP_CANCEL_CAST);
+            buf.extend_from_slice(&t_kill.to_le_bytes());
+        }
+        CastControlOp::ClearVolume {
+            center,
+            radius,
+            t_kill,
+            mask,
+        } => {
+            buf.push(OP_CLEAR_VOLUME);
+            write_vec3(buf, *center);
+            buf.extend_from_slice(&radius.to_le_bytes());
+            buf.extend_from_slice(&t_kill.to_le_bytes());
+            buf.extend_from_slice(&mask.to_le_bytes());
+        }
+        CastControlOp::KillUnitsBatch {
+            t_kill,
+            local_unit_ids,
+        } => {
+            buf.push(OP_KILL_UNITS_BATCH);
+            buf.extend_from_slice(&t_kill.to_le_bytes());
+            buf.extend_from_slice(&(local_unit_ids.len() as u32).to_le_bytes());
+            for &id in local_unit_ids {
+                buf.extend_from_slice(&id.to_le_bytes());
+            }
+        }
+        CastControlOp::AnchorUpdate { t_sample, position } => {
+            buf.push(OP_ANCHOR_UPDATE);
+            buf.extend_from_slice(&t_sample.to_le_bytes());
+            write_vec3(buf, *position);
+        }
+    }
+}
+
+fn decode_control_op(cursor: &mut ByteCursor<'_>) -> Result<CastControlOp, BridgeError> {
+    match cursor.read_u8()? {
+        OP_CANCEL_CAST => Ok(CastControlOp::CancelCast {
+            t_kill: cursor.read_f64()?,
+        }),
+        OP_CLEAR_VOLUME => Ok(CastControlOp::ClearVolume {
+            center: cursor.read_vec3()?,
+            radius: cursor.read_f64()?,
+            t_kill: cursor.read_f64()?,
+            mask: cursor.read_u32()?,
+        }),
+        OP_KILL_UNITS_BATCH => {
+            let t_kill = cursor.read_f64()?;
+            let count = cursor.read_u32()? as usize;
+            let mut local_unit_ids = Vec::with_capacity(count.min(4096));
+            for _ in 0..count {
+                local_unit_ids.push(cursor.read_u32()?);
+            }
+            Ok(CastControlOp::KillUnitsBatch {
+                t_kill,
+                local_unit_ids,
+            })
+        }
+        OP_ANCHOR_UPDATE => Ok(CastControlOp::AnchorUpdate {
+            t_sample: cursor.read_f64()?,
+            position: cursor.read_vec3()?,
+        }),
+        _ => Err(BridgeError::InvalidPacket {
+            reason: "unknown cast control op",
+        }),
+    }
+}
+
+struct ByteCursor<'a> {
+    rest: &'a [u8],
+}
+
+impl<'a> ByteCursor<'a> {
+    const fn new(rest: &'a [u8]) -> Self {
+        Self { rest }
+    }
+
+    const fn is_empty(&self) -> bool {
+        self.rest.is_empty()
+    }
+
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], BridgeError> {
+        if self.rest.len() < N {
+            return Err(BridgeError::InvalidPacket {
+                reason: "unexpected end of packet",
+            });
+        }
+        let (head, tail) = self.rest.split_at(N);
+        self.rest = tail;
+        let mut out = [0u8; N];
+        out.copy_from_slice(head);
+        Ok(out)
+    }
+
+    fn read_u8(&mut self) -> Result<u8, BridgeError> {
+        Ok(self.take::<1>()?[0])
+    }
+
+    fn read_u32(&mut self) -> Result<u32, BridgeError> {
+        Ok(u32::from_le_bytes(self.take::<4>()?))
+    }
+
+    fn read_u64(&mut self) -> Result<u64, BridgeError> {
+        Ok(u64::from_le_bytes(self.take::<8>()?))
+    }
+
+    fn read_f32(&mut self) -> Result<f32, BridgeError> {
+        Ok(f32::from_le_bytes(self.take::<4>()?))
+    }
+
+    fn read_f64(&mut self) -> Result<f64, BridgeError> {
+        Ok(f64::from_le_bytes(self.take::<8>()?))
+    }
+
+    fn read_vec3(&mut self) -> Result<Vec3, BridgeError> {
+        Ok(Vec3::new(self.read_f64()?, self.read_f64()?, self.read_f64()?))
+    }
+}

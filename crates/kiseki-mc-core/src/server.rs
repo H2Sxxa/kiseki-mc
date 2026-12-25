@@ -1,0 +1,926 @@
+//! Headless authoritative server scheduler: dual-radius AOI, per-cast lazy `SimulationWorld`,
+//! batched voxel terrain snapshots, and player-centric parallel hit detection.
+
+use std::collections::{HashMap, HashSet};
+
+use kiseki_core::{
+    AdvancementConfig, EntityContact, EntityVolume, EnvironmentField, HostBindings, ProgramOrigin,
+    SimTime, SimulationWorld, UnitId, Vec3, VoxelDelta, VoxelEnvironmentSnapshot, WallBarrier,
+    query_entity_contacts_direct,
+};
+use kiseki_ir::{Aabb3, TimeInterval};
+
+use crate::clock::mc_tick_to_sim_time;
+use crate::error::BridgeError;
+use crate::protocol::{CastControlOp, CastId, DimensionId, PlayerId, SyncPacket};
+use crate::spell::{SpellId, SpellRegistry};
+
+/// Outbound packet routed to a specific player.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutboundPacket {
+    /// Target player ID.
+    pub player_id: PlayerId,
+    /// Encodable synchronization packet.
+    pub packet: SyncPacket,
+}
+
+/// Server-side player tracking snapshot used for AOI subscription updates.
+#[derive(Clone, Copy, Debug)]
+pub struct PlayerObserver {
+    /// Unique player identifier.
+    pub player_id: PlayerId,
+    /// Current world-space position of the player.
+    pub position: Vec3,
+    /// Player's client render/view distance in blocks.
+    pub view_distance: f64,
+}
+
+/// Parameters for casting a registered `.kir` spell on the server.
+#[derive(Clone, Copy, Debug)]
+pub struct CastSpec {
+    /// Target dimension.
+    pub dim_id: DimensionId,
+    /// Registered `.kir` spell ID.
+    pub spell_id: SpellId,
+    /// World-space origin of the cast.
+    pub origin: Vec3,
+    /// Horizontal yaw angle in radians (Kiseki canonical `+X` forward).
+    pub yaw_rad: f32,
+    /// Vertical elevation pitch angle in radians (`+` pitches upward).
+    pub pitch_rad: f32,
+    /// Maximum visual tracking distance in blocks (spectators outside `CastBounds` can still see).
+    pub visibility_range: f32,
+    /// Whether this cast can collide with entities (`false` skips server `SimulationWorld` entirely).
+    pub collidable: bool,
+    /// Optional MC entity ID of the caster (`-1` if none; excluded from hits when `friendly_fire == false`).
+    pub caster_entity_id: i32,
+}
+
+/// Explicit configuration for the headless server scheduler.
+#[derive(Clone, Copy, Debug)]
+pub struct ServerConfig {
+    /// Voxel region edge length (`16` matches Minecraft chunk sections).
+    pub region_size: i32,
+    /// Per-region dirty-rate budget before on-demand terrain fallback.
+    pub dirty_rate_budget: u32,
+    /// Extra distance added to `R_enter` before unsubscribing a player (`LeaveCast` hysteresis).
+    pub aoi_exit_hysteresis: f64,
+    /// Conservative Advancement tolerances for terrain & entity sweeps.
+    pub advancement: AdvancementConfig,
+}
+
+impl ServerConfig {
+    /// Standard Minecraft server configuration (`16x16x16` chunk sections, `32`-block hysteresis).
+    pub fn minecraft_standard() -> Result<Self, BridgeError> {
+        Ok(Self {
+            region_size: 16,
+            dirty_rate_budget: 8,
+            aoi_exit_hysteresis: 32.0,
+            advancement: AdvancementConfig::new(32, 1e-3, 1e-3)?,
+        })
+    }
+}
+
+/// Authoritative per-cast hit result tagged with its originating [`CastId`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CastEntityHit {
+    /// Cast that produced this hit.
+    pub cast_id: CastId,
+    /// Optional MC entity ID of the caster (`-1` if none).
+    pub caster_entity_id: i32,
+    /// Underlying continuous-time contact.
+    pub contact: EntityContact,
+}
+
+/// Authoritative per-cast voxel terrain impact event.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CastWallHit {
+    /// Cast that produced this wall impact.
+    pub cast_id: CastId,
+    /// Local unit index within the cast.
+    pub unit_id: u32,
+    /// Global simulation timestamp of the wall contact.
+    pub t_hit: SimTime,
+    /// World-space contact position on the voxel surface.
+    pub position: Vec3,
+}
+
+struct ServerCast {
+    cast_id: CastId,
+    spell_id: SpellId,
+    t_origin: SimTime,
+    t_expire: SimTime,
+    origin: Vec3,
+    yaw_rad: f32,
+    pitch_rad: f32,
+    world_bounds: Option<Aabb3>,
+    visibility_range: f32,
+    collidable: bool,
+    caster_entity_id: i32,
+    history: Vec<CastControlOp>,
+    subscribers: HashSet<PlayerId>,
+    /// Deduplication table for `(local_unit_id, entity_id)` graze events.
+    grazed_pairs: HashSet<(u32, u64)>,
+    /// Deduplication table for local unit IDs that have already fired a wall hit event.
+    wall_hit_units: HashSet<u32>,
+    /// Lazily instantiated ONLY when `collidable` is true and at least one entity intersects `world_bounds`.
+    sim_world: Option<SimulationWorld>,
+    barrier: WallBarrier,
+}
+
+impl ServerCast {
+    fn ensure_sim_world(
+        &mut self,
+        spells: &SpellRegistry,
+        bindings: &HostBindings,
+    ) -> Result<(), BridgeError> {
+        if self.sim_world.is_none() {
+            let asset = spells.get(self.spell_id)?;
+            let mut world = SimulationWorld::new();
+            world.load_kir_program_with_origin(
+                &asset.kir_bytes,
+                bindings,
+                ProgramOrigin::FixedPose {
+                    origin: self.origin,
+                    yaw_rad: f64::from(self.yaw_rad),
+                    pitch_rad: f64::from(self.pitch_rad),
+                },
+            )?;
+            for op in &self.history {
+                apply_control_to_world(&mut world, op, self.t_origin)?;
+            }
+            self.sim_world = Some(world);
+        }
+        Ok(())
+    }
+
+    fn apply_control(&mut self, op: CastControlOp) -> Result<(), BridgeError> {
+        if let CastControlOp::CancelCast { t_kill } = op {
+            self.t_expire = self.t_expire.min(t_kill);
+        }
+        if let Some(world) = self.sim_world.as_mut() {
+            apply_control_to_world(world, &op, self.t_origin)?;
+        }
+        self.history.push(op);
+        Ok(())
+    }
+
+    fn has_sim_world(&self) -> bool {
+        self.sim_world.is_some()
+    }
+}
+
+struct ServerDimension {
+    dim_id: DimensionId,
+    kiseki_tick: u64,
+    env: VoxelEnvironmentSnapshot,
+    pending_deltas: Vec<VoxelDelta>,
+    casts: HashMap<CastId, ServerCast>,
+}
+
+impl ServerDimension {
+    fn new(dim_id: DimensionId, cfg: &ServerConfig) -> Self {
+        Self {
+            dim_id,
+            kiseki_tick: 0,
+            env: VoxelEnvironmentSnapshot::new(cfg.region_size, cfg.dirty_rate_budget),
+            pending_deltas: Vec::new(),
+            casts: HashMap::new(),
+        }
+    }
+
+    fn flush_voxel_deltas(&mut self) -> u64 {
+        if self.pending_deltas.is_empty() {
+            return self.env.world_epoch();
+        }
+        let epoch = self.env.apply_delta_batch(&self.pending_deltas);
+        self.pending_deltas.clear();
+        epoch
+    }
+
+    fn sim_time(&self) -> SimTime {
+        mc_tick_to_sim_time(self.kiseki_tick as i64, 0.0)
+    }
+}
+
+/// Headless authoritative server scheduler (zero `kiseki-render` dependency).
+pub struct ServerScheduler {
+    config: ServerConfig,
+    spells: SpellRegistry,
+    host_bindings: HostBindings,
+    dimensions: HashMap<DimensionId, ServerDimension>,
+    next_cast_id: u64,
+}
+
+impl ServerScheduler {
+    /// Creates a new headless server scheduler with `config`.
+    pub fn new(config: ServerConfig) -> Self {
+        Self {
+            config,
+            spells: SpellRegistry::new(),
+            host_bindings: HostBindings::new(),
+            dimensions: HashMap::new(),
+            next_cast_id: 1,
+        }
+    }
+
+    /// Sets the symbolic [`HostBindings`] (e.g. Studio asset atlas IDs) used when loading `.kir`.
+    pub fn set_host_bindings(&mut self, bindings: HostBindings) {
+        self.host_bindings = bindings;
+    }
+
+    /// Creates a server scheduler with standard Minecraft `16x16x16` settings.
+    pub fn minecraft_standard() -> Result<Self, BridgeError> {
+        Ok(Self::new(ServerConfig::minecraft_standard()?))
+    }
+
+    /// Returns mutable access to the server's [`SpellRegistry`].
+    pub fn spells_mut(&mut self) -> &mut SpellRegistry {
+        &mut self.spells
+    }
+
+    /// Returns shared access to the server's [`SpellRegistry`].
+    pub fn spells(&self) -> &SpellRegistry {
+        &self.spells
+    }
+
+    /// Ensures `dim_id` is initialized.
+    pub fn ensure_dimension(&mut self, dim_id: DimensionId) {
+        self.dimensions
+            .entry(dim_id)
+            .or_insert_with(|| ServerDimension::new(dim_id, &self.config));
+    }
+
+    /// Unloads `dim_id` and drops all its casts and terrain snapshots.
+    pub fn unload_dimension(&mut self, dim_id: DimensionId) -> bool {
+        self.dimensions.remove(&dim_id).is_some()
+    }
+
+    /// Stages a single voxel edit in `dim_id` for the next batched tick flush.
+    pub fn stage_voxel_delta(
+        &mut self,
+        dim_id: DimensionId,
+        x: i32,
+        y: i32,
+        z: i32,
+        solid: bool,
+    ) {
+        self.ensure_dimension(dim_id);
+        if let Some(dim) = self.dimensions.get_mut(&dim_id) {
+            dim.pending_deltas.push(VoxelDelta { x, y, z, solid });
+        }
+    }
+
+    /// Casts a registered spell in `spec.dim_id` without instantiating `SimulationWorld`.
+    ///
+    /// Subscribers receive `EnterCast` on the next [`Self::sync_player_aoi`] call.
+    pub fn cast_spell(&mut self, spec: CastSpec) -> Result<CastId, BridgeError> {
+        let asset = self.spells.get(spec.spell_id)?;
+        let check = asset.check_bindings(&self.host_bindings);
+        if !check.is_ok() {
+            return Err(BridgeError::MissingBindings {
+                spell_id: spec.spell_id.0,
+                summary: check.missing_summary(),
+            });
+        }
+        let world_bounds =
+            asset.world_bounds_at_pose(spec.origin, f64::from(spec.yaw_rad), f64::from(spec.pitch_rad));
+        let max_end_time = asset.max_end_time;
+
+        self.ensure_dimension(spec.dim_id);
+        let dim = self
+            .dimensions
+            .get_mut(&spec.dim_id)
+            .ok_or(BridgeError::DimensionNotFound(spec.dim_id.0))?;
+
+        let cast_id = CastId(self.next_cast_id);
+        self.next_cast_id = self.next_cast_id.saturating_add(1);
+        let t_origin = dim.sim_time();
+        let t_expire = if max_end_time.is_finite() {
+            t_origin + max_end_time
+        } else {
+            f64::INFINITY
+        };
+
+        dim.casts.insert(
+            cast_id,
+            ServerCast {
+                cast_id,
+                spell_id: spec.spell_id,
+                t_origin,
+                t_expire,
+                origin: spec.origin,
+                yaw_rad: spec.yaw_rad,
+                pitch_rad: spec.pitch_rad,
+                world_bounds,
+                visibility_range: spec.visibility_range,
+                collidable: spec.collidable,
+                caster_entity_id: spec.caster_entity_id,
+                history: Vec::new(),
+                subscribers: HashSet::new(),
+                grazed_pairs: HashSet::new(),
+                wall_hit_units: HashSet::new(),
+                sim_world: None,
+                barrier: WallBarrier::new(),
+            },
+        );
+        Ok(cast_id)
+    }
+
+    /// Applies a sparse control op to `cast_id` and emits targeted packets only to its current subscribers.
+    pub fn apply_cast_control(
+        &mut self,
+        dim_id: DimensionId,
+        cast_id: CastId,
+        op: CastControlOp,
+    ) -> Result<Vec<OutboundPacket>, BridgeError> {
+        let dim = self
+            .dimensions
+            .get_mut(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+        let cast = dim
+            .casts
+            .get_mut(&cast_id)
+            .ok_or(BridgeError::CastNotFound(cast_id.0))?;
+
+        cast.apply_control(op.clone())?;
+        let packets = cast
+            .subscribers
+            .iter()
+            .map(|&player_id| OutboundPacket {
+                player_id,
+                packet: SyncPacket::CastControl {
+                    cast_id,
+                    op: op.clone(),
+                },
+            })
+            .collect();
+        Ok(packets)
+    }
+
+    /// Advances `dim_id` by one server tick, flushes staged voxel deltas once, and garbage-collects
+    /// expired casts (emitting `LeaveCast` to any remaining subscribers).
+    pub fn advance_tick(
+        &mut self,
+        dim_id: DimensionId,
+    ) -> Result<(u64, Vec<OutboundPacket>), BridgeError> {
+        self.ensure_dimension(dim_id);
+        let dim = self
+            .dimensions
+            .get_mut(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+
+        dim.kiseki_tick = dim.kiseki_tick.saturating_add(1);
+        let epoch = dim.flush_voxel_deltas();
+        let now = dim.sim_time();
+
+        let mut packets = Vec::new();
+        let expired: Vec<CastId> = dim
+            .casts
+            .values()
+            .filter(|cast| now > cast.t_expire)
+            .map(|cast| cast.cast_id)
+            .collect();
+
+        for cast_id in expired {
+            if let Some(cast) = dim.casts.remove(&cast_id) {
+                for player_id in cast.subscribers {
+                    packets.push(OutboundPacket {
+                        player_id,
+                        packet: SyncPacket::LeaveCast { cast_id },
+                    });
+                }
+            }
+        }
+
+        Ok((epoch, packets))
+    }
+
+    /// Updates dual-radius visual AOI subscriptions for all `observers` in `dim_id`, returning
+    /// only the differential `EnterCast` / `LeaveCast` packets needed.
+    pub fn sync_player_aoi(
+        &mut self,
+        dim_id: DimensionId,
+        observers: &[PlayerObserver],
+    ) -> Result<Vec<OutboundPacket>, BridgeError> {
+        let dim = self
+            .dimensions
+            .get_mut(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+
+        let hysteresis = self.config.aoi_exit_hysteresis;
+        let active_players: HashSet<PlayerId> = observers.iter().map(|o| o.player_id).collect();
+        let mut outbound = Vec::new();
+
+        for cast in dim.casts.values_mut() {
+            // Drop disconnected / out-of-dimension players cleanly.
+            cast.subscribers.retain(|pid| active_players.contains(pid));
+
+            for obs in observers {
+                let r_enter = obs.view_distance.min(f64::from(cast.visibility_range));
+                let r_exit = r_enter + hysteresis;
+                let dist = match cast.world_bounds {
+                    Some(bounds) => distance_point_to_aabb(obs.position, bounds),
+                    None => 0.0,
+                };
+                let is_sub = cast.subscribers.contains(&obs.player_id);
+
+                if !is_sub && dist <= r_enter {
+                    cast.subscribers.insert(obs.player_id);
+                    outbound.push(OutboundPacket {
+                        player_id: obs.player_id,
+                        packet: SyncPacket::EnterCast {
+                            cast_id: cast.cast_id,
+                            dim_id: dim.dim_id,
+                            spell_id: cast.spell_id,
+                            t_origin: cast.t_origin,
+                            origin: cast.origin,
+                            yaw_rad: cast.yaw_rad,
+                            pitch_rad: cast.pitch_rad,
+                            visibility_range: cast.visibility_range,
+                            history: cast.history.clone(),
+                        },
+                    });
+                } else if is_sub && dist > r_exit {
+                    cast.subscribers.remove(&obs.player_id);
+                    outbound.push(OutboundPacket {
+                        player_id: obs.player_id,
+                        packet: SyncPacket::LeaveCast {
+                            cast_id: cast.cast_id,
+                        },
+                    });
+                }
+            }
+        }
+
+        Ok(outbound)
+    }
+
+    /// Performs authoritative continuous-time hit detection for `entities` over `window`.
+    ///
+    /// Casts with `collidable == false` or whose `CastBounds` do not intersect any entity
+    /// swept AABB are skipped in `O(1)` without ever instantiating a `SimulationWorld`.
+    pub fn query_entity_hits(
+        &mut self,
+        dim_id: DimensionId,
+        entities: &[EntityVolume],
+        window: TimeInterval,
+    ) -> Result<Vec<CastEntityHit>, BridgeError> {
+        if entities.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dim = self
+            .dimensions
+            .get_mut(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+
+        let window_dt = window.duration();
+        let mut entity_aabbs: Vec<(usize, Aabb3)> = Vec::with_capacity(entities.len());
+        for (idx, entity) in entities.iter().enumerate() {
+            if let Some((lmin, lmax)) = entity.shape.bounding_aabb() {
+                let p0 = entity.position;
+                let p1 = Vec3::new(
+                    p0.x + entity.velocity.x * window_dt,
+                    p0.y + entity.velocity.y * window_dt,
+                    p0.z + entity.velocity.z * window_dt,
+                );
+                let aabb = Aabb3::new(
+                    Vec3::new(
+                        p0.x.min(p1.x) + lmin.x,
+                        p0.y.min(p1.y) + lmin.y,
+                        p0.z.min(p1.z) + lmin.z,
+                    ),
+                    Vec3::new(
+                        p0.x.max(p1.x) + lmax.x,
+                        p0.y.max(p1.y) + lmax.y,
+                        p0.z.max(p1.z) + lmax.z,
+                    ),
+                )?;
+                entity_aabbs.push((idx, aabb));
+            }
+        }
+        if entity_aabbs.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut all_hits = Vec::new();
+        let advancement = self.config.advancement;
+
+        for cast in dim.casts.values_mut() {
+            if !cast.collidable || window.end() < cast.t_origin || window.start() > cast.t_expire {
+                continue;
+            }
+
+            let relevant_entities: Vec<EntityVolume> = entity_aabbs
+                .iter()
+                .filter(|(_, aabb)| match cast.world_bounds {
+                    Some(bounds) => bounds.intersects(*aabb),
+                    None => true,
+                })
+                .map(|&(idx, _)| entities[idx])
+                .collect();
+
+            if relevant_entities.is_empty() {
+                continue;
+            }
+
+            let local_start = (window.start() - cast.t_origin).max(0.0);
+            let local_end = (window.end() - cast.t_origin).max(local_start);
+            let local_window = TimeInterval::new(local_start, local_end)?;
+
+            cast.ensure_sim_world(&self.spells, &self.host_bindings)?;
+            let Some(world) = cast.sim_world.as_ref() else {
+                continue;
+            };
+            let raw_hits = query_entity_contacts_direct(
+                world,
+                &relevant_entities,
+                local_window,
+                &advancement,
+            )?;
+
+            for mut hit in raw_hits {
+                if cast
+                    .barrier
+                    .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
+                {
+                    hit.t_hit += cast.t_origin;
+                    all_hits.push(CastEntityHit {
+                        cast_id: cast.cast_id,
+                        caster_entity_id: cast.caster_entity_id,
+                        contact: hit,
+                    });
+                }
+            }
+        }
+
+        all_hits.sort_by(|a, b| {
+            a.contact
+                .t_hit
+                .total_cmp(&b.contact.t_hit)
+                .then_with(|| a.cast_id.cmp(&b.cast_id))
+                .then_with(|| a.contact.entity_id.cmp(&b.contact.entity_id))
+        });
+        Ok(all_hits)
+    }
+
+    /// Returns the union world-space AABB of all active collidable casts in `dim_id`,
+    /// or `None` if no collidable casts are currently active.
+    pub fn active_collidable_bounds(&self, dim_id: DimensionId) -> Option<Aabb3> {
+        let dim = self.dimensions.get(&dim_id)?;
+        let mut min_v = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
+        let mut max_v = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        let mut any = false;
+        for cast in dim.casts.values() {
+            if !cast.collidable {
+                continue;
+            }
+            if let Some(b) = cast.world_bounds {
+                any = true;
+                min_v = Vec3::new(
+                    min_v.x.min(b.min().x),
+                    min_v.y.min(b.min().y),
+                    min_v.z.min(b.min().z),
+                );
+                max_v = Vec3::new(
+                    max_v.x.max(b.max().x),
+                    max_v.y.max(b.max().y),
+                    max_v.z.max(b.max().z),
+                );
+            }
+        }
+        if !any {
+            return None;
+        }
+        Aabb3::new(min_v, max_v).ok()
+    }
+
+    /// Returns the continuous time window `[t_prev, t_now]` of the most recent server tick.
+    pub fn current_tick_window(&self, dim_id: DimensionId) -> Option<TimeInterval> {
+        let dim = self.dimensions.get(&dim_id)?;
+        let now = dim.sim_time();
+        let prev = (now - crate::clock::MC_TICK_DURATION_SECS).max(0.0);
+        TimeInterval::new(prev, now).ok()
+    }
+
+    /// Performs authoritative continuous-time core hit AND deduplicated player graze detection
+    /// over `window`. Returns `(hits, grazes)`.
+    pub fn query_entity_hits_and_grazes(
+        &mut self,
+        dim_id: DimensionId,
+        core_entities: &[EntityVolume],
+        graze_entities: &[EntityVolume],
+        window: TimeInterval,
+        friendly_fire: bool,
+    ) -> Result<(Vec<CastEntityHit>, Vec<CastEntityHit>), BridgeError> {
+        if core_entities.is_empty() && graze_entities.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let dim = self
+            .dimensions
+            .get_mut(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+
+        let window_dt = window.duration();
+        let build_aabbs = |list: &[EntityVolume]| -> Result<Vec<(usize, Aabb3)>, BridgeError> {
+            let mut out = Vec::with_capacity(list.len());
+            for (idx, entity) in list.iter().enumerate() {
+                if let Some((lmin, lmax)) = entity.shape.bounding_aabb() {
+                    let p0 = entity.position;
+                    let p1 = Vec3::new(
+                        p0.x + entity.velocity.x * window_dt,
+                        p0.y + entity.velocity.y * window_dt,
+                        p0.z + entity.velocity.z * window_dt,
+                    );
+                    let aabb = Aabb3::new(
+                        Vec3::new(
+                            p0.x.min(p1.x) + lmin.x,
+                            p0.y.min(p1.y) + lmin.y,
+                            p0.z.min(p1.z) + lmin.z,
+                        ),
+                        Vec3::new(
+                            p0.x.max(p1.x) + lmax.x,
+                            p0.y.max(p1.y) + lmax.y,
+                            p0.z.max(p1.z) + lmax.z,
+                        ),
+                    )?;
+                    out.push((idx, aabb));
+                }
+            }
+            Ok(out)
+        };
+
+        let core_aabbs = build_aabbs(core_entities)?;
+        let graze_aabbs = build_aabbs(graze_entities)?;
+        let advancement = self.config.advancement;
+
+        let mut all_hits = Vec::new();
+        let mut all_grazes = Vec::new();
+
+        for cast in dim.casts.values_mut() {
+            if !cast.collidable || window.end() < cast.t_origin || window.start() > cast.t_expire {
+                continue;
+            }
+            let caster_id = cast.caster_entity_id;
+            let filter_list =
+                |list: &[EntityVolume], aabbs: &[(usize, Aabb3)]| -> Vec<EntityVolume> {
+                    aabbs
+                        .iter()
+                        .filter(|&(idx, aabb)| {
+                            let eid = list[*idx].entity_id;
+                            if !friendly_fire && caster_id >= 0 && eid == caster_id as u64 {
+                                return false;
+                            }
+                            match cast.world_bounds {
+                                Some(bounds) => bounds.intersects(*aabb),
+                                None => true,
+                            }
+                        })
+                        .map(|&(idx, _)| list[idx])
+                        .collect()
+                };
+
+            let rel_core = filter_list(core_entities, &core_aabbs);
+            let rel_graze = filter_list(graze_entities, &graze_aabbs);
+            if rel_core.is_empty() && rel_graze.is_empty() {
+                continue;
+            }
+
+            let local_start = (window.start() - cast.t_origin).max(0.0);
+            let local_end = (window.end() - cast.t_origin).max(local_start);
+            let local_window = TimeInterval::new(local_start, local_end)?;
+
+            cast.ensure_sim_world(&self.spells, &self.host_bindings)?;
+            let Some(world) = cast.sim_world.as_ref() else {
+                continue;
+            };
+
+            let mut hit_pairs: HashSet<(u32, u64)> = HashSet::new();
+            if !rel_core.is_empty() {
+                let raw_hits =
+                    query_entity_contacts_direct(world, &rel_core, local_window, &advancement)?;
+                for mut hit in raw_hits {
+                    if cast
+                        .barrier
+                        .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
+                    {
+                        hit_pairs.insert((hit.unit.0, hit.entity_id));
+                        hit.t_hit += cast.t_origin;
+                        all_hits.push(CastEntityHit {
+                            cast_id: cast.cast_id,
+                            caster_entity_id: cast.caster_entity_id,
+                            contact: hit,
+                        });
+                    }
+                }
+            }
+
+            if !rel_graze.is_empty() {
+                let raw_grazes =
+                    query_entity_contacts_direct(world, &rel_graze, local_window, &advancement)?;
+                for mut g in raw_grazes {
+                    let pair = (g.unit.0, g.entity_id);
+                    if hit_pairs.contains(&pair) || cast.grazed_pairs.contains(&pair) {
+                        continue;
+                    }
+                    if cast
+                        .barrier
+                        .is_alive(world, &dim.env, g.unit, g.t_hit, &advancement)?
+                    {
+                        cast.grazed_pairs.insert(pair);
+                        g.t_hit += cast.t_origin;
+                        all_grazes.push(CastEntityHit {
+                            cast_id: cast.cast_id,
+                            caster_entity_id: cast.caster_entity_id,
+                            contact: g,
+                        });
+                    }
+                }
+            }
+        }
+
+        Ok((all_hits, all_grazes))
+    }
+
+    /// Detects newly occurring voxel terrain impacts for active collidable `HitPolicy::Despawn`
+    /// units over `window`, deduplicated per unit.
+    ///
+    /// Fast-paths to empty when no solid voxels have been staged (`world_epoch == 0`).
+    pub fn query_wall_hits(
+        &mut self,
+        dim_id: DimensionId,
+        window: TimeInterval,
+    ) -> Result<Vec<CastWallHit>, BridgeError> {
+        let Some(dim) = self.dimensions.get_mut(&dim_id) else {
+            return Ok(Vec::new());
+        };
+        if dim.env.world_epoch() == 0 {
+            return Ok(Vec::new());
+        }
+        let advancement = self.config.advancement;
+        let mut wall_hits = Vec::new();
+
+        for cast in dim.casts.values_mut() {
+            if !cast.collidable || window.end() < cast.t_origin || window.start() > cast.t_expire {
+                continue;
+            }
+            cast.ensure_sim_world(&self.spells, &self.host_bindings)?;
+            let Some(world) = cast.sim_world.as_ref() else {
+                continue;
+            };
+            let local_start = (window.start() - cast.t_origin).max(0.0);
+            let local_end = (window.end() - cast.t_origin).max(local_start);
+            let units = world.units();
+            let unit_count = units.len();
+
+            for raw_idx in 0..unit_count {
+                if units.hit_policy[raw_idx] != kiseki_ir::HitPolicy::Despawn {
+                    continue;
+                }
+                let uid = raw_idx as u32;
+                if cast.wall_hit_units.contains(&uid) {
+                    continue;
+                }
+                let t_birth = units.t_birth[raw_idx];
+                let t_death = units.t_raw_death[raw_idx].min(units.t_kill[raw_idx]);
+                if t_birth > local_end || t_death <= local_start {
+                    continue;
+                }
+                let unit = UnitId(uid);
+                let hit = cast.barrier.resolve_wall_hit(
+                    world,
+                    &dim.env,
+                    unit,
+                    t_birth,
+                    local_end,
+                    &advancement,
+                )?;
+                if let Some(contact) = hit
+                    && contact.t_hit <= local_end
+                {
+                    cast.wall_hit_units.insert(uid);
+                    wall_hits.push(CastWallHit {
+                        cast_id: cast.cast_id,
+                        unit_id: uid,
+                        t_hit: contact.t_hit + cast.t_origin,
+                        position: contact.position,
+                    });
+                }
+            }
+        }
+
+        Ok(wall_hits)
+    }
+
+    /// Returns a `ClockSync` packet for `dim_id`.
+    pub fn clock_sync_packet(&self, dim_id: DimensionId) -> Result<SyncPacket, BridgeError> {
+        let dim = self
+            .dimensions
+            .get(&dim_id)
+            .ok_or(BridgeError::DimensionNotFound(dim_id.0))?;
+        Ok(SyncPacket::ClockSync {
+            dim_id,
+            server_tick: dim.kiseki_tick,
+            server_time: dim.sim_time(),
+        })
+    }
+
+    /// Returns whether `cast_id` has lazily instantiated a server `SimulationWorld`.
+    pub fn cast_has_sim_world(&self, dim_id: DimensionId, cast_id: CastId) -> bool {
+        self.dimensions
+            .get(&dim_id)
+            .and_then(|d| d.casts.get(&cast_id))
+            .is_some_and(ServerCast::has_sim_world)
+    }
+
+    /// Returns the number of active casts in `dim_id`.
+    pub fn active_cast_count(&self, dim_id: DimensionId) -> usize {
+        self.dimensions
+            .get(&dim_id)
+            .map_or(0, |d| d.casts.len())
+    }
+
+    /// Returns the current `world_epoch` of `dim_id`.
+    pub fn world_epoch(&self, dim_id: DimensionId) -> u64 {
+        self.dimensions
+            .get(&dim_id)
+            .map_or(0, |d| d.env.world_epoch())
+    }
+}
+
+fn apply_control_to_world(
+    world: &mut SimulationWorld,
+    op: &CastControlOp,
+    t_origin: SimTime,
+) -> Result<(), BridgeError> {
+    match op {
+        CastControlOp::CancelCast { t_kill } => {
+            let local_t = (*t_kill - t_origin).max(0.0);
+            for raw_idx in 0..world.units().len() {
+                let _ = world.kill_unit(UnitId(raw_idx as u32), local_t);
+            }
+        }
+        CastControlOp::ClearVolume {
+            center,
+            radius,
+            t_kill,
+            mask,
+        } => {
+            let local_t = (*t_kill - t_origin).max(0.0);
+            let r_sq = radius * radius;
+            let mut to_kill = Vec::new();
+            for raw_idx in 0..world.units().len() {
+                if (world.units().collision_group[raw_idx] & mask) == 0 {
+                    continue;
+                }
+                let unit = UnitId(raw_idx as u32);
+                if let Some(pos) = world.eval_position_at(unit, local_t)? {
+                    let d = pos - *center;
+                    if d.x * d.x + d.y * d.y + d.z * d.z <= r_sq {
+                        to_kill.push(unit);
+                    }
+                }
+            }
+            for unit in to_kill {
+                let _ = world.kill_unit(unit, local_t);
+            }
+        }
+        CastControlOp::KillUnitsBatch {
+            t_kill,
+            local_unit_ids,
+        } => {
+            let local_t = (*t_kill - t_origin).max(0.0);
+            for &raw in local_unit_ids {
+                let _ = world.kill_unit(UnitId(raw), local_t);
+            }
+        }
+        CastControlOp::AnchorUpdate { .. } => {}
+    }
+    Ok(())
+}
+
+#[inline]
+fn distance_point_to_aabb(p: Vec3, aabb: Aabb3) -> f64 {
+    let dx = if p.x < aabb.min().x {
+        aabb.min().x - p.x
+    } else if p.x > aabb.max().x {
+        p.x - aabb.max().x
+    } else {
+        0.0
+    };
+    let dy = if p.y < aabb.min().y {
+        aabb.min().y - p.y
+    } else if p.y > aabb.max().y {
+        p.y - aabb.max().y
+    } else {
+        0.0
+    };
+    let dz = if p.z < aabb.min().z {
+        aabb.min().z - p.z
+    } else if p.z > aabb.max().z {
+        p.z - aabb.max().z
+    } else {
+        0.0
+    };
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
