@@ -9,11 +9,11 @@ impl BreakBlockEvent {
     /// JVM constructor `<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(level: super::super::super::super::super::minecraft::world::level::Level, pos: super::super::super::super::super::minecraft::core::BlockPos, state: super::super::super::super::super::minecraft::world::level::block::state::BlockState, player: super::super::super::super::super::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(level: ::mc_26_4_sys::net::minecraft::world::level::Level, pos: ::mc_26_4_sys::net::minecraft::core::BlockPos, state: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState, player: ::mc_26_4_sys::net::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getPlayer()Lnet/minecraft/world/entity/player/Player;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getPlayer(this: Self) -> super::super::super::super::super::minecraft::world::entity::player::Player { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getPlayer(this: Self) -> ::mc_26_4_sys::net::minecraft::world::entity::player::Player { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `setCanceled(Z)V`.
     #[inline]
     #[allow(unused_variables)]
@@ -72,11 +72,11 @@ impl CreateFluidSourceEvent {
     /// JVM constructor `<init>(Lnet/minecraft/world/level/material/FlowingFluid;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(fluid: super::super::super::super::super::minecraft::world::level::material::FlowingFluid, level: super::super::super::super::super::minecraft::server::level::ServerLevel, pos: super::super::super::super::super::minecraft::core::BlockPos, state: super::super::super::super::super::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(fluid: super::super::super::super::super::minecraft::world::level::material::FlowingFluid, level: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel, pos: ::mc_26_4_sys::net::minecraft::core::BlockPos, state: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getLevel()Lnet/minecraft/server/level/ServerLevel;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getLevel(this: Self) -> super::super::super::super::super::minecraft::server::level::ServerLevel { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getLevel(this: Self) -> ::mc_26_4_sys::net::minecraft::server::level::ServerLevel { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getFluid()Lnet/minecraft/world/level/material/FlowingFluid;`.
     #[inline]
     #[allow(unused_variables)]
@@ -84,7 +84,7 @@ impl CreateFluidSourceEvent {
     /// JVM method `getFluidState()Lnet/minecraft/world/level/material/FluidState;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getFluidState(this: Self) -> super::super::super::super::super::minecraft::world::level::material::FluidState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getFluidState(this: Self) -> ::mc_26_4_sys::net::minecraft::world::level::material::FluidState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getVanillaResult()Z`.
     #[inline]
     #[allow(unused_variables)]
@@ -149,15 +149,15 @@ impl CropGrowEvent_Post {
     /// JVM constructor `<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(level: super::super::super::super::super::minecraft::world::level::Level, pos: super::super::super::super::super::minecraft::core::BlockPos, original: super::super::super::super::super::minecraft::world::level::block::state::BlockState, state: super::super::super::super::super::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(level: ::mc_26_4_sys::net::minecraft::world::level::Level, pos: ::mc_26_4_sys::net::minecraft::core::BlockPos, original: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState, state: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getOriginalState()Lnet/minecraft/world/level/block/state/BlockState;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getOriginalState(this: Self) -> super::super::super::super::super::minecraft::world::level::block::state::BlockState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getOriginalState(this: Self) -> ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getState()Lnet/minecraft/world/level/block/state/BlockState;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getState(this: Self) -> super::super::super::super::super::minecraft::world::level::block::state::BlockState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getState(this: Self) -> ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -261,7 +261,7 @@ impl CropGrowEvent_Pre {
     /// JVM constructor `<init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(level: super::super::super::super::super::minecraft::world::level::Level, pos: super::super::super::super::super::minecraft::core::BlockPos, state: super::super::super::super::super::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(level: ::mc_26_4_sys::net::minecraft::world::level::Level, pos: ::mc_26_4_sys::net::minecraft::core::BlockPos, state: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `setResult(Lnet/neoforged/neoforge/event/level/block/CropGrowEvent$Pre$Result;)V`.
     #[inline]
     #[allow(unused_variables)]

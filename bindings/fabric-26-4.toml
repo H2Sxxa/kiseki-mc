@@ -31,3 +31,7 @@ filters = [
   "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents",
   "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext",
 ]
+
+[[extern_crates]]
+crate_name = "mc-26-4-sys"
+path = "../mc-26-4-sys"

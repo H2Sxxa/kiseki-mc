@@ -6,13 +6,10 @@ use crate::common::combat::KisekiCombatTick;
 use crate::common::commands::{KisekiCommandRegistrar, TypedHandleExt};
 use crate::common::renderer::KisekiRenderBridge;
 use kiseki_mc_api::{KisekiBridge, KisekiSharedState};
-use mc_26_4_sys::com::mojang::brigadier::CommandDispatcher;
 use mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass;
 use mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState;
-use mc_26_4_sys::net::minecraft::core::BlockPos;
 use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
 use mc_26_4_sys::net::minecraft::world::level::Level;
-use mc_26_4_sys::net::minecraft::world::level::block::state::BlockState;
 use mc_26_4_sys::org::joml::{Matrix4f, Matrix4fc};
 use mocha_jvm::__private::AnnotationValue;
 use mocha_jvm::{JvmObject, mocha_class, mocha_class_impl};
@@ -63,9 +60,7 @@ impl KisekiNeoForgeEvents {
         receiveCanceled: None,
     })]
     pub fn on_register_commands(event: RegisterCommandsEvent) {
-        let disp: CommandDispatcher =
-            RegisterCommandsEvent::getDispatcher(event).cast::<CommandDispatcher>();
-        KisekiCommandRegistrar::register_dispatcher(disp);
+        KisekiCommandRegistrar::register_dispatcher(RegisterCommandsEvent::getDispatcher(event));
     }
 
     #[annotate(SubscribeEvent {
@@ -89,7 +84,7 @@ impl KisekiNeoForgeEvents {
         if lvl_obj.is_instance::<ServerLevel>() {
             KisekiCombatTick::on_block_break_direct(
                 lvl_obj.cast::<Level>(),
-                BlockEvent::getPos(base).cast::<BlockPos>(),
+                BlockEvent::getPos(base),
             );
         }
     }
@@ -107,8 +102,8 @@ impl KisekiNeoForgeEvents {
         if lvl_obj.is_instance::<ServerLevel>() {
             KisekiCombatTick::on_block_place_direct(
                 lvl_obj.cast::<Level>(),
-                BlockEvent::getPos(base).cast::<BlockPos>(),
-                BlockEvent::getState(base).cast::<BlockState>(),
+                BlockEvent::getPos(base),
+                BlockEvent::getState(base),
             );
         }
     }
@@ -140,10 +135,10 @@ impl KisekiNeoForgeEvents {
             return;
         }
         let base_ev: LevelTickEvent = event.cast::<LevelTickEvent>();
-        let lvl_obj: JvmObject = LevelTickEvent::getLevel(base_ev).cast::<JvmObject>();
+        let base_level: Level = LevelTickEvent::getLevel(base_ev);
+        let lvl_obj: JvmObject = base_level.cast::<JvmObject>();
         if lvl_obj.is_instance::<ServerLevel>() {
             let level: ServerLevel = lvl_obj.cast::<ServerLevel>();
-            let base_level: Level = lvl_obj.cast::<Level>();
             let dim_id: i32 = KisekiCombatTick::on_server_level_tick_core(level, base_level);
             network::KisekiNetwork::broadcast_pending_packets(level, dim_id);
         }
@@ -172,11 +167,9 @@ impl KisekiClientEvents {
             if KisekiSharedState::client_active_casts() > 0 {
                 let base_ev: RenderLevelStageEvent = event.cast::<RenderLevelStageEvent>();
                 let level_state: LevelRenderState =
-                    RenderLevelStageEvent::getLevelRenderState(base_ev).cast::<LevelRenderState>();
-                let pass: RenderPass =
-                    RenderLevelStageEvent_AfterWeather::getRenderPass(event).cast::<RenderPass>();
-                let mv_fc: Matrix4fc =
-                    RenderLevelStageEvent::getModelViewMatrix(base_ev).cast::<Matrix4fc>();
+                    RenderLevelStageEvent::getLevelRenderState(base_ev);
+                let pass: RenderPass = RenderLevelStageEvent_AfterWeather::getRenderPass(event);
+                let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
                 let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
                 KisekiRenderBridge::render_into_pass(level_state, pass, mv_mat);
             }

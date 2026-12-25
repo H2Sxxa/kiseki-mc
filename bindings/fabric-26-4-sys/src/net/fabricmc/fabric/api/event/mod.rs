@@ -12,7 +12,7 @@ impl Event {
     /// JVM field `DEFAULT_PHASE: Lnet/minecraft/resources/Identifier;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn DEFAULT_PHASE() -> super::super::super::super::minecraft::resources::Identifier { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn DEFAULT_PHASE() -> ::mc_26_4_sys::net::minecraft::resources::Identifier { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `invoker()Ljava/lang/Object;`.
     #[inline]
     #[allow(unused_variables)]
@@ -24,11 +24,11 @@ impl Event {
     /// JVM method `register(Lnet/minecraft/resources/Identifier;Ljava/lang/Object;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn register_1(this: Self, phase: super::super::super::super::minecraft::resources::Identifier, listener: ::mocha_jvm::JvmObject) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn register_1(this: Self, phase: ::mc_26_4_sys::net::minecraft::resources::Identifier, listener: ::mocha_jvm::JvmObject) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addPhaseOrdering(Lnet/minecraft/resources/Identifier;Lnet/minecraft/resources/Identifier;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addPhaseOrdering(this: Self, firstPhase: super::super::super::super::minecraft::resources::Identifier, secondPhase: super::super::super::super::minecraft::resources::Identifier) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addPhaseOrdering(this: Self, firstPhase: ::mc_26_4_sys::net::minecraft::resources::Identifier, secondPhase: ::mc_26_4_sys::net::minecraft::resources::Identifier) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -236,35 +236,35 @@ impl EventFactory {
     /// JVM method `create(Ljava/lang/Class;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn create(r#type: super::super::super::super::super::java::lang::Class) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn create(r#type: ::mc_26_4_sys::java::lang::Class) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `create(Ljava/lang/Class;Lnet/fabricmc/fabric/api/event/EventFactory$Behavior;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn create_1(r#type: super::super::super::super::super::java::lang::Class, behavior: EventFactory_Behavior) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn create_1(r#type: ::mc_26_4_sys::java::lang::Class, behavior: EventFactory_Behavior) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `create(Ljava/lang/Class;Lnet/fabricmc/fabric/api/event/EventFactory$Behavior;Lnet/fabricmc/fabric/api/event/EventFactory$ExceptionHandling;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn create_2(r#type: super::super::super::super::super::java::lang::Class, behavior: EventFactory_Behavior, exceptions: EventFactory_ExceptionHandling) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn create_2(r#type: ::mc_26_4_sys::java::lang::Class, behavior: EventFactory_Behavior, exceptions: EventFactory_ExceptionHandling) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `invoker(Ljava/lang/Class;Lnet/fabricmc/fabric/api/event/EventFactory$Behavior;Lnet/fabricmc/fabric/api/event/EventFactory$ExceptionHandling;)Ljava/util/function/Function;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn invoker(r#type: super::super::super::super::super::java::lang::Class, behavior: EventFactory_Behavior, exceptions: EventFactory_ExceptionHandling) -> super::super::super::super::super::java::util::function::Function { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn invoker(r#type: ::mc_26_4_sys::java::lang::Class, behavior: EventFactory_Behavior, exceptions: EventFactory_ExceptionHandling) -> ::mc_26_4_sys::java::util::function::Function { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `invokerUntil(Ljava/lang/Class;Ljava/lang/Object;Lnet/fabricmc/fabric/api/event/EventFactory$ExceptionHandling;)Ljava/util/function/Function;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn invokerUntil(r#type: super::super::super::super::super::java::lang::Class, passValue: ::mocha_jvm::JvmObject, exceptions: EventFactory_ExceptionHandling) -> super::super::super::super::super::java::util::function::Function { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn invokerUntil(r#type: ::mc_26_4_sys::java::lang::Class, passValue: ::mocha_jvm::JvmObject, exceptions: EventFactory_ExceptionHandling) -> ::mc_26_4_sys::java::util::function::Function { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `createArrayBacked(Ljava/lang/Class;Ljava/util/function/Function;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn createArrayBacked(r#type: super::super::super::super::super::java::lang::Class, invokerFactory: super::super::super::super::super::java::util::function::Function) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn createArrayBacked(r#type: ::mc_26_4_sys::java::lang::Class, invokerFactory: ::mc_26_4_sys::java::util::function::Function) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `createArrayBacked(Ljava/lang/Class;Ljava/lang/Object;Ljava/util/function/Function;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn createArrayBacked_1(r#type: super::super::super::super::super::java::lang::Class, emptyInvoker: ::mocha_jvm::JvmObject, invokerFactory: super::super::super::super::super::java::util::function::Function) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn createArrayBacked_1(r#type: ::mc_26_4_sys::java::lang::Class, emptyInvoker: ::mocha_jvm::JvmObject, invokerFactory: ::mc_26_4_sys::java::util::function::Function) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `createWithPhases(Ljava/lang/Class;Ljava/util/function/Function;[Lnet/minecraft/resources/Identifier;)Lnet/fabricmc/fabric/api/event/Event;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn createWithPhases(r#type: super::super::super::super::super::java::lang::Class, invokerFactory: super::super::super::super::super::java::util::function::Function, defaultPhases: ::mocha_jvm::Array<super::super::super::super::minecraft::resources::Identifier>) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn createWithPhases(r#type: ::mc_26_4_sys::java::lang::Class, invokerFactory: ::mc_26_4_sys::java::util::function::Function, defaultPhases: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::resources::Identifier>) -> Event { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getHandlerName(Ljava/lang/Object;)Ljava/lang/String;`.
     #[inline]
     #[allow(unused_variables)]

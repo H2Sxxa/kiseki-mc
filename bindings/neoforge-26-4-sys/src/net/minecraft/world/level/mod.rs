@@ -2,37 +2,9 @@
 
 pub mod block;
 pub mod chunk;
-pub mod gamerules;
 pub mod levelgen;
 pub mod material;
 pub mod portal;
-pub mod storage;
-
-#[derive(Debug, Clone, Copy)]
-pub struct ChunkPos(pub ::mocha_jvm::JvmObject);
-
-impl ChunkPos {
-    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/ChunkPos";
-    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/ChunkPos;";
-}
-
-unsafe impl ::mocha_jvm::JvmType for ChunkPos {
-    type Raw = ::mocha_jvm::__private::jobject;
-    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
-    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
-
-    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
-        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
-    }
-
-    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
-        self.0.into_jvm(ctx)
-    }
-}
-
-impl ::mocha_jvm::JvmClass for ChunkPos {
-    const CLASS_NAME: &'static str = Self::CLASS_NAME;
-}
 
 #[derive(Debug, Clone, Copy)]
 pub struct CustomSpawner(pub ::mocha_jvm::JvmObject);
@@ -57,58 +29,6 @@ unsafe impl ::mocha_jvm::JvmType for CustomSpawner {
 }
 
 impl ::mocha_jvm::JvmClass for CustomSpawner {
-    const CLASS_NAME: &'static str = Self::CLASS_NAME;
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Level(pub ::mocha_jvm::JvmObject);
-
-impl Level {
-    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/Level";
-    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/Level;";
-}
-
-unsafe impl ::mocha_jvm::JvmType for Level {
-    type Raw = ::mocha_jvm::__private::jobject;
-    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
-    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
-
-    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
-        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
-    }
-
-    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
-        self.0.into_jvm(ctx)
-    }
-}
-
-impl ::mocha_jvm::JvmClass for Level {
-    const CLASS_NAME: &'static str = Self::CLASS_NAME;
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct LevelAccessor(pub ::mocha_jvm::JvmObject);
-
-impl LevelAccessor {
-    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/LevelAccessor";
-    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/LevelAccessor;";
-}
-
-unsafe impl ::mocha_jvm::JvmType for LevelAccessor {
-    type Raw = ::mocha_jvm::__private::jobject;
-    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
-    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
-
-    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
-        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
-    }
-
-    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
-        self.0.into_jvm(ctx)
-    }
-}
-
-impl ::mocha_jvm::JvmClass for LevelAccessor {
     const CLASS_NAME: &'static str = Self::CLASS_NAME;
 }
 

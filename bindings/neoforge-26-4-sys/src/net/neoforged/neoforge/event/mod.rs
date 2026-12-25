@@ -12,19 +12,19 @@ impl RegisterCommandsEvent {
     /// JVM constructor `<init>(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(dispatcher: super::super::super::super::com::mojang::brigadier::CommandDispatcher, environment: super::super::super::minecraft::commands::Commands_CommandSelection, context: super::super::super::minecraft::commands::CommandBuildContext) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(dispatcher: ::mc_26_4_sys::com::mojang::brigadier::CommandDispatcher, environment: ::mc_26_4_sys::net::minecraft::commands::Commands_CommandSelection, context: ::mc_26_4_sys::net::minecraft::commands::CommandBuildContext) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getDispatcher()Lcom/mojang/brigadier/CommandDispatcher;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getDispatcher(this: Self) -> super::super::super::super::com::mojang::brigadier::CommandDispatcher { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getDispatcher(this: Self) -> ::mc_26_4_sys::com::mojang::brigadier::CommandDispatcher { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getCommandSelection()Lnet/minecraft/commands/Commands$CommandSelection;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getCommandSelection(this: Self) -> super::super::super::minecraft::commands::Commands_CommandSelection { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getCommandSelection(this: Self) -> ::mc_26_4_sys::net::minecraft::commands::Commands_CommandSelection { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getBuildContext()Lnet/minecraft/commands/CommandBuildContext;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getBuildContext(this: Self) -> super::super::super::minecraft::commands::CommandBuildContext { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getBuildContext(this: Self) -> ::mc_26_4_sys::net::minecraft::commands::CommandBuildContext { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

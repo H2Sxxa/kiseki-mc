@@ -9,7 +9,7 @@ impl RenderLevelStageEvent_AfterLevel {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -44,11 +44,11 @@ impl RenderLevelStageEvent_AfterOpaqueBlocks {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -86,11 +86,11 @@ impl RenderLevelStageEvent_AfterOpaqueFeatures {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -128,7 +128,7 @@ impl RenderLevelStageEvent_AfterSky {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -163,11 +163,11 @@ impl RenderLevelStageEvent_AfterTranslucentBlocks {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -205,11 +205,11 @@ impl RenderLevelStageEvent_AfterTranslucentFeatures {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -247,11 +247,11 @@ impl RenderLevelStageEvent_AfterTranslucentParticles {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -289,11 +289,11 @@ impl RenderLevelStageEvent_AfterWeather {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -331,15 +331,15 @@ impl RenderLevelStageEvent_OitTranslucent {
     /// JVM constructor `<init>(Lnet/minecraft/client/renderer/LevelRenderer;Lnet/minecraft/client/renderer/state/level/LevelRenderState;Lnet/minecraft/client/renderer/oit/OitStage;Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4fc;Ljava/lang/Iterable;Lcom/mojang/renderpearl/api/commands/RenderPass;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState, oitStage: super::super::super::super::minecraft::client::renderer::oit::OitStage, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: super::super::super::super::super::org::joml::Matrix4fc, renderableSections: super::super::super::super::super::java::lang::Iterable, renderPass: super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(levelRenderer: super::super::super::super::minecraft::client::renderer::LevelRenderer, levelRenderState: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState, oitStage: ::mc_26_4_sys::net::minecraft::client::renderer::oit::OitStage, poseStack: super::super::super::super::super::com::mojang::blaze3d::vertex::PoseStack, modelViewMatrix: ::mc_26_4_sys::org::joml::Matrix4fc, renderableSections: ::mc_26_4_sys::java::lang::Iterable, renderPass: ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getOitStage()Lnet/minecraft/client/renderer/oit/OitStage;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getOitStage(this: Self) -> super::super::super::super::minecraft::client::renderer::oit::OitStage { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getOitStage(this: Self) -> ::mc_26_4_sys::net::minecraft::client::renderer::oit::OitStage { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderPass(this: Self) -> super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -384,7 +384,7 @@ impl RenderLevelStageEvent {
     /// JVM method `getLevelRenderState()Lnet/minecraft/client/renderer/state/level/LevelRenderState;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getLevelRenderState(this: Self) -> super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getLevelRenderState(this: Self) -> ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getPoseStack()Lcom/mojang/blaze3d/vertex/PoseStack;`.
     #[inline]
     #[allow(unused_variables)]
@@ -392,11 +392,11 @@ impl RenderLevelStageEvent {
     /// JVM method `getModelViewMatrix()Lorg/joml/Matrix4fc;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getModelViewMatrix(this: Self) -> super::super::super::super::super::org::joml::Matrix4fc { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getModelViewMatrix(this: Self) -> ::mc_26_4_sys::org::joml::Matrix4fc { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getRenderableSections()Ljava/lang/Iterable;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getRenderableSections(this: Self) -> super::super::super::super::super::java::lang::Iterable { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getRenderableSections(this: Self) -> ::mc_26_4_sys::java::lang::Iterable { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

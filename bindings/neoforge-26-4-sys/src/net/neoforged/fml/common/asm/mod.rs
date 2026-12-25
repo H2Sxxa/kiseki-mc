@@ -19,11 +19,11 @@ impl AccessTransformerService {
     /// JVM method `runsBefore()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn runsBefore(this: Self) -> super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn runsBefore(this: Self) -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `runsAfter()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn runsAfter(this: Self) -> super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn runsAfter(this: Self) -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `processClass(Lnet/neoforged/neoforgespi/transformation/ClassProcessor$TransformationContext;)Lnet/neoforged/neoforgespi/transformation/ClassProcessor$ComputeFlags;`.
     #[inline]
     #[allow(unused_variables)]
@@ -131,7 +131,7 @@ impl SimpleProcessorsGroup {
     /// JVM method `runsAfter()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn runsAfter(this: Self) -> super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn runsAfter(this: Self) -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `handlesClass(Lnet/neoforged/neoforgespi/transformation/ClassProcessor$SelectionContext;)Z`.
     #[inline]
     #[allow(unused_variables)]

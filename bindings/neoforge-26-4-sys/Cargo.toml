@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 mocha-jvm = { workspace = true }
+mc-26-4-sys = { path = "../mc-26-4-sys" }
 
 [lints.rust]
 missing_docs = "allow"

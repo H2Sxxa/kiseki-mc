@@ -13,43 +13,43 @@ impl IPayloadContext {
     /// JVM method `connection()Lnet/minecraft/network/Connection;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn connection(this: Self) -> super::super::super::super::minecraft::network::Connection { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn connection(this: Self) -> ::mc_26_4_sys::net::minecraft::network::Connection { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `player()Lnet/minecraft/world/entity/player/Player;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn player(this: Self) -> super::super::super::super::minecraft::world::entity::player::Player { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn player(this: Self) -> ::mc_26_4_sys::net::minecraft::world::entity::player::Player { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `reply(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn reply(this: Self, payload: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn reply(this: Self, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `disconnect(Lnet/minecraft/network/chat/Component;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn disconnect(this: Self, reason: super::super::super::super::minecraft::network::chat::Component) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn disconnect(this: Self, reason: ::mc_26_4_sys::net::minecraft::network::chat::Component) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `enqueueWork(Ljava/lang/Runnable;)Ljava/util/concurrent/CompletableFuture;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn enqueueWork(this: Self, arg0: super::super::super::super::super::java::lang::Runnable) -> super::super::super::super::super::java::util::concurrent::CompletableFuture { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn enqueueWork(this: Self, arg0: ::mc_26_4_sys::java::lang::Runnable) -> ::mc_26_4_sys::java::util::concurrent::CompletableFuture { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `enqueueWork(Ljava/util/function/Supplier;)Ljava/util/concurrent/CompletableFuture;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn enqueueWork_1(this: Self, arg0: super::super::super::super::super::java::util::function::Supplier) -> super::super::super::super::super::java::util::concurrent::CompletableFuture { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn enqueueWork_1(this: Self, arg0: ::mc_26_4_sys::java::util::function::Supplier) -> ::mc_26_4_sys::java::util::concurrent::CompletableFuture { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `flow()Lnet/minecraft/network/protocol/PacketFlow;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn flow(this: Self) -> super::super::super::super::minecraft::network::protocol::PacketFlow { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn flow(this: Self) -> ::mc_26_4_sys::net::minecraft::network::protocol::PacketFlow { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `protocol()Lnet/minecraft/network/ConnectionProtocol;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn protocol(this: Self) -> super::super::super::super::minecraft::network::ConnectionProtocol { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn protocol(this: Self) -> ::mc_26_4_sys::net::minecraft::network::ConnectionProtocol { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `handle(Lnet/minecraft/network/protocol/Packet;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn handle(this: Self, packet: super::super::super::super::minecraft::network::protocol::Packet) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn handle(this: Self, packet: ::mc_26_4_sys::net::minecraft::network::protocol::Packet) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `handle(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn handle_1(this: Self, arg0: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn handle_1(this: Self, arg0: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `finishCurrentTask(Lnet/minecraft/server/network/ConfigurationTask$Type;)V`.
     #[inline]
     #[allow(unused_variables)]
@@ -128,7 +128,7 @@ impl IPayloadHandler {
     /// JVM method `handle(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;Lnet/neoforged/neoforge/network/handling/IPayloadContext;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn handle(this: Self, arg0: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, arg1: IPayloadContext) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn handle(this: Self, arg0: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, arg1: IPayloadContext) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

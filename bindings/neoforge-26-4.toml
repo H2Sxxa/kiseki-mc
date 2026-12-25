@@ -26,3 +26,7 @@ filters = [
   "net.neoforged.neoforge.network.handling.IPayloadHandler",
   "net.neoforged.neoforge.network.registration.PayloadRegistrar",
 ]
+
+[[extern_crates]]
+crate_name = "mc-26-4-sys"
+path = "../mc-26-4-sys"

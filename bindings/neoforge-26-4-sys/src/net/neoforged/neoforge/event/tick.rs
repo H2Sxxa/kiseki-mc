@@ -9,7 +9,7 @@ impl EntityTickEvent_Post {
     /// JVM constructor `<init>(Lnet/minecraft/world/entity/Entity;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(entity: super::super::super::super::minecraft::world::entity::Entity) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(entity: ::mc_26_4_sys::net::minecraft::world::entity::Entity) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -44,7 +44,7 @@ impl EntityTickEvent_Pre {
     /// JVM constructor `<init>(Lnet/minecraft/world/entity/Entity;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(entity: super::super::super::super::minecraft::world::entity::Entity) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(entity: ::mc_26_4_sys::net::minecraft::world::entity::Entity) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `setCanceled(Z)V`.
     #[inline]
     #[allow(unused_variables)]
@@ -112,7 +112,7 @@ impl LevelTickEvent_Post {
     /// JVM constructor `<init>(Ljava/util/function/BooleanSupplier;Lnet/minecraft/world/level/Level;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(haveTime: super::super::super::super::super::java::util::function::BooleanSupplier, level: super::super::super::super::minecraft::world::level::Level) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(haveTime: ::mc_26_4_sys::java::util::function::BooleanSupplier, level: ::mc_26_4_sys::net::minecraft::world::level::Level) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -147,7 +147,7 @@ impl LevelTickEvent_Pre {
     /// JVM constructor `<init>(Ljava/util/function/BooleanSupplier;Lnet/minecraft/world/level/Level;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(haveTime: super::super::super::super::super::java::util::function::BooleanSupplier, level: super::super::super::super::minecraft::world::level::Level) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(haveTime: ::mc_26_4_sys::java::util::function::BooleanSupplier, level: ::mc_26_4_sys::net::minecraft::world::level::Level) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -186,7 +186,7 @@ impl LevelTickEvent {
     /// JVM method `getLevel()Lnet/minecraft/world/level/Level;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getLevel(this: Self) -> super::super::super::super::minecraft::world::level::Level { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getLevel(this: Self) -> ::mc_26_4_sys::net::minecraft::world::level::Level { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -224,7 +224,7 @@ impl PlayerTickEvent_Post {
     /// JVM constructor `<init>(Lnet/minecraft/world/entity/player/Player;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(player: super::super::super::super::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(player: ::mc_26_4_sys::net::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -259,7 +259,7 @@ impl PlayerTickEvent_Pre {
     /// JVM constructor `<init>(Lnet/minecraft/world/entity/player/Player;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(player: super::super::super::super::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(player: ::mc_26_4_sys::net::minecraft::world::entity::player::Player) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -320,7 +320,7 @@ impl ServerTickEvent_Post {
     /// JVM constructor `<init>(Ljava/util/function/BooleanSupplier;Lnet/minecraft/server/MinecraftServer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(haveTime: super::super::super::super::super::java::util::function::BooleanSupplier, server: super::super::super::super::minecraft::server::MinecraftServer) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(haveTime: ::mc_26_4_sys::java::util::function::BooleanSupplier, server: ::mc_26_4_sys::net::minecraft::server::MinecraftServer) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -355,7 +355,7 @@ impl ServerTickEvent_Pre {
     /// JVM constructor `<init>(Ljava/util/function/BooleanSupplier;Lnet/minecraft/server/MinecraftServer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(haveTime: super::super::super::super::super::java::util::function::BooleanSupplier, server: super::super::super::super::minecraft::server::MinecraftServer) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(haveTime: ::mc_26_4_sys::java::util::function::BooleanSupplier, server: ::mc_26_4_sys::net::minecraft::server::MinecraftServer) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -394,7 +394,7 @@ impl ServerTickEvent {
     /// JVM method `getServer()Lnet/minecraft/server/MinecraftServer;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getServer(this: Self) -> super::super::super::super::minecraft::server::MinecraftServer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getServer(this: Self) -> ::mc_26_4_sys::net::minecraft::server::MinecraftServer { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

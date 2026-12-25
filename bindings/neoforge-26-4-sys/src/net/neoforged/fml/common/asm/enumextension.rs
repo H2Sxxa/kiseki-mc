@@ -9,7 +9,7 @@ impl EnumParameters_Constant {
     /// JVM constructor `<init>(Ljava/util/List;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(params: super::super::super::super::super::super::java::util::List) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(params: ::mc_26_4_sys::java::util::List) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `toString()Ljava/lang/String;`.
     #[inline]
     #[allow(unused_variables)]
@@ -25,7 +25,7 @@ impl EnumParameters_Constant {
     /// JVM method `params()Ljava/util/List;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn params(this: Self) -> super::super::super::super::super::super::java::util::List { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn params(this: Self) -> ::mc_26_4_sys::java::util::List { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -212,11 +212,11 @@ impl EnumProxy {
     /// JVM constructor `<init>(Ljava/lang/Class;[Ljava/lang/Object;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new(enumClass: super::super::super::super::super::super::java::lang::Class, parameters: ::mocha_jvm::Array<::mocha_jvm::JvmObject>) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new(enumClass: ::mc_26_4_sys::java::lang::Class, parameters: ::mocha_jvm::Array<::mocha_jvm::JvmObject>) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM constructor `<init>(Ljava/lang/Class;Ljava/util/List;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn new_1(enumClass: super::super::super::super::super::super::java::lang::Class, parameters: super::super::super::super::super::super::java::util::List) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn new_1(enumClass: ::mc_26_4_sys::java::lang::Class, parameters: ::mc_26_4_sys::java::util::List) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getParameter(I)Ljava/lang/Object;`.
     #[inline]
     #[allow(unused_variables)]
@@ -224,11 +224,11 @@ impl EnumProxy {
     /// JVM method `getValue()Ljava/lang/Enum;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getValue(this: Self) -> super::super::super::super::super::super::java::lang::Enum { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getValue(this: Self) -> ::mc_26_4_sys::java::lang::Enum { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `setValue(Ljava/lang/Enum;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn setValue(this: Self, value: super::super::super::super::super::super::java::lang::Enum) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn setValue(this: Self, value: ::mc_26_4_sys::java::lang::Enum) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -279,7 +279,7 @@ impl ExtensionInfo {
     /// JVM method `nonExtended(Ljava/lang/Class;)Lnet/neoforged/fml/common/asm/enumextension/ExtensionInfo;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn nonExtended(enumClass: super::super::super::super::super::super::java::lang::Class) -> ExtensionInfo { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn nonExtended(enumClass: ::mc_26_4_sys::java::lang::Class) -> ExtensionInfo { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `toString()Ljava/lang/String;`.
     #[inline]
     #[allow(unused_variables)]
@@ -475,7 +475,7 @@ impl RuntimeEnumExtender {
     /// JVM method `runsBefore()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn runsBefore(this: Self) -> super::super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn runsBefore(this: Self) -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `orderingHint()Lnet/neoforged/neoforgespi/transformation/ClassProcessor$OrderingHint;`.
     #[inline]
     #[allow(unused_variables)]
@@ -499,7 +499,7 @@ impl RuntimeEnumExtender {
     /// JVM method `loadEnumPrototypes(Ljava/util/Map;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn loadEnumPrototypes(paths: super::super::super::super::super::super::java::util::Map) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn loadEnumPrototypes(paths: ::mc_26_4_sys::java::util::Map) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `validateNameParameter(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;`.
     #[inline]
     #[allow(unused_variables)]

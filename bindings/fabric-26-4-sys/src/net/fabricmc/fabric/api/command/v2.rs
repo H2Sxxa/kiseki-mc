@@ -13,7 +13,7 @@ impl CommandRegistrationCallback {
     /// JVM method `register(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;Lnet/minecraft/commands/Commands$CommandSelection;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn register(this: Self, arg0: super::super::super::super::super::super::com::mojang::brigadier::CommandDispatcher, arg1: super::super::super::super::super::minecraft::commands::CommandBuildContext, arg2: super::super::super::super::super::minecraft::commands::Commands_CommandSelection) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn register(this: Self, arg0: ::mc_26_4_sys::com::mojang::brigadier::CommandDispatcher, arg1: ::mc_26_4_sys::net::minecraft::commands::CommandBuildContext, arg2: ::mc_26_4_sys::net::minecraft::commands::Commands_CommandSelection) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

@@ -65,7 +65,7 @@ impl ClientPlayNetworking_PlayPayloadHandler {
     /// JVM method `receive(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn receive(this: Self, arg0: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, arg1: ClientPlayNetworking_Context) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn receive(this: Self, arg0: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, arg1: ClientPlayNetworking_Context) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -100,43 +100,43 @@ impl ClientPlayNetworking {
     /// JVM method `registerGlobalReceiver(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn registerGlobalReceiver(r#type: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, handler: ClientPlayNetworking_PlayPayloadHandler) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn registerGlobalReceiver(r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, handler: ClientPlayNetworking_PlayPayloadHandler) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `unregisterGlobalReceiver(Lnet/minecraft/resources/Identifier;)Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn unregisterGlobalReceiver(id: super::super::super::super::super::super::minecraft::resources::Identifier) -> ClientPlayNetworking_PlayPayloadHandler { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn unregisterGlobalReceiver(id: ::mc_26_4_sys::net::minecraft::resources::Identifier) -> ClientPlayNetworking_PlayPayloadHandler { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getGlobalReceivers()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getGlobalReceivers() -> super::super::super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getGlobalReceivers() -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `registerReceiver(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn registerReceiver(r#type: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, handler: ClientPlayNetworking_PlayPayloadHandler) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn registerReceiver(r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, handler: ClientPlayNetworking_PlayPayloadHandler) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `unregisterReceiver(Lnet/minecraft/resources/Identifier;)Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn unregisterReceiver(id: super::super::super::super::super::super::minecraft::resources::Identifier) -> ClientPlayNetworking_PlayPayloadHandler { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn unregisterReceiver(id: ::mc_26_4_sys::net::minecraft::resources::Identifier) -> ClientPlayNetworking_PlayPayloadHandler { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getReceived()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getReceived() -> super::super::super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getReceived() -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getSendable()Ljava/util/Set;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn getSendable() -> super::super::super::super::super::super::super::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn getSendable() -> ::mc_26_4_sys::java::util::Set { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `canSend(Lnet/minecraft/resources/Identifier;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn canSend(channelName: super::super::super::super::super::super::minecraft::resources::Identifier) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn canSend(channelName: ::mc_26_4_sys::net::minecraft::resources::Identifier) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `canSend(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn canSend_1(r#type: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn canSend_1(r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `createServerboundPacket(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)Lnet/minecraft/network/protocol/Packet;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn createServerboundPacket(packet: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload) -> super::super::super::super::super::super::minecraft::network::protocol::Packet { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn createServerboundPacket(packet: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload) -> ::mc_26_4_sys::net::minecraft::network::protocol::Packet { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `getSender()Lnet/fabricmc/fabric/api/networking/v1/PacketSender;`.
     #[inline]
     #[allow(unused_variables)]
@@ -144,7 +144,7 @@ impl ClientPlayNetworking {
     /// JVM method `send(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn send(payload: super::super::super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn send(payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

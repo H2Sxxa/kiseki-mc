@@ -9,7 +9,7 @@ impl PlayerBlockBreakEvents_After {
     /// JVM method `afterBlockBreak(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn afterBlockBreak(this: Self, arg0: super::super::super::super::super::minecraft::world::level::Level, arg1: super::super::super::super::super::minecraft::world::entity::player::Player, arg2: super::super::super::super::super::minecraft::core::BlockPos, arg3: super::super::super::super::super::minecraft::world::level::block::state::BlockState, arg4: super::super::super::super::super::minecraft::world::level::block::entity::BlockEntity) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn afterBlockBreak(this: Self, arg0: ::mc_26_4_sys::net::minecraft::world::level::Level, arg1: ::mc_26_4_sys::net::minecraft::world::entity::player::Player, arg2: ::mc_26_4_sys::net::minecraft::core::BlockPos, arg3: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState, arg4: ::mc_26_4_sys::net::minecraft::world::level::block::entity::BlockEntity) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -44,7 +44,7 @@ impl PlayerBlockBreakEvents_Before {
     /// JVM method `beforeBlockBreak(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn beforeBlockBreak(this: Self, arg0: super::super::super::super::super::minecraft::world::level::Level, arg1: super::super::super::super::super::minecraft::world::entity::player::Player, arg2: super::super::super::super::super::minecraft::core::BlockPos, arg3: super::super::super::super::super::minecraft::world::level::block::state::BlockState, arg4: super::super::super::super::super::minecraft::world::level::block::entity::BlockEntity) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn beforeBlockBreak(this: Self, arg0: ::mc_26_4_sys::net::minecraft::world::level::Level, arg1: ::mc_26_4_sys::net::minecraft::world::entity::player::Player, arg2: ::mc_26_4_sys::net::minecraft::core::BlockPos, arg3: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState, arg4: ::mc_26_4_sys::net::minecraft::world::level::block::entity::BlockEntity) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -79,7 +79,7 @@ impl PlayerBlockBreakEvents_Canceled {
     /// JVM method `onBlockBreakCanceled(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn onBlockBreakCanceled(this: Self, arg0: super::super::super::super::super::minecraft::world::level::Level, arg1: super::super::super::super::super::minecraft::world::entity::player::Player, arg2: super::super::super::super::super::minecraft::core::BlockPos, arg3: super::super::super::super::super::minecraft::world::level::block::state::BlockState, arg4: super::super::super::super::super::minecraft::world::level::block::entity::BlockEntity) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn onBlockBreakCanceled(this: Self, arg0: ::mc_26_4_sys::net::minecraft::world::level::Level, arg1: ::mc_26_4_sys::net::minecraft::world::entity::player::Player, arg2: ::mc_26_4_sys::net::minecraft::core::BlockPos, arg3: ::mc_26_4_sys::net::minecraft::world::level::block::state::BlockState, arg4: ::mc_26_4_sys::net::minecraft::world::level::block::entity::BlockEntity) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

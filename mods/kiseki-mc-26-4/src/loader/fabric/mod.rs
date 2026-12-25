@@ -1,14 +1,12 @@
 //! Pure JVM bytecode Fabric 26.4 adapter (`ModInitializer` + `ClientModInitializer`).
 //!
-//! Reuses 100% of `kiseki-mc-core`, `kiseki-mc-api`, `KisekiRenderBridge`, `KisekiCombatTick`,
-//! `KisekiCommandRegistrar`, and `KisekiSyncPayload`/`KisekiSyncCodec` inside the same
-//! universal JAR as NeoForge 26.4.
+//! Directly shares `mc_26_4_sys` types with `common/` via `mocha bindgen`'s `[[extern_crates]]`
+//! (zero duplicate MC stubs, zero cross-crate bridge casts!).
 
 use crate::common::combat::{JUtilList, KisekiCombatTick};
 use crate::common::commands::{KisekiCommandRegistrar, TypedHandleExt};
 use crate::common::network::{KisekiSyncCodec, KisekiSyncPayload};
 use crate::common::renderer::KisekiRenderBridge;
-use kiseki_mc_api::{KisekiBridge, KisekiSharedState};
 use fabric_26_4_sys::net::fabricmc::api::{ClientModInitializer, ModInitializer};
 use fabric_26_4_sys::net::fabricmc::fabric::api::client::networking::v1::{
     ClientPlayNetworking, ClientPlayNetworking_Context, ClientPlayNetworking_PlayPayloadHandler,
@@ -28,21 +26,16 @@ use fabric_26_4_sys::net::fabricmc::fabric::api::event::player::{
 use fabric_26_4_sys::net::fabricmc::fabric::api::networking::v1::{
     PayloadTypeRegistry, ServerPlayNetworking,
 };
-use fabric_26_4_sys::net::minecraft::network::codec::StreamCodec as FabricStreamCodec;
-use fabric_26_4_sys::net::minecraft::network::protocol::common::custom::{
-    CustomPacketPayload as FabricCustomPayload,
-    CustomPacketPayload_Type as FabricCustomPayloadType,
-};
-use fabric_26_4_sys::net::minecraft::server::level::{
-    ServerLevel as FabricServerLevel, ServerPlayer as FabricServerPlayer,
-};
+use kiseki_mc_api::{KisekiBridge, KisekiSharedState};
 use mc_26_4_sys::com::mojang::blaze3d::systems::RenderSystem;
 use mc_26_4_sys::com::mojang::brigadier::CommandDispatcher;
 use mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass;
 use mc_26_4_sys::java::util::List as JList;
 use mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState;
 use mc_26_4_sys::net::minecraft::core::BlockPos;
-use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
+use mc_26_4_sys::net::minecraft::network::codec::StreamCodec;
+use mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload;
+use mc_26_4_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
 use mc_26_4_sys::net::minecraft::world::level::Level;
 use mc_26_4_sys::org::joml::Matrix4f;
 use mocha_jvm::{Array, JvmObject, mocha_class, mocha_class_impl};
@@ -59,11 +52,11 @@ impl KisekiFabricCommandCb {
 
     pub fn register(
         &self,
-        dispatcher: JvmObject,
+        dispatcher: CommandDispatcher,
         _registry_access: JvmObject,
         _environment: JvmObject,
     ) {
-        KisekiCommandRegistrar::register_dispatcher(dispatcher.cast::<CommandDispatcher>());
+        KisekiCommandRegistrar::register_dispatcher(dispatcher);
     }
 }
 
@@ -78,11 +71,10 @@ impl KisekiFabricLevelTickCb {
     }
 
     #[rename("onEndTick")]
-    pub fn on_end_tick(&self, raw_level: FabricServerLevel) {
+    pub fn on_end_tick(&self, level: ServerLevel) {
         if !KisekiSharedState::enabled() {
             return;
         }
-        let level: ServerLevel = raw_level.cast::<ServerLevel>();
         let base_level: Level = level.cast::<Level>();
         let dim_id: i32 = KisekiCombatTick::on_server_level_tick_core(level, base_level);
 
@@ -99,12 +91,12 @@ impl KisekiFabricLevelTickCb {
             let bytes: Array<i8> =
                 kiseki_mc_api::native_pop_outbound_packet(dim_id).cast::<Array::<i8>>();
             if player_count > 0i32 {
-                let payload: FabricCustomPayload =
-                    KisekiSyncPayload::new(bytes).cast::<FabricCustomPayload>();
+                let payload: CustomPacketPayload =
+                    KisekiSyncPayload::new(bytes).cast::<CustomPacketPayload>();
                 let mut u_idx: i32 = 0i32;
                 while u_idx < player_count {
-                    let player: FabricServerPlayer =
-                        JUtilList::get(players, u_idx).cast::<FabricServerPlayer>();
+                    let player: ServerPlayer =
+                        JUtilList::get(players, u_idx).cast::<ServerPlayer>();
                     ServerPlayNetworking::send(player, payload);
                     u_idx = u_idx + 1i32;
                 }
@@ -127,17 +119,14 @@ impl KisekiFabricBlockBreakCb {
     #[rename("afterBlockBreak")]
     pub fn after_block_break(
         &self,
-        raw_level: JvmObject,
+        level: Level,
         _player: JvmObject,
-        raw_pos: JvmObject,
+        pos: BlockPos,
         _state: JvmObject,
         _block_entity: JvmObject,
     ) {
         if KisekiSharedState::enabled() {
-            KisekiCombatTick::on_block_break_direct(
-                raw_level.cast::<Level>(),
-                raw_pos.cast::<BlockPos>(),
-            );
+            KisekiCombatTick::on_block_break_direct(level, pos);
         }
     }
 }
@@ -154,7 +143,7 @@ impl KisekiFabricPayloadReceiver {
 
     pub fn receive(
         &self,
-        raw_payload: FabricCustomPayload,
+        raw_payload: CustomPacketPayload,
         _ctx: ClientPlayNetworking_Context,
     ) {
         let payload: KisekiSyncPayload = raw_payload.cast::<KisekiSyncPayload>();
@@ -180,10 +169,8 @@ impl KisekiFabricRenderCb {
         }
         let abs_ctx: AbstractLevelRenderContext = ctx.cast::<AbstractLevelRenderContext>();
         let pass_ctx: LevelRenderPassRenderContext = ctx.cast::<LevelRenderPassRenderContext>();
-        let level_state: LevelRenderState =
-            AbstractLevelRenderContext::levelState(abs_ctx).cast::<LevelRenderState>();
-        let pass: RenderPass =
-            LevelRenderPassRenderContext::renderPass(pass_ctx).cast::<RenderPass>();
+        let level_state: LevelRenderState = AbstractLevelRenderContext::levelState(abs_ctx);
+        let pass: RenderPass = LevelRenderPassRenderContext::renderPass(pass_ctx);
         let mv_mat: Matrix4f = RenderSystem::getModelViewMatrixCopy();
         KisekiRenderBridge::render_into_pass(level_state, pass, mv_mat);
     }
@@ -204,10 +191,10 @@ impl KisekiFabricMod {
         KisekiBridge::on_loader_init("fabric");
 
         let reg: PayloadTypeRegistry = PayloadTypeRegistry::clientboundPlay();
-        let ptype: FabricCustomPayloadType =
-            KisekiSyncPayload::get_type().cast::<FabricCustomPayloadType>();
-        let codec: FabricStreamCodec = KisekiSyncCodec::new().cast::<FabricStreamCodec>();
-        let _registered: JvmObject = PayloadTypeRegistry::register(reg, ptype, codec).cast::<JvmObject>();
+        let codec: StreamCodec = KisekiSyncCodec::new().cast::<StreamCodec>();
+        let _registered: JvmObject =
+            PayloadTypeRegistry::register(reg, KisekiSyncPayload::get_type(), codec)
+                .cast::<JvmObject>();
 
         FabricEvent::register(
             CommandRegistrationCallback::EVENT(),
@@ -236,10 +223,8 @@ impl KisekiFabricClientMod {
 
     #[rename("onInitializeClient")]
     pub fn on_initialize_client(&self) {
-        let ptype: FabricCustomPayloadType =
-            KisekiSyncPayload::get_type().cast::<FabricCustomPayloadType>();
         let _ok: bool = ClientPlayNetworking::registerGlobalReceiver(
-            ptype,
+            KisekiSyncPayload::get_type(),
             KisekiFabricPayloadReceiver::new().cast::<ClientPlayNetworking_PlayPayloadHandler>(),
         );
         FabricEvent::register(

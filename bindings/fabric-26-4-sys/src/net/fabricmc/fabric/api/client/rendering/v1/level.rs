@@ -17,7 +17,7 @@ impl AbstractLevelRenderContext {
     /// JVM method `levelState()Lnet/minecraft/client/renderer/state/level/LevelRenderState;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn levelState(this: Self) -> super::super::super::super::super::super::super::minecraft::client::renderer::state::level::LevelRenderState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn levelState(this: Self) -> ::mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -233,7 +233,7 @@ impl LevelRenderEvents_BeforeBlockOutline {
     /// JVM method `beforeBlockOutline(Lnet/fabricmc/fabric/api/client/rendering/v1/level/LevelSubmitContext;Lnet/minecraft/client/renderer/state/level/BlockOutlineRenderState;)Z`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn beforeBlockOutline(this: Self, arg0: LevelSubmitContext, arg1: super::super::super::super::super::super::super::minecraft::client::renderer::state::level::BlockOutlineRenderState) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn beforeBlockOutline(this: Self, arg0: LevelSubmitContext, arg1: ::mc_26_4_sys::net::minecraft::client::renderer::state::level::BlockOutlineRenderState) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -604,7 +604,7 @@ impl LevelRenderPassRenderContext {
     /// JVM method `renderPass()Lcom/mojang/renderpearl/api/commands/RenderPass;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn renderPass(this: Self) -> super::super::super::super::super::super::super::super::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn renderPass(this: Self) -> ::mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

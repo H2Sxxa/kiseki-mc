@@ -9,7 +9,7 @@ impl ServerTickEvents_EndLevelTick {
     /// JVM method `onEndTick(Lnet/minecraft/server/level/ServerLevel;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn onEndTick(this: Self, arg0: super::super::super::super::super::super::minecraft::server::level::ServerLevel) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn onEndTick(this: Self, arg0: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -44,7 +44,7 @@ impl ServerTickEvents_EndTick {
     /// JVM method `onEndTick(Lnet/minecraft/server/MinecraftServer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn onEndTick(this: Self, arg0: super::super::super::super::super::super::minecraft::server::MinecraftServer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn onEndTick(this: Self, arg0: ::mc_26_4_sys::net::minecraft::server::MinecraftServer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -79,7 +79,7 @@ impl ServerTickEvents_StartLevelTick {
     /// JVM method `onStartTick(Lnet/minecraft/server/level/ServerLevel;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn onStartTick(this: Self, arg0: super::super::super::super::super::super::minecraft::server::level::ServerLevel) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn onStartTick(this: Self, arg0: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -114,7 +114,7 @@ impl ServerTickEvents_StartTick {
     /// JVM method `onStartTick(Lnet/minecraft/server/MinecraftServer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn onStartTick(this: Self, arg0: super::super::super::super::super::super::minecraft::server::MinecraftServer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn onStartTick(this: Self, arg0: ::mc_26_4_sys::net::minecraft::server::MinecraftServer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

@@ -13,63 +13,63 @@ impl PayloadRegistrar {
     /// JVM method `playToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn playToClient(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn playToClient(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `playToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn playToClient_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn playToClient_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `playToServer(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn playToServer(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn playToServer(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `playBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn playBidirectional(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn playBidirectional(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `playBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn playBidirectional_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn playBidirectional_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `configurationToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn configurationToClient(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn configurationToClient(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `configurationToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn configurationToClient_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn configurationToClient_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `configurationToServer(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn configurationToServer(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn configurationToServer(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `configurationBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn configurationBidirectional(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn configurationBidirectional(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `configurationBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn configurationBidirectional_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn configurationBidirectional_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `commonToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn commonToClient(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn commonToClient(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `commonToClient(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn commonToClient_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn commonToClient_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `commonToServer(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn commonToServer(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn commonToServer(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, handler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `commonBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn commonBidirectional(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn commonBidirectional(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler, clientHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `commonBidirectional(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lnet/neoforged/neoforge/network/handling/IPayloadHandler;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn commonBidirectional_1(this: Self, r#type: super::super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: super::super::super::super::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn commonBidirectional_1(this: Self, r#type: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload_Type, codec: ::mc_26_4_sys::net::minecraft::network::codec::StreamCodec, serverHandler: super::handling::IPayloadHandler) -> PayloadRegistrar { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `executesOn(Lnet/neoforged/neoforge/network/registration/HandlerThread;)Lnet/neoforged/neoforge/network/registration/PayloadRegistrar;`.
     #[inline]
     #[allow(unused_variables)]

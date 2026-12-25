@@ -2,14 +2,10 @@
 
 use crate::common::commands::TypedHandleExt;
 use crate::common::network::{KisekiSyncCodec, KisekiSyncPayload};
+use mc_26_4_sys::net::minecraft::network::codec::StreamCodec;
+use mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload;
 use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
 use mocha_jvm::{Array, mocha_class, mocha_class_impl};
-use neoforge_26_4_sys::net::minecraft::network::codec::StreamCodec as NfStreamCodec;
-use neoforge_26_4_sys::net::minecraft::network::protocol::common::custom::{
-    CustomPacketPayload as NfCustomPacketPayload,
-    CustomPacketPayload_Type as NfCustomPacketPayloadType,
-};
-use neoforge_26_4_sys::net::minecraft::server::level::ServerLevel as NfServerLevel;
 use neoforge_26_4_sys::net::neoforged::neoforge::network::PacketDistributor;
 use neoforge_26_4_sys::net::neoforged::neoforge::network::event::RegisterPayloadHandlersEvent;
 use neoforge_26_4_sys::net::neoforged::neoforge::network::handling::{
@@ -27,7 +23,7 @@ impl KisekiSyncHandler {
         Self
     }
 
-    pub fn handle(&self, raw_payload: NfCustomPacketPayload, _ctx: IPayloadContext) {
+    pub fn handle(&self, raw_payload: CustomPacketPayload, _ctx: IPayloadContext) {
         let payload: KisekiSyncPayload = raw_payload.cast::<KisekiSyncPayload>();
         let _rc: i32 =
             kiseki_mc_api::native_client_apply_sync_packet(payload.data.cast::<Vec::<u8>>());
@@ -42,11 +38,10 @@ pub struct KisekiNetwork;
 impl KisekiNetwork {
     pub fn on_register_payloads(event: RegisterPayloadHandlersEvent) {
         let registrar: PayloadRegistrar = RegisterPayloadHandlersEvent::registrar(event, "1");
-        let ptype: NfCustomPacketPayloadType =
-            KisekiSyncPayload::get_type().cast::<NfCustomPacketPayloadType>();
-        let codec: NfStreamCodec = KisekiSyncCodec::new().cast::<NfStreamCodec>();
+        let codec: StreamCodec = KisekiSyncCodec::new().cast::<StreamCodec>();
         let handler: IPayloadHandler = KisekiSyncHandler::new().cast::<IPayloadHandler>();
-        let _reg: PayloadRegistrar = PayloadRegistrar::playToClient(registrar, ptype, codec, handler);
+        let _reg: PayloadRegistrar =
+            PayloadRegistrar::playToClient(registrar, KisekiSyncPayload::get_type(), codec, handler);
     }
 
     pub fn broadcast_pending_packets(level: ServerLevel, dim_id: i32) {
@@ -54,15 +49,14 @@ impl KisekiNetwork {
         if count <= 0i32 {
             return;
         }
-        let nf_level: NfServerLevel = level.cast::<NfServerLevel>();
-        let empty_extra: Array<NfCustomPacketPayload> = Array::<NfCustomPacketPayload>::new(0i32);
+        let empty_extra: Array<CustomPacketPayload> = Array::<CustomPacketPayload>::new(0i32);
         let mut i: i32 = 0i32;
         while i < count {
             let bytes: Array<i8> =
                 kiseki_mc_api::native_pop_outbound_packet(dim_id).cast::<Array::<i8>>();
-            let payload: NfCustomPacketPayload =
-                KisekiSyncPayload::new(bytes).cast::<NfCustomPacketPayload>();
-            PacketDistributor::sendToPlayersInDimension(nf_level, payload, empty_extra);
+            let payload: CustomPacketPayload =
+                KisekiSyncPayload::new(bytes).cast::<CustomPacketPayload>();
+            PacketDistributor::sendToPlayersInDimension(level, payload, empty_extra);
             i = i + 1i32;
         }
     }

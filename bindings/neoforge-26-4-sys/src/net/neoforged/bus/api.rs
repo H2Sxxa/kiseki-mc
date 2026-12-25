@@ -25,7 +25,7 @@ impl BusBuilder {
     /// JVM method `markerType(Ljava/lang/Class;)Lnet/neoforged/bus/api/BusBuilder;`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn markerType(this: Self, markerInterface: super::super::super::super::java::lang::Class) -> BusBuilder { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn markerType(this: Self, markerInterface: ::mc_26_4_sys::java::lang::Class) -> BusBuilder { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `classChecker(Lnet/neoforged/bus/api/IEventClassChecker;)Lnet/neoforged/bus/api/BusBuilder;`.
     #[inline]
     #[allow(unused_variables)]
@@ -277,35 +277,35 @@ impl IEventBus {
     /// JVM method `addListener(Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener(this: Self, arg0: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener(this: Self, arg0: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(Ljava/lang/Class;Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_1(this: Self, arg0: super::super::super::super::java::lang::Class, arg1: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_1(this: Self, arg0: ::mc_26_4_sys::java::lang::Class, arg1: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(Lnet/neoforged/bus/api/EventPriority;Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_2(this: Self, arg0: EventPriority, arg1: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_2(this: Self, arg0: EventPriority, arg1: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(Lnet/neoforged/bus/api/EventPriority;Ljava/lang/Class;Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_3(this: Self, arg0: EventPriority, arg1: super::super::super::super::java::lang::Class, arg2: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_3(this: Self, arg0: EventPriority, arg1: ::mc_26_4_sys::java::lang::Class, arg2: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(Lnet/neoforged/bus/api/EventPriority;ZLjava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_4(this: Self, arg0: EventPriority, arg1: bool, arg2: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_4(this: Self, arg0: EventPriority, arg1: bool, arg2: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(Lnet/neoforged/bus/api/EventPriority;ZLjava/lang/Class;Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_5(this: Self, arg0: EventPriority, arg1: bool, arg2: super::super::super::super::java::lang::Class, arg3: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_5(this: Self, arg0: EventPriority, arg1: bool, arg2: ::mc_26_4_sys::java::lang::Class, arg3: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(ZLjava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_6(this: Self, arg0: bool, arg1: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_6(this: Self, arg0: bool, arg1: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `addListener(ZLjava/lang/Class;Ljava/util/function/Consumer;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn addListener_7(this: Self, arg0: bool, arg1: super::super::super::super::java::lang::Class, arg2: super::super::super::super::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn addListener_7(this: Self, arg0: bool, arg1: ::mc_26_4_sys::java::lang::Class, arg2: ::mc_26_4_sys::java::util::function::Consumer) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `unregister(Ljava/lang/Object;)V`.
     #[inline]
     #[allow(unused_variables)]
@@ -392,7 +392,7 @@ impl IEventClassChecker {
     /// JVM method `check(Ljava/lang/Class;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn check(this: Self, arg0: super::super::super::super::java::lang::Class) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn check(this: Self, arg0: ::mc_26_4_sys::java::lang::Class) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
@@ -427,7 +427,7 @@ impl IEventExceptionHandler {
     /// JVM method `handleException(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;[Lnet/neoforged/bus/api/EventListener;ILjava/lang/Throwable;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn handleException(this: Self, arg0: IEventBus, arg1: Event, arg2: ::mocha_jvm::Array<EventListener>, arg3: i32, arg4: super::super::super::super::java::lang::Throwable) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn handleException(this: Self, arg0: IEventBus, arg1: Event, arg2: ::mocha_jvm::Array<EventListener>, arg3: i32, arg4: ::mc_26_4_sys::java::lang::Throwable) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]

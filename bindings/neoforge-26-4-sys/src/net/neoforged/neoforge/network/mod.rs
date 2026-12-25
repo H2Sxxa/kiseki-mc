@@ -13,31 +13,31 @@ impl PacketDistributor {
     /// JVM method `sendToPlayer(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayer(player: super::super::super::minecraft::server::level::ServerPlayer, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayer(player: ::mc_26_4_sys::net::minecraft::server::level::ServerPlayer, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToPlayersInDimension(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayersInDimension(level: super::super::super::minecraft::server::level::ServerLevel, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayersInDimension(level: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToPlayersNear(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;DDDDLnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayersNear(level: super::super::super::minecraft::server::level::ServerLevel, excluded: super::super::super::minecraft::server::level::ServerPlayer, x: f64, y: f64, z: f64, radius: f64, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayersNear(level: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel, excluded: ::mc_26_4_sys::net::minecraft::server::level::ServerPlayer, x: f64, y: f64, z: f64, radius: f64, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToAllPlayers(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToAllPlayers(payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToAllPlayers(payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToPlayersTrackingEntity(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayersTrackingEntity(entity: super::super::super::minecraft::world::entity::Entity, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayersTrackingEntity(entity: ::mc_26_4_sys::net::minecraft::world::entity::Entity, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToPlayersTrackingEntityAndSelf(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayersTrackingEntityAndSelf(entity: super::super::super::minecraft::world::entity::Entity, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayersTrackingEntityAndSelf(entity: ::mc_26_4_sys::net::minecraft::world::entity::Entity, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     /// JVM method `sendToPlayersTrackingChunk(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V`.
     #[inline]
     #[allow(unused_variables)]
-    pub fn sendToPlayersTrackingChunk(level: super::super::super::minecraft::server::level::ServerLevel, chunkPos: super::super::super::minecraft::world::level::ChunkPos, payload: super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<super::super::super::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    pub fn sendToPlayersTrackingChunk(level: ::mc_26_4_sys::net::minecraft::server::level::ServerLevel, chunkPos: ::mc_26_4_sys::net::minecraft::world::level::ChunkPos, payload: ::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload, payloads: ::mocha_jvm::Array<::mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload>) { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
     ::mocha_jvm::if_pack! {
         #[doc(hidden)]
         #[inline]
