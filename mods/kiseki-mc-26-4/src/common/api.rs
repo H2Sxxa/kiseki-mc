@@ -422,6 +422,28 @@ impl KisekiPattern {
         self.cast_at(lvl, ox, oy, oz, yaw_deg, pitch_deg, caster_id)
     }
 
+    /// Fires this pattern at `(x, y, z)` in `level` with default orientation (`0, 0`) and no caster.
+    /// Ideal for symmetric patterns (rings, spheres, traps). Returns `castId` (`-1` if cancelled).
+    #[rename("castAt")]
+    pub fn cast_at_pos(self, level: Level, ox: f64, oy: f64, oz: f64) -> i64 {
+        self.cast_at(level, ox, oy, oz, 0.0f32, 0.0f32, -1i32)
+    }
+
+    /// Fires this pattern at `(x, y, z)` aimed along `(yawDeg, pitchDeg)` with no caster.
+    /// Returns `castId` (`-1` if cancelled).
+    #[rename("castAt")]
+    pub fn cast_at_directed(
+        self,
+        level: Level,
+        ox: f64,
+        oy: f64,
+        oz: f64,
+        yaw_deg: f32,
+        pitch_deg: f32,
+    ) -> i64 {
+        self.cast_at(level, ox, oy, oz, yaw_deg, pitch_deg, -1i32)
+    }
+
     /// Fires this pattern at an arbitrary world position and look orientation in `level`.
     /// Pass `casterId = -1` when not owned by an entity. Returns `castId` (`-1` if cancelled).
     #[rename("castAt")]

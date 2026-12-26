@@ -80,10 +80,17 @@ public class FrostWandItem extends Item {
 }
 ```
 
-For turrets, block entities, or explicit world coordinates:
+For block entities, traps, turrets, or explicit world coordinates:
 
 ```java
-long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
+// Position only (for symmetric rings / spheres / traps):
+long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z);
+
+// Position + aim direction (yaw/pitch in degrees):
+long directedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg);
+
+// Full control with explicit caster entity ID (-1 if none):
+long ownedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
 ```
 
 ---

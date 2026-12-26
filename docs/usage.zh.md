@@ -80,10 +80,17 @@ public class FrostWandItem extends Item {
 }
 ```
 
-对于炮台、方块实体或指定世界坐标：
+对于方块实体、陷阱、炮台或指定世界坐标：
 
 ```java
-long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
+// 仅指定坐标（适合球形、环形等对称弹幕）：
+long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z);
+
+// 指定坐标 + 朝向角度（yaw / pitch）：
+long directedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg);
+
+// 完整控制（附带施法者实体 ID，无施法者传 -1）：
+long ownedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
 ```
 
 ---
