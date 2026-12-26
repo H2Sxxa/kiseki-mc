@@ -180,6 +180,7 @@ pattern master_spark_mini {
 - **SDF 原语**：`sphere(r)`、`beam(length: L, radius: R[, centered: true])`、`ring(r)`、`capsule((ax,ay,az), (bx,by,bz), radius: r)`。
 - **发射阵列**：`point`、`ring`、`fan`（默认沿 `+X` 居中）、`sphere`、`spiral`、`line`、`polygon`、`star`、`helix`、`grid`。
 - **碰撞策略**：`hit: despawn`（默认）、`hit: pierce`、`hit: none`。
+- **施放朝向策略**：在 `pattern { ... }` 内可选声明 `pose: look`（默认，跟随完整目光 yaw+pitch）、`pose: horizontal`（仅跟随水平 yaw，忽略抬头/低头 pitch）或 `pose: world`（固定世界水平朝向）。
 - **触发器**：`on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`、`on enter(tag_expr, radius) { ... }`、`on exit(...)`、`on wall_hit: reflect(restitution, max_bounces)`。
 
 ---

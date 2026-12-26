@@ -180,6 +180,7 @@ pattern master_spark_mini {
 - **SDF primitives**: `sphere(r)`, `beam(length: L, radius: R[, centered: true])`, `ring(r)`, `capsule((ax,ay,az), (bx,by,bz), radius: r)`.
 - **Spawn patterns**: `point`, `ring`, `fan` (centered on `+X`), `sphere`, `spiral`, `line`, `polygon`, `star`, `helix`, `grid`.
 - **Hit policies**: `hit: despawn` (default), `hit: pierce`, `hit: none`.
+- **Pattern orientation**: optional `pose: look` (default, full yaw+pitch), `pose: horizontal` (yaw only, pitch = 0), or `pose: world` (ignores caster yaw & pitch) inside `pattern { ... }`.
 - **Triggers**: `on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`, `on enter(tag_expr, radius) { ... }`, `on exit(...)`, `on wall_hit: reflect(restitution, max_bounces)`.
 
 ---

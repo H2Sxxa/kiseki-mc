@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use kiseki_dsl::compile_dmk_to_kir;
 use kiseki_core::{BindingKind, HostBindings};
-use kiseki_ir::{Aabb3, BindingManifest, CURRENT_SCHEMA_VERSION, KirProgram, Vec3};
+use kiseki_ir::{Aabb3, BindingManifest, CURRENT_SCHEMA_VERSION, KirProgram, PoseMode, Vec3};
 
 use crate::error::BridgeError;
 
@@ -75,6 +75,8 @@ pub struct SpellAsset {
     pub local_bounds: Option<Aabb3>,
     /// Static 5-category binding contract (`asset`, `anchor`, `material`, `param`, `tag`).
     pub manifest: BindingManifest,
+    /// Pattern-level host orientation policy (`look`, `horizontal`, or `world`).
+    pub pose: PoseMode,
     /// `true` if the spell uses dynamic features (`triggers`, `burst_ops`, `color_cycle`, or `anchor`).
     pub is_dynamic: bool,
 }
@@ -175,6 +177,7 @@ impl SpellRegistry {
             max_end_time,
             local_bounds,
             manifest: program.manifest,
+            pose: program.pose,
             is_dynamic,
         };
         self.spells.insert(id, asset);

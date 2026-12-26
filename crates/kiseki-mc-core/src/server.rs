@@ -330,9 +330,10 @@ impl ServerScheduler {
                 summary: check.missing_summary(),
             });
         }
+        let (yaw_rad, pitch_rad) = asset.pose.filter_angles(spec.yaw_rad, spec.pitch_rad);
         let local_bounds = asset.local_bounds;
         let world_bounds =
-            asset.world_bounds_at_pose(spec.origin, f64::from(spec.yaw_rad), f64::from(spec.pitch_rad));
+            asset.world_bounds_at_pose(spec.origin, f64::from(yaw_rad), f64::from(pitch_rad));
         let max_end_time = asset.max_end_time;
 
         let is_dynamic = asset.is_dynamic;
@@ -359,8 +360,8 @@ impl ServerScheduler {
                 t_origin,
                 t_expire,
                 origin: spec.origin,
-                yaw_rad: spec.yaw_rad,
-                pitch_rad: spec.pitch_rad,
+                yaw_rad,
+                pitch_rad,
                 local_bounds,
                 world_bounds,
                 visibility_range: spec.visibility_range,
