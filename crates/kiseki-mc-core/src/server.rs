@@ -635,15 +635,16 @@ impl ServerScheduler {
         Ok(all_hits)
     }
 
-    /// Returns the union world-space AABB of all active collidable casts in `dim_id`,
-    /// or `None` if no collidable casts are currently active.
+    /// Returns the union world-space AABB of all active collidable or dynamic-trigger casts in
+    /// `dim_id` (so `/kiseki preview` still runs `on wall_hit: reflect` and `homing` triggers
+    /// while remaining non-damaging), or `None` if none are active.
     pub fn active_collidable_bounds(&self, dim_id: DimensionId) -> Option<Aabb3> {
         let dim = self.dimensions.get(&dim_id)?;
         let mut min_v = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut max_v = Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
         let mut any = false;
         for cast in dim.casts.values() {
-            if !cast.collidable {
+            if !cast.collidable && !cast.is_dynamic {
                 continue;
             }
             if let Some(b) = cast.world_bounds {
