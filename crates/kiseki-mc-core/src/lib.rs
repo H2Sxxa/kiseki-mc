@@ -51,11 +51,8 @@ mod tests {
             repeat 1 ring(radius: 0.0, phase: 0.0, group: 1, mask: 2): linear_orb
         }
 
-        spell test_beam {
-            duration: 5.0
-            phase main {
-                emit single_beam(at: 0.0)
-            }
+        pattern test_beam {
+            emit single_beam(at: 0.0)
         }
     "#;
 

@@ -46,9 +46,7 @@ emitter solar_crown {
     repeat 40 ring(radius: 0.6, phase: 0.0, tilt: -22.0, group: 1, mask: 2): gold_diamond
 }
 
-spell kiseki_mc_demo {
-    duration: 10.0
-
+pattern kiseki_mc_demo {
     phase opening {
         emit helix_ring(at: 0.0, repeat: 4, every: 1.4, phase_step: 15.0)
         emit sakura_stars(at: 0.25, repeat: 6, every: 0.85, phase_step: 11.25)
