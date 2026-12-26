@@ -198,17 +198,32 @@ pattern master_spark_mini {
 
 ### 在 `KisekiPattern` 注册链中绑定自定义符号
 
-若 `.dmk` 声明了自定义 `import`（如 `import tag { undead }`、`import parameter { rank }`），可在 `.register()` 前链式绑定：
+若 `.dmk` 声明了自定义 `import`（如 `import tag { undead }`、`import anchor { boss_hand }`、`import parameter { rank }`），可在 `.register()` 前链式绑定：
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
     .bindAsset("custom_sigil", 14)
     .bindMaterial("holy_glow", 2)
     .bindParam("rank", 0.75)
+    .bindAnchor("boss_hand")
     .bindTag("undead", entity -> entity.getType().is(EntityTypeTags.UNDEAD))
     .damage(8.0f)
     .onHit(ev -> { /* ... */ })
     .register();
+
+// 将动态锚点绑定到移动实体，服务端每 tick 自动同步位置与速度：
+long castId = HOLY_SEEKER.cast(boss);
+Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
+```
+
+### 自定义 3D 网格（`.obj`）与材质覆盖
+
+可注册 Wavefront `.obj` 文本作为 3D 弹幕网格（自动绑定到 `import asset { <symbol> }`），并覆盖其核心/外壳缩放、着色风格与自转速度：
+
+```java
+int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
+// styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
+Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
 ```
 
 ---

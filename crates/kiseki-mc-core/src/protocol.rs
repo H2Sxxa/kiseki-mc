@@ -4,6 +4,7 @@
 //! `CustomPacketPayload` without duplicating field serialization logic.
 
 use kiseki_core::{SimTime, Vec3};
+use kiseki_ir::TrajectoryPrimitive;
 
 use crate::error::BridgeError;
 use crate::spell::SpellId;
@@ -46,12 +47,30 @@ pub enum CastControlOp {
         /// Deterministic per-cast local `UnitId` raw indices.
         local_unit_ids: Vec<u32>,
     },
-    /// Updates a dynamic world-space anchor position for this cast.
+    /// Updates a dynamic world-space anchor pose (analytically extrapolated via linear velocity).
     AnchorUpdate {
+        /// Deterministic per-world `AnchorId` raw slot index.
+        anchor_id: u32,
         /// Global simulation timestamp of the anchor sample.
         t_sample: SimTime,
-        /// World-space anchor position.
+        /// World-space anchor position at `t_sample`.
         position: Vec3,
+        /// World-space anchor velocity in blocks per second.
+        velocity: Vec3,
+    },
+    /// Server-authoritative Copy-on-Time-Split transition (`on time`, `homing`, `enter`/`exit`,
+    /// or `on wall_hit: reflect`) replicated deterministically to all subscribed clients.
+    UnitTransition {
+        /// Deterministic per-cast local `UnitId` raw index.
+        unit_id: u32,
+        /// Global simulation timestamp at which the new segment begins.
+        t_split: SimTime,
+        /// New closed-form trajectory active from `t_split`.
+        trajectory: TrajectoryPrimitive,
+        /// Updated RGBA appearance color.
+        color_rgba: [f32; 4],
+        /// Updated emissive intensity.
+        emissive: f32,
     },
 }
 
@@ -111,6 +130,13 @@ const OP_CANCEL_CAST: u8 = 1;
 const OP_CLEAR_VOLUME: u8 = 2;
 const OP_KILL_UNITS_BATCH: u8 = 3;
 const OP_ANCHOR_UPDATE: u8 = 4;
+const OP_UNIT_TRANSITION: u8 = 5;
+
+const TRAJ_STATIC: u8 = 0;
+const TRAJ_LINEAR: u8 = 1;
+const TRAJ_CONST_ACCEL: u8 = 2;
+const TRAJ_CIRCULAR_ARC: u8 = 3;
+const TRAJ_CUBIC_HERMITE: u8 = 4;
 
 impl SyncPacket {
     /// Encodes this packet into a compact little-endian binary payload.
@@ -258,11 +284,120 @@ fn encode_control_op(buf: &mut Vec<u8>, op: &CastControlOp) {
                 buf.extend_from_slice(&id.to_le_bytes());
             }
         }
-        CastControlOp::AnchorUpdate { t_sample, position } => {
+        CastControlOp::AnchorUpdate {
+            anchor_id,
+            t_sample,
+            position,
+            velocity,
+        } => {
             buf.push(OP_ANCHOR_UPDATE);
+            buf.extend_from_slice(&anchor_id.to_le_bytes());
             buf.extend_from_slice(&t_sample.to_le_bytes());
             write_vec3(buf, *position);
+            write_vec3(buf, *velocity);
         }
+        CastControlOp::UnitTransition {
+            unit_id,
+            t_split,
+            trajectory,
+            color_rgba,
+            emissive,
+        } => {
+            buf.push(OP_UNIT_TRANSITION);
+            buf.extend_from_slice(&unit_id.to_le_bytes());
+            buf.extend_from_slice(&t_split.to_le_bytes());
+            encode_trajectory(buf, trajectory);
+            for c in color_rgba {
+                buf.extend_from_slice(&c.to_le_bytes());
+            }
+            buf.extend_from_slice(&emissive.to_le_bytes());
+        }
+    }
+}
+
+fn encode_trajectory(buf: &mut Vec<u8>, traj: &TrajectoryPrimitive) {
+    match traj {
+        TrajectoryPrimitive::Static { origin } => {
+            buf.push(TRAJ_STATIC);
+            write_vec3(buf, *origin);
+        }
+        TrajectoryPrimitive::Linear { origin, velocity } => {
+            buf.push(TRAJ_LINEAR);
+            write_vec3(buf, *origin);
+            write_vec3(buf, *velocity);
+        }
+        TrajectoryPrimitive::ConstantAcceleration {
+            origin,
+            velocity,
+            acceleration,
+        } => {
+            buf.push(TRAJ_CONST_ACCEL);
+            write_vec3(buf, *origin);
+            write_vec3(buf, *velocity);
+            write_vec3(buf, *acceleration);
+        }
+        TrajectoryPrimitive::CircularArc {
+            center,
+            radius,
+            initial_angle,
+            angular_velocity,
+            axial_velocity,
+        } => {
+            buf.push(TRAJ_CIRCULAR_ARC);
+            write_vec3(buf, *center);
+            buf.extend_from_slice(&radius.to_le_bytes());
+            buf.extend_from_slice(&initial_angle.to_le_bytes());
+            buf.extend_from_slice(&angular_velocity.to_le_bytes());
+            buf.extend_from_slice(&axial_velocity.to_le_bytes());
+        }
+        TrajectoryPrimitive::CubicHermite {
+            p0,
+            v0,
+            p1,
+            v1,
+            duration,
+        } => {
+            buf.push(TRAJ_CUBIC_HERMITE);
+            write_vec3(buf, *p0);
+            write_vec3(buf, *v0);
+            write_vec3(buf, *p1);
+            write_vec3(buf, *v1);
+            buf.extend_from_slice(&duration.to_le_bytes());
+        }
+    }
+}
+
+fn decode_trajectory(cursor: &mut ByteCursor<'_>) -> Result<TrajectoryPrimitive, BridgeError> {
+    match cursor.read_u8()? {
+        TRAJ_STATIC => Ok(TrajectoryPrimitive::Static {
+            origin: cursor.read_vec3()?,
+        }),
+        TRAJ_LINEAR => Ok(TrajectoryPrimitive::Linear {
+            origin: cursor.read_vec3()?,
+            velocity: cursor.read_vec3()?,
+        }),
+        TRAJ_CONST_ACCEL => Ok(TrajectoryPrimitive::ConstantAcceleration {
+            origin: cursor.read_vec3()?,
+            velocity: cursor.read_vec3()?,
+            acceleration: cursor.read_vec3()?,
+        }),
+        TRAJ_CIRCULAR_ARC => Ok(TrajectoryPrimitive::CircularArc {
+            center: cursor.read_vec3()?,
+            radius: cursor.read_f64()?,
+            initial_angle: cursor.read_f64()?,
+            angular_velocity: cursor.read_f64()?,
+            axial_velocity: cursor.read_f64()?,
+        }),
+        TRAJ_CUBIC_HERMITE => Ok(TrajectoryPrimitive::CubicHermite {
+            p0: cursor.read_vec3()?,
+            v0: cursor.read_vec3()?,
+            p1: cursor.read_vec3()?,
+            v1: cursor.read_vec3()?,
+            duration: cursor.read_f64()?,
+        }),
+        _ => Err(BridgeError::InvalidPacket {
+            reason: "unknown trajectory tag",
+        }),
     }
 }
 
@@ -290,9 +425,30 @@ fn decode_control_op(cursor: &mut ByteCursor<'_>) -> Result<CastControlOp, Bridg
             })
         }
         OP_ANCHOR_UPDATE => Ok(CastControlOp::AnchorUpdate {
+            anchor_id: cursor.read_u32()?,
             t_sample: cursor.read_f64()?,
             position: cursor.read_vec3()?,
+            velocity: cursor.read_vec3()?,
         }),
+        OP_UNIT_TRANSITION => {
+            let unit_id = cursor.read_u32()?;
+            let t_split = cursor.read_f64()?;
+            let trajectory = decode_trajectory(cursor)?;
+            let color_rgba = [
+                cursor.read_f32()?,
+                cursor.read_f32()?,
+                cursor.read_f32()?,
+                cursor.read_f32()?,
+            ];
+            let emissive = cursor.read_f32()?;
+            Ok(CastControlOp::UnitTransition {
+                unit_id,
+                t_split,
+                trajectory,
+                color_rgba,
+                emissive,
+            })
+        }
         _ => Err(BridgeError::InvalidPacket {
             reason: "unknown cast control op",
         }),

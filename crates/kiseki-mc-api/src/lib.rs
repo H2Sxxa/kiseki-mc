@@ -35,6 +35,11 @@ static CAST_PATTERN_NAMES: OnceLock<Mutex<HashMap<i64, String>>> = OnceLock::new
 static PATTERN_DAMAGES: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
 static EXTRA_HOST_BINDINGS: OnceLock<Mutex<Vec<(BindingKind, String, f64)>>> = OnceLock::new();
 static EXTRA_TAG_SNAPSHOTS: OnceLock<Mutex<Vec<EntitySnapshot>>> = OnceLock::new();
+static ANCHOR_SLOTS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+
+fn anchor_slots() -> &'static Mutex<HashMap<String, u32>> {
+    ANCHOR_SLOTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn cast_pattern_names() -> &'static Mutex<HashMap<i64, String>> {
     CAST_PATTERN_NAMES.get_or_init(|| Mutex::new(HashMap::new()))
@@ -658,9 +663,9 @@ pub fn native_push_combat_entity(
     }
 }
 
-/// Runs continuous-time hit, graze, and wall-impact queries over `dim_id`'s tick window,
-/// appending all detected [`SimEvent`]s to the unified tick event queue.
-/// Returns the total queued event count for this tick.
+/// Runs server-authoritative triggers (`on time`, `homing`, `enter`/`exit`, `on wall_hit: reflect`)
+/// followed by continuous-time hit, graze, and wall-impact queries over `dim_id`'s tick window.
+/// Enqueues any trigger `SyncPacket::CastControl` deltas for broadcast and returns total queued `SimEvent`s.
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_run_combat_queries(dim_id: i32) -> i32 {
     let dim = DimensionId(dim_id.max(0) as u32);
@@ -677,6 +682,38 @@ pub fn native_run_combat_queries(dim_id: i32) -> i32 {
     let Some(window) = server.current_tick_window(dim) else {
         return scratch.events.len() as i32;
     };
+
+    // Build authoritative EntitySnapshots for server-side `homing` / `on enter` / `on exit`.
+    let mut snapshots = Vec::with_capacity(
+        scratch.core_entities.len() + scratch.graze_entities.len(),
+    );
+    for e in &scratch.core_entities {
+        snapshots.push(
+            EntitySnapshot::new("living", e.position, e.velocity)
+                .with_id_and_bits(e.entity_id, 0),
+        );
+    }
+    for p in &scratch.graze_entities {
+        snapshots.push(
+            EntitySnapshot::new("player", p.position, p.velocity)
+                .with_id_and_bits(p.entity_id, 0),
+        );
+    }
+    if let Ok(extra) = extra_tag_snapshots().lock() {
+        snapshots.extend(extra.iter().cloned());
+    }
+
+    match server.step_triggers(dim, &snapshots, window) {
+        Ok(trigger_packets) => {
+            for pkt in &trigger_packets {
+                enqueue_outbound_sync_packet(dim, pkt);
+            }
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] step_triggers({dim_id}) error: {err}");
+        }
+    }
+
     match server.query_combat_events(
         dim,
         &scratch.core_entities,
@@ -692,6 +729,102 @@ pub fn native_run_combat_queries(dim_id: i32) -> i32 {
         }
     }
     scratch.events.len() as i32
+}
+
+/// Allocates (or returns) a deterministic `AnchorId` slot for `symbol` and binds it in `HostBindings`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_bind_anchor_slot(symbol: String) -> i32 {
+    let slot = {
+        let Ok(mut map) = anchor_slots().lock() else {
+            return -1;
+        };
+        if let Some(&existing) = map.get(&symbol) {
+            existing
+        } else {
+            let next = map.len() as u32;
+            map.insert(symbol.clone(), next);
+            next
+        }
+    };
+    native_bind_host_symbol(3, symbol, f64::from(slot));
+    slot as i32
+}
+
+/// Updates a dynamic world-space anchor pose on `cast_id` and broadcasts `CastControlOp::AnchorUpdate`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+#[allow(clippy::too_many_arguments)]
+pub fn native_update_cast_anchor(
+    dim_id: i32,
+    cast_id: i64,
+    anchor_id: i32,
+    x: f64,
+    y: f64,
+    z: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+) {
+    if cast_id < 0 || anchor_id < 0 {
+        return;
+    }
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let Some(lock) = server_scheduler() else {
+        return;
+    };
+    let pkt = {
+        let Ok(mut server) = lock.lock() else {
+            return;
+        };
+        server
+            .update_anchor(
+                dim,
+                CastId(cast_id as u64),
+                anchor_id as u32,
+                Vec3::new(x, y, z),
+                Vec3::new(vx * 20.0, vy * 20.0, vz * 20.0),
+            )
+            .ok()
+            .flatten()
+    };
+    if let Some(p) = pkt {
+        enqueue_outbound_sync_packet(dim, &p);
+    }
+}
+
+/// Registers a Wavefront `.obj` 3D bullet mesh under `symbol`, binds `import asset { <symbol> }`,
+/// and returns the allocated `assetId` (`-1` on parse error).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_mesh_obj(symbol: String, obj_source: String, directional: bool) -> i32 {
+    match mesh3d::register_custom_mesh_obj(&obj_source, directional) {
+        Ok(atlas_id) => {
+            native_bind_host_symbol(0, symbol, f64::from(atlas_id));
+            i32::from(atlas_id)
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] register_mesh_obj({symbol}) error: {err}");
+            -1
+        }
+    }
+}
+
+/// Registers custom visual material overrides for an `assetId` (and optionally binds a material symbol).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_mesh_material(
+    asset_id: i32,
+    core_scale: f32,
+    shell_scale: f32,
+    style_mode: i32,
+    spin_rate: f32,
+) {
+    mesh3d::set_custom_material(
+        asset_id as i16,
+        mesh3d::CustomMaterialSpec {
+            core_scale,
+            shell_scale,
+            style: mesh3d::style_mode_to_float(style_mode),
+            spin_rate,
+        },
+    );
 }
 
 /// Claims an unsynced `16x16x16` chunk section `(dim_id, cx, cy, cz)` for initial voxel population.

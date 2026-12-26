@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 
 use kiseki_mc_api::Vec3;
 use kiseki_mc_api::billboard::camera_from_basis;
-use kiseki_mc_api::mesh3d::{FramePackerScratch, static_mesh_library};
+use kiseki_mc_api::mesh3d::{FramePackerScratch, mesh_library_epoch, with_mesh_library};
 use mc_26_4_sys::com::mojang::blaze3d::pipeline::{
     RenderPipeline, RenderPipeline_Builder, RenderPipeline_Snippet,
 };
@@ -133,19 +133,20 @@ fn copy_bytes_into_direct_buffer(ctx: &mut NativeContext, dst_buf: JvmObject, by
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_mesh_library_epoch() -> i64 {
+    mesh_library_epoch() as i64
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
 pub fn native_static_vbo_buffer(ctx: &mut NativeContext) -> JvmByteBuffer {
-    JvmByteBuffer(alloc_direct_buffer_with_bytes(
-        ctx,
-        &static_mesh_library().vertex_bytes,
-    ))
+    let bytes = with_mesh_library(|lib| lib.vertex_bytes.clone()).unwrap_or_default();
+    JvmByteBuffer(alloc_direct_buffer_with_bytes(ctx, &bytes))
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
 pub fn native_static_ibo_buffer(ctx: &mut NativeContext) -> JvmByteBuffer {
-    JvmByteBuffer(alloc_direct_buffer_with_bytes(
-        ctx,
-        &static_mesh_library().index_bytes,
-    ))
+    let bytes = with_mesh_library(|lib| lib.index_bytes.clone()).unwrap_or_default();
+    JvmByteBuffer(alloc_direct_buffer_with_bytes(ctx, &bytes))
 }
 
 /// Evaluates all visible Tier-B GPU & Tier-A dynamic casts into L1 scratch and returns
@@ -303,6 +304,7 @@ impl KisekiRenderBridge {
     pub const STATIC_VBO: JvmStatic<GpuBuffer> = JvmStatic::new();
     pub const STATIC_VBO_SLICE: JvmStatic<GpuBufferSlice> = JvmStatic::new();
     pub const STATIC_IBO: JvmStatic<GpuBuffer> = JvmStatic::new();
+    pub const UPLOADED_MESH_EPOCH: JvmStatic<i64> = JvmStatic::new();
 
     fn build_instanced_pipeline(
         loc_path: String,
@@ -372,8 +374,27 @@ impl KisekiRenderBridge {
         pipe
     }
 
+    fn upload_static_meshes(device: GpuDevice, epoch: i64) {
+        let null_sup: Supplier = JvmObject::null().cast::<Supplier>();
+        let vbo_data: JvmByteBuffer = crate::common::renderer::native_static_vbo_buffer();
+        let ibo_data: JvmByteBuffer = crate::common::renderer::native_static_ibo_buffer();
+        let vbo: GpuBuffer =
+            GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_VERTEX(), vbo_data);
+        let vbo_slice: GpuBufferSlice = GpuBuffer::slice_1(vbo);
+        let ibo: GpuBuffer =
+            GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_INDEX(), ibo_data);
+        Self::STATIC_VBO.set(vbo);
+        Self::STATIC_VBO_SLICE.set(vbo_slice);
+        Self::STATIC_IBO.set(ibo);
+        Self::UPLOADED_MESH_EPOCH.set(epoch);
+    }
+
     fn ensure_initialized(device: GpuDevice) {
+        let cur_epoch: i64 = crate::common::renderer::native_mesh_library_epoch();
         if Self::INITIALIZED.get() {
+            if Self::UPLOADED_MESH_EPOCH.get() != cur_epoch {
+                Self::upload_static_meshes(device, cur_epoch);
+            }
             return;
         }
         let mesh_fb: VertexFormat_Builder = VertexFormat::builder(0i32);
@@ -420,20 +441,11 @@ impl KisekiRenderBridge {
         );
         let bb_p: RenderPipeline = Self::build_billboard_pipeline();
 
-        let null_sup: Supplier = JvmObject::null().cast::<Supplier>();
-        let vbo_data: JvmByteBuffer = crate::common::renderer::native_static_vbo_buffer();
-        let ibo_data: JvmByteBuffer = crate::common::renderer::native_static_ibo_buffer();
-        let vbo: GpuBuffer = GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_VERTEX(), vbo_data);
-        let vbo_slice: GpuBufferSlice = GpuBuffer::slice_1(vbo);
-        let ibo: GpuBuffer = GpuDevice::createBuffer_1(device, null_sup, GpuBuffer::USAGE_INDEX(), ibo_data);
-
         Self::MESH_CORE.set(core_p);
         Self::MESH_SHELL.set(shell_p);
         Self::MESH_BLOOM.set(bloom_p);
         Self::BILLBOARD.set(bb_p);
-        Self::STATIC_VBO.set(vbo);
-        Self::STATIC_VBO_SLICE.set(vbo_slice);
-        Self::STATIC_IBO.set(ibo);
+        Self::upload_static_meshes(device, cur_epoch);
         Self::INITIALIZED.set(true);
     }
 

@@ -13,11 +13,10 @@
 //! - One single instance buffer drives BOTH Pass 1 (`kiseki_mesh_core`) and Pass 2 (`kiseki_mesh_shell`),
 //!   bucketed by [`MeshKind`] into at most 10 `drawIndexed` calls per pass!
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
-use kiseki_mc_core::{
-    CameraSnapshot, ClientScheduler, EntitySnapshot, ExportInstanceAbi, Vec3,
-};
+use kiseki_mc_core::{CameraSnapshot, ClientScheduler, ExportInstanceAbi};
 
 use crate::billboard::{
     BYTES_PER_BILLBOARD, MAX_TRANSIENT_BILLBOARDS, VERTICES_PER_BILLBOARD, write_instance_billboard,
@@ -88,18 +87,101 @@ pub struct MeshIndexRange {
     pub index_count: u32,
 }
 
-/// Combined static vertex & index bytes uploaded ONCE to VRAM at startup.
-pub struct StaticMeshLibrary {
-    pub vertex_bytes: Vec<u8>,
-    pub index_bytes: Vec<u8>,
-    pub ranges: [MeshIndexRange; MeshKind::COUNT],
+/// Custom visual material overrides for any built-in (`0..15`) or custom (`>= 16`) `atlas_id`.
+#[derive(Clone, Copy, Debug)]
+pub struct CustomMaterialSpec {
+    pub core_scale: f32,
+    pub shell_scale: f32,
+    pub style: f32,
+    pub spin_rate: f32,
 }
 
-static STATIC_MESH_LIB: OnceLock<StaticMeshLibrary> = OnceLock::new();
+/// Combined static + dynamically registered 3D mesh vertex & index buffers.
+/// `epoch` increments whenever a custom mesh is registered so the client renderer re-uploads VRAM.
+pub struct DynamicMeshLibrary {
+    pub epoch: u64,
+    pub vertex_bytes: Vec<u8>,
+    pub index_bytes: Vec<u8>,
+    pub vertex_count: u32,
+    pub ranges: Vec<MeshIndexRange>,
+    /// Maps custom `atlas_id >= 16` to `(mesh_slot_index, directional)`.
+    pub custom_atlas_map: HashMap<i16, (usize, bool)>,
+    pub next_custom_atlas_id: i16,
+    /// Optional per-`atlas_id` material overrides (`core_scale`, `shell_scale`, `style`, `spin_rate`).
+    pub custom_materials: HashMap<i16, CustomMaterialSpec>,
+}
 
-/// Returns the lazily initialized static indexed mesh library.
-pub fn static_mesh_library() -> &'static StaticMeshLibrary {
-    STATIC_MESH_LIB.get_or_init(build_static_mesh_library)
+static MESH_LIB: OnceLock<Mutex<DynamicMeshLibrary>> = OnceLock::new();
+
+fn mesh_library_lock() -> &'static Mutex<DynamicMeshLibrary> {
+    MESH_LIB.get_or_init(|| Mutex::new(build_initial_mesh_library()))
+}
+
+/// Returns the current mesh library revision epoch (bumps when custom meshes are registered).
+pub fn mesh_library_epoch() -> u64 {
+    mesh_library_lock()
+        .lock()
+        .map(|l| l.epoch)
+        .unwrap_or(1)
+}
+
+/// Runs `f` with a shared reference to the combined mesh library.
+pub fn with_mesh_library<R>(f: impl FnOnce(&DynamicMeshLibrary) -> R) -> Option<R> {
+    let guard = mesh_library_lock().lock().ok()?;
+    Some(f(&guard))
+}
+
+/// Parses a Wavefront `.obj` string (`v`, `vn`, `f` with triangles/quads/n-gons) and registers it
+/// as a hardware-instanced 3D bullet mesh, returning its allocated `atlas_id >= 16`.
+pub fn register_custom_mesh_obj(obj_source: &str, directional: bool) -> Result<i16, String> {
+    let (verts, indices) = parse_obj_mesh(obj_source)?;
+    let mut lib = mesh_library_lock()
+        .lock()
+        .map_err(|_| "mesh library lock poisoned".to_string())?;
+    let base_vertex = lib.vertex_count;
+    let first_index = (lib.index_bytes.len() / 4) as u32;
+    for v in &verts {
+        for c in v.pos {
+            lib.vertex_bytes.extend_from_slice(&c.to_le_bytes());
+        }
+        for c in v.normal {
+            lib.vertex_bytes.extend_from_slice(&c.to_le_bytes());
+        }
+    }
+    for &idx in &indices {
+        lib.index_bytes
+            .extend_from_slice(&(base_vertex + idx).to_le_bytes());
+    }
+    lib.vertex_count = lib.vertex_count.saturating_add(verts.len() as u32);
+    let slot = lib.ranges.len();
+    lib.ranges.push(MeshIndexRange {
+        first_index,
+        index_count: indices.len() as u32,
+    });
+    let atlas_id = lib.next_custom_atlas_id;
+    lib.next_custom_atlas_id = lib.next_custom_atlas_id.saturating_add(1);
+    lib.custom_atlas_map.insert(atlas_id, (slot, directional));
+    lib.epoch = lib.epoch.saturating_add(1);
+    Ok(atlas_id)
+}
+
+/// Registers or overrides the visual material parameters for `atlas_id`.
+pub fn set_custom_material(atlas_id: i16, spec: CustomMaterialSpec) {
+    if let Ok(mut lib) = mesh_library_lock().lock() {
+        lib.custom_materials.insert(atlas_id, spec);
+    }
+}
+
+/// Converts an integer style mode (`0=standard, 1=orb_glow, 2=amulet, 3=laser, 4=rainbow_laser`)
+/// into the shader's `style` float encoding.
+pub const fn style_mode_to_float(mode: i32) -> f32 {
+    match mode {
+        1 => STYLE_ORB_GLOW,
+        2 => STYLE_AMULET,
+        3 => STYLE_LASER,
+        4 => STYLE_RAINBOW_LASER,
+        _ => STYLE_STANDARD,
+    }
 }
 
 /// Draw slice of contiguous instances for one [`MeshKind`] inside the packed instance buffer.
@@ -129,7 +211,7 @@ pub struct PackedInstancedFrame {
 /// Reusable scratch buckets so per-frame packing performs zero heap allocations in steady state.
 #[derive(Default)]
 pub struct FramePackerScratch {
-    per_kind: [Vec<[u8; INSTANCE_BYTES]>; MeshKind::COUNT],
+    per_slot: Vec<Vec<[u8; INSTANCE_BYTES]>>,
     /// Single unified `ExportInstanceAbi` buffer for BOTH Tier-B GPU & Tier-A dynamic casts!
     evaluated_instances: Vec<ExportInstanceAbi>,
     pub frame: PackedInstancedFrame,
@@ -145,7 +227,13 @@ impl FramePackerScratch {
         camera: &CameraSnapshot,
         sim_time: f64,
     ) {
-        for bucket in &mut self.per_kind {
+        let Ok(lib) = mesh_library_lock().lock() else {
+            return;
+        };
+        if self.per_slot.len() < lib.ranges.len() {
+            self.per_slot.resize_with(lib.ranges.len(), Vec::new);
+        }
+        for bucket in &mut self.per_slot {
             bucket.clear();
         }
         self.evaluated_instances.clear();
@@ -155,18 +243,9 @@ impl FramePackerScratch {
         self.frame.billboard_bytes.clear();
         self.frame.billboard_vertices = 0;
 
-        // Feed live camera/player + custom `.bindTag(...)` snapshots into Tier-A dynamic casts.
-        let mut snaps = vec![
-            EntitySnapshot::new("player", camera.position, Vec3::ZERO),
-            EntitySnapshot::new("caster", camera.position, Vec3::ZERO),
-            EntitySnapshot::new("living", camera.position, Vec3::ZERO),
-        ];
-        if let Ok(extra) = crate::extra_tag_snapshots().lock() {
-            snaps.extend(extra.iter().cloned());
-        }
-        client.advance_fallback_triggers(&snaps);
-
         // ONE unified extraction path for ALL casts (Tier-B + Tier-A -> ExportInstanceAbi)!
+        // Triggers (`on time`, `homing`, `enter`/`exit`, `wall_hit: reflect`) are evaluated
+        // authoritatively on the server and applied via `CastControlOp::UnitTransition`.
         client.extract_all_visible_instances(
             camera,
             sim_time,
@@ -222,26 +301,33 @@ impl FramePackerScratch {
             let is_capsule = tube_r > 0.0 && half_len > 1e-4;
             let is_energy_ring = atlas_id == 4;
 
-            let mesh_kind = if is_energy_ring {
-                Some(MeshKind::Torus)
+            let mesh_slot: Option<(usize, bool)> = if is_energy_ring {
+                Some((MeshKind::Torus as usize, false))
             } else if is_capsule {
-                Some(MeshKind::Capsule)
+                Some((MeshKind::Capsule as usize, true))
             } else if dist_sq < lod_dist_sq {
-                MeshKind::from_atlas(atlas_id)
+                if let Some(&(custom_slot, directional)) = lib.custom_atlas_map.get(&atlas_id) {
+                    Some((custom_slot, directional))
+                } else {
+                    MeshKind::from_atlas(atlas_id).map(|k| (k as usize, k != MeshKind::Sphere))
+                }
             } else {
                 None
             };
 
-            if let Some(kind) = mesh_kind
+            if let Some((slot_idx, is_directional)) = mesh_slot
                 && total_inst < MAX_INSTANCES
             {
+                let custom_mat = lib.custom_materials.get(&atlas_id).copied();
                 let rec = if is_energy_ring {
                     let ring_r = if is_capsule {
                         tube_r.max(0.20)
                     } else {
                         inst.pos_radius[3].max(0.14) * 1.15
                     };
-                    let (core_scale, shell_scale, style) = mesh_scales_and_style(atlas_id);
+                    let (core_scale, shell_scale, style) = custom_mat
+                        .map(|m| (m.core_scale, m.shell_scale, m.style))
+                        .unwrap_or_else(|| mesh_scales_and_style(atlas_id));
                     encode_instance(
                         [rel[0], rel[1], rel[2], ring_r],
                         [half_axis[0], half_axis[1], half_axis[2], 0.0],
@@ -277,12 +363,17 @@ impl FramePackerScratch {
                         ((tube_r * 0.14).max(0.036), 0.55, 1.55, STYLE_TELEGRAPH_LASER)
                     } else {
                         let active_r = tube_r.max(0.05) * width_scale.max(0.09) * 1.28;
-                        let style = if atlas_id == 6 {
-                            STYLE_RAINBOW_LASER
-                        } else {
-                            STYLE_LASER
-                        };
-                        (active_r, 0.52, 1.60, style)
+                        let (cs, ss, st) = custom_mat
+                            .map(|m| (m.core_scale, m.shell_scale, m.style))
+                            .unwrap_or_else(|| {
+                                let style = if atlas_id == 6 {
+                                    STYLE_RAINBOW_LASER
+                                } else {
+                                    STYLE_LASER
+                                };
+                                (0.52, 1.60, style)
+                            });
+                        (active_r, cs, ss, st)
                     };
                     encode_instance(
                         [adj_rel[0], adj_rel[1], adj_rel[2], eff_r],
@@ -291,19 +382,30 @@ impl FramePackerScratch {
                         [core_s, shell_s, style],
                     )
                 } else {
-                    let (core_scale, shell_scale, style) = mesh_scales_and_style(atlas_id);
+                    let (core_scale, shell_scale, style) = custom_mat
+                        .map(|m| (m.core_scale, m.shell_scale, m.style))
+                        .unwrap_or_else(|| mesh_scales_and_style(atlas_id));
                     let condense = if inst.params[3] > 0.0 && inst.params[3] < 0.999 {
                         1.45 - 0.45 * inst.params[3]
                     } else {
                         1.0
                     };
                     let base_radius = inst.pos_radius[3].max(0.14) * 1.15 * condense;
-                    let (dir, spin) = match kind {
-                        MeshKind::Sphere => ([0.0, 0.0, 1.0], 0.0),
-                        MeshKind::Star5 | MeshKind::Diamond => {
-                            (half_axis, sim_t_f32 * spin_rate(atlas_id))
-                        }
-                        _ => (half_axis, 0.0),
+                    let spin = custom_mat
+                        .map(|m| sim_t_f32 * m.spin_rate)
+                        .unwrap_or_else(|| {
+                            if slot_idx == MeshKind::Star5 as usize
+                                || slot_idx == MeshKind::Diamond as usize
+                            {
+                                sim_t_f32 * spin_rate(atlas_id)
+                            } else {
+                                0.0
+                            }
+                        });
+                    let dir = if is_directional {
+                        half_axis
+                    } else {
+                        [0.0, 0.0, 1.0]
                     };
                     encode_instance(
                         [rel[0], rel[1], rel[2], base_radius],
@@ -313,7 +415,7 @@ impl FramePackerScratch {
                     )
                 };
 
-                self.per_kind[kind as usize].push(rec);
+                self.per_slot[slot_idx].push(rec);
                 total_inst += 1;
                 continue;
             }
@@ -335,17 +437,16 @@ impl FramePackerScratch {
             }
         }
 
-        let lib = static_mesh_library();
         self.frame
             .instance_bytes
             .reserve(total_inst * INSTANCE_BYTES);
         let mut cursor = 0u32;
-        for (kind_idx, records) in self.per_kind.iter().enumerate() {
+        for (slot_idx, records) in self.per_slot.iter().enumerate() {
             if records.is_empty() {
                 continue;
             }
             let count = records.len() as u32;
-            let range = lib.ranges[kind_idx];
+            let range = lib.ranges[slot_idx];
             self.frame.buckets.push(MeshDrawBucket {
                 first_index: range.first_index,
                 index_count: range.index_count,
@@ -417,10 +518,10 @@ struct StaticVert {
     normal: [f32; 3],
 }
 
-fn build_static_mesh_library() -> StaticMeshLibrary {
+fn build_initial_mesh_library() -> DynamicMeshLibrary {
     let mut verts: Vec<StaticVert> = Vec::with_capacity(6144);
     let mut indices: Vec<u32> = Vec::with_capacity(16384);
-    let mut ranges = [MeshIndexRange::default(); MeshKind::COUNT];
+    let mut ranges = vec![MeshIndexRange::default(); MeshKind::COUNT];
 
     ranges[MeshKind::Sphere as usize] = record_mesh(&mut indices, |idx| {
         push_uv_sphere(&mut verts, idx, 24, 16);
@@ -467,11 +568,107 @@ fn build_static_mesh_library() -> StaticMeshLibrary {
         index_bytes.extend_from_slice(&i.to_le_bytes());
     }
 
-    StaticMeshLibrary {
+    DynamicMeshLibrary {
+        epoch: 1,
         vertex_bytes,
         index_bytes,
+        vertex_count: verts.len() as u32,
         ranges,
+        custom_atlas_map: HashMap::new(),
+        next_custom_atlas_id: 16,
+        custom_materials: HashMap::new(),
     }
+}
+
+/// Minimal zero-dependency Wavefront `.obj` parser supporting `v`, `vn`, and convex `f` faces.
+fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), String> {
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut normals: Vec<[f32; 3]> = Vec::new();
+    let mut verts: Vec<StaticVert> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+
+    for line in obj_source.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let Some(head) = parts.next() else {
+            continue;
+        };
+        match head {
+            "v" => {
+                let x: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                let y: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                let z: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                positions.push([x, y, z]);
+            }
+            "vn" => {
+                let x: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                let y: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1.0);
+                let z: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                normals.push(normalize3([x, y, z]));
+            }
+            "f" => {
+                let mut face: Vec<([f32; 3], Option<[f32; 3]>)> = Vec::new();
+                for tok in parts {
+                    let mut segs = tok.split('/');
+                    let Some(vi_str) = segs.next() else {
+                        continue;
+                    };
+                    let Ok(vi_raw) = vi_str.parse::<isize>() else {
+                        continue;
+                    };
+                    let vi = if vi_raw < 0 {
+                        (positions.len() as isize + vi_raw) as usize
+                    } else {
+                        (vi_raw - 1) as usize
+                    };
+                    let Some(&p) = positions.get(vi) else {
+                        continue;
+                    };
+                    let _vt = segs.next();
+                    let vn = segs.next().and_then(|s| s.parse::<isize>().ok()).and_then(|n| {
+                        let ni = if n < 0 {
+                            (normals.len() as isize + n) as usize
+                        } else {
+                            (n - 1) as usize
+                        };
+                        normals.get(ni).copied()
+                    });
+                    face.push((p, vn));
+                }
+                if face.len() < 3 {
+                    continue;
+                }
+                for k in 1..(face.len() - 1) {
+                    let (p0, n0) = face[0];
+                    let (p1, n1) = face[k];
+                    let (p2, n2) = face[k + 1];
+                    let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+                    let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+                    let flat = normalize3([
+                        e1[1] * e2[2] - e1[2] * e2[1],
+                        e1[2] * e2[0] - e1[0] * e2[2],
+                        e1[0] * e2[1] - e1[1] * e2[0],
+                    ]);
+                    let base = verts.len() as u32;
+                    verts.push(StaticVert { pos: p0, normal: n0.unwrap_or(flat) });
+                    verts.push(StaticVert { pos: p1, normal: n1.unwrap_or(flat) });
+                    verts.push(StaticVert { pos: p2, normal: n2.unwrap_or(flat) });
+                    indices.push(base);
+                    indices.push(base + 1);
+                    indices.push(base + 2);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if verts.is_empty() || indices.is_empty() {
+        return Err("OBJ mesh contains no valid faces".to_string());
+    }
+    Ok((verts, indices))
 }
 
 fn record_mesh<F: FnOnce(&mut Vec<u32>)>(indices: &mut Vec<u32>, build: F) -> MeshIndexRange {

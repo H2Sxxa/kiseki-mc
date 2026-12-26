@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 
 use kiseki_core::{
-    AdvancementConfig, AnalyticEnvironmentSnapshot, EntitySnapshot, HostBindings, ProgramOrigin,
-    ReplayLog, SimTime, SimulationWorld, UnitId, Vec3, WallBarrier,
+    AdvancementConfig, AnalyticEnvironmentSnapshot, AnchorId, BindingKind, EntitySnapshot,
+    HostBindings, ProgramOrigin, ReplayLog, SimTime, SimulationWorld, UnitId, Vec3, WallBarrier,
 };
-use kiseki_ir::Aabb3;
+use kiseki_ir::{Aabb3, TrajectoryPrimitive};
 use kiseki_render::{
     CameraSnapshot, ExportBatch, ExportInstanceAbi, GpuSegmentBatch, KisekiEngine, LodThresholds,
     ViewFrustum,
@@ -117,7 +117,9 @@ impl ClientCast {
                     }
                     *gpu_dirty = true;
                 }
-                CastControlOp::ClearVolume { .. } | CastControlOp::AnchorUpdate { .. } => {}
+                CastControlOp::ClearVolume { .. }
+                | CastControlOp::AnchorUpdate { .. }
+                | CastControlOp::UnitTransition { .. } => {}
             },
             ClientCastBackend::CpuFallback { world, .. } => match op {
                 CastControlOp::CancelCast { t_kill } => {
@@ -135,7 +137,41 @@ impl ClientCast {
                         let _ = world.kill_unit(UnitId(raw), local_t);
                     }
                 }
-                CastControlOp::ClearVolume { .. } | CastControlOp::AnchorUpdate { .. } => {}
+                CastControlOp::AnchorUpdate {
+                    anchor_id,
+                    t_sample,
+                    position,
+                    velocity,
+                } => {
+                    let local_t = (*t_sample - self.t_origin).max(0.0);
+                    let aid = AnchorId(*anchor_id);
+                    if world.ensure_anchor_slot(aid).is_ok() {
+                        let _ = world.update_anchor(
+                            aid,
+                            local_t,
+                            TrajectoryPrimitive::Linear {
+                                origin: *position,
+                                velocity: *velocity,
+                            },
+                        );
+                    }
+                }
+                CastControlOp::UnitTransition {
+                    unit_id,
+                    t_split,
+                    trajectory,
+                    color_rgba,
+                    emissive,
+                } => {
+                    let local_t = (*t_split - self.t_origin).max(0.0);
+                    let uid = UnitId(*unit_id);
+                    if let Ok(mut hdr) = world.tail_segment_header(uid) {
+                        hdr.appearance.base_color = *color_rgba;
+                        hdr.appearance.base_emissive = *emissive;
+                        let _ = world.transition_unit(uid, local_t, *trajectory, hdr);
+                    }
+                }
+                CastControlOp::ClearVolume { .. } => {}
             },
         }
     }
@@ -280,6 +316,14 @@ impl ClientScheduler {
                     }
                 } else {
                     let mut world = SimulationWorld::new();
+                    for entry in &asset.manifest.bindings {
+                        if entry.kind == BindingKind::Anchor
+                            && let Some(val) =
+                                self.host_bindings.resolve(BindingKind::Anchor, &entry.symbol)
+                        {
+                            world.ensure_anchor_slot(AnchorId(val.max(0.0).round() as u32))?;
+                        }
+                    }
                     world.load_kir_program_with_origin(
                         &asset.kir_bytes,
                         &self.host_bindings,

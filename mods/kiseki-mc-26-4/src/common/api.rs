@@ -23,6 +23,7 @@ use mc_26_4_sys::java::util::function::Predicate;
 use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
 use mc_26_4_sys::net::minecraft::world::entity::Entity;
 use mc_26_4_sys::net::minecraft::world::level::Level;
+use mc_26_4_sys::net::minecraft::world::phys::Vec3 as McVec3;
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
 
 #[mocha_bind("java/lang/String")]
@@ -33,6 +34,101 @@ pub trait JStringEq {
 #[mocha_bind(interface = "java/util/function/Predicate")]
 pub trait JPredicate {
     fn test(&self, item: JvmObject) -> bool;
+}
+
+/// Live dynamic anchor attachment `(dim_id, cast_id, anchor_id, entity)`.
+#[mocha_class("dev/kiseki/api/KisekiAnchorBinding")]
+pub struct KisekiAnchorBinding {
+    pub dim_id: i32,
+    pub cast_id: i64,
+    pub anchor_id: i32,
+    pub entity: Entity,
+    pub active: bool,
+}
+
+#[mocha_class_impl]
+impl KisekiAnchorBinding {
+    pub fn new(dim_id: i32, cast_id: i64, anchor_id: i32, entity: Entity) -> Self {
+        Self {
+            dim_id,
+            cast_id,
+            anchor_id,
+            entity,
+            active: true,
+        }
+    }
+}
+
+/// Registry of entity-attached dynamic anchors updated automatically on every server tick.
+#[mocha_class("dev/kiseki/api/KisekiAttachedAnchors")]
+pub struct KisekiAttachedAnchors;
+
+#[mocha_class_impl]
+impl KisekiAttachedAnchors {
+    pub const BINDINGS: JvmStatic<JArrayList> = JvmStatic::new();
+    pub const INIT: JvmStatic<bool> = JvmStatic::new();
+
+    fn ensure_init() {
+        if Self::INIT.get() {
+            return;
+        }
+        Self::BINDINGS.set(JArrayList::new());
+        Self::INIT.set(true);
+    }
+
+    pub fn attach(dim_id: i32, cast_id: i64, anchor_id: i32, entity: Entity) {
+        Self::ensure_init();
+        let b: KisekiAnchorBinding = KisekiAnchorBinding::new(dim_id, cast_id, anchor_id, entity);
+        let _a: bool = JArrayList::add(Self::BINDINGS.get(), b.cast::<JvmObject>());
+    }
+
+    pub fn detach_cast(cast_id: i64) {
+        if !Self::INIT.get() {
+            return;
+        }
+        let list: JArrayList = Self::BINDINGS.get();
+        let n: i32 = JArrayList::size(list);
+        let mut i: i32 = 0i32;
+        while i < n {
+            let b: KisekiAnchorBinding = JArrayList::get(list, i).cast::<KisekiAnchorBinding>();
+            if b.active && b.cast_id == cast_id {
+                b.active = false;
+            }
+            i = i + 1i32;
+        }
+    }
+
+    pub fn tick_dimension(dim_id: i32) {
+        if !Self::INIT.get() {
+            return;
+        }
+        let list: JArrayList = Self::BINDINGS.get();
+        let n: i32 = JArrayList::size(list);
+        let mut i: i32 = 0i32;
+        while i < n {
+            let b: KisekiAnchorBinding = JArrayList::get(list, i).cast::<KisekiAnchorBinding>();
+            if b.active && b.dim_id == dim_id {
+                let ent: Entity = b.entity;
+                if !Entity::isAlive(ent) {
+                    b.active = false;
+                } else {
+                    let vel: McVec3 = Entity::getDeltaMovement(ent);
+                    kiseki_mc_api::native_update_cast_anchor(
+                        dim_id,
+                        b.cast_id,
+                        b.anchor_id,
+                        Entity::getX(ent),
+                        Entity::getEyeY(ent),
+                        Entity::getZ(ent),
+                        McVec3::x(vel),
+                        McVec3::y(vel),
+                        McVec3::z(vel),
+                    );
+                }
+            }
+            i = i + 1i32;
+        }
+    }
 }
 
 /// Single custom tag binding entry `(tag, Predicate<Entity>)`.
@@ -263,6 +359,13 @@ impl KisekiPattern {
         self
     }
 
+    /// Binds a custom `import anchor { <symbol> }` symbol to a deterministic dynamic anchor slot.
+    #[rename("bindAnchor")]
+    pub fn bind_anchor(self, symbol: String) -> Self {
+        let _slot: i32 = kiseki_mc_api::native_bind_anchor_slot(symbol);
+        self
+    }
+
     /// Subscribes a `Consumer<KisekiBulletHitEvent>` scoped exclusively to this pattern.
     #[rename("onHit")]
     pub fn on_hit(self, handler: JConsumer) -> Self {
@@ -373,5 +476,76 @@ impl Kiseki {
     /// or registered elsewhere.
     pub fn lookup(name: String) -> KisekiPattern {
         KisekiPattern::new(name, "", false)
+    }
+
+    /// Attaches a dynamic `import anchor { <symbol> }` on `castId` to follow `entity` every tick
+    /// until the cast ends or the entity dies.
+    #[rename("attachAnchor")]
+    pub fn attach_anchor(level: Level, cast_id: i64, symbol: String, entity: Entity) {
+        let dim_id: i32 = KisekiCombatTick::level_dim_id(level);
+        let anchor_id: i32 = kiseki_mc_api::native_bind_anchor_slot(symbol);
+        if anchor_id >= 0i32 && cast_id >= 0i64 {
+            let vel: McVec3 = Entity::getDeltaMovement(entity);
+            kiseki_mc_api::native_update_cast_anchor(
+                dim_id,
+                cast_id,
+                anchor_id,
+                Entity::getX(entity),
+                Entity::getEyeY(entity),
+                Entity::getZ(entity),
+                McVec3::x(vel),
+                McVec3::y(vel),
+                McVec3::z(vel),
+            );
+            KisekiAttachedAnchors::attach(dim_id, cast_id, anchor_id, entity);
+        }
+    }
+
+    /// Manually pushes a dynamic anchor pose `(x, y, z, vx, vy, vz)` for `symbol` on `castId`.
+    #[rename("updateAnchor")]
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_anchor(
+        level: Level,
+        cast_id: i64,
+        symbol: String,
+        x: f64,
+        y: f64,
+        z: f64,
+        vx: f64,
+        vy: f64,
+        vz: f64,
+    ) {
+        let dim_id: i32 = KisekiCombatTick::level_dim_id(level);
+        let anchor_id: i32 = kiseki_mc_api::native_bind_anchor_slot(symbol);
+        kiseki_mc_api::native_update_cast_anchor(
+            dim_id, cast_id, anchor_id, x, y, z, vx, vy, vz,
+        );
+    }
+
+    /// Registers a Wavefront `.obj` 3D bullet mesh under `symbol`, automatically binding
+    /// `import asset { <symbol> }` and returning the allocated `assetId` (`-1` on parse error).
+    #[rename("registerMeshObj")]
+    pub fn register_mesh_obj(symbol: String, obj_source: String, directional: bool) -> i32 {
+        kiseki_mc_api::native_register_mesh_obj(symbol, obj_source, directional)
+    }
+
+    /// Overrides the visual material parameters (`coreScale`, `shellScale`, `styleMode`, `spinRate`)
+    /// for any built-in or custom `assetId`.
+    /// `styleMode`: `0=normal, 1=soft_orb, 2=crystal, 3=laser, 4=rainbow_laser`.
+    #[rename("registerMeshMaterial")]
+    pub fn register_mesh_material(
+        asset_id: i32,
+        core_scale: f32,
+        shell_scale: f32,
+        style_mode: i32,
+        spin_rate: f32,
+    ) {
+        kiseki_mc_api::native_register_mesh_material(
+            asset_id,
+            core_scale,
+            shell_scale,
+            style_mode,
+            spin_rate,
+        );
     }
 }

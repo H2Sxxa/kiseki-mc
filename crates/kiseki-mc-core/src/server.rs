@@ -4,11 +4,12 @@
 use std::collections::{HashMap, HashSet};
 
 use kiseki_core::{
-    AdvancementConfig, EntityContact, EntityVolume, EnvironmentField, HostBindings, ProgramOrigin,
-    SimTime, SimulationWorld, UnitId, Vec3, VoxelDelta, VoxelEnvironmentSnapshot, WallBarrier,
-    query_entity_contacts_direct,
+    AdvancementConfig, AnchorId, BindingKind, EntityContact, EntitySnapshot, EntityVolume,
+    EnvironmentField, HostBindings, HostEventKind, ProgramOrigin, ReplayLog, SimTime,
+    SimulationWorld, TriggerRule, UnitEvent, UnitId, Vec3, VoxelDelta, VoxelEnvironmentSnapshot,
+    WallBarrier, query_entity_contacts_direct,
 };
-use kiseki_ir::{Aabb3, TimeInterval};
+use kiseki_ir::{Aabb3, TimeInterval, TrajectoryPrimitive};
 
 use crate::clock::mc_tick_to_sim_time;
 use crate::error::BridgeError;
@@ -143,9 +144,13 @@ struct ServerCast {
     grazed_pairs: HashSet<(u32, u64)>,
     /// Deduplication table for local unit IDs that have already fired a wall hit event.
     wall_hit_units: HashSet<u32>,
-    /// Lazily instantiated ONLY when `collidable` is true and at least one entity intersects `world_bounds`.
+    /// Lazily instantiated ONLY when `collidable` is true and at least one entity intersects `world_bounds`,
+    /// or when `is_dynamic` is true and trigger evaluation is required.
     sim_world: Option<SimulationWorld>,
     barrier: WallBarrier,
+    replay: ReplayLog,
+    replay_synced_len: usize,
+    is_dynamic: bool,
 }
 
 impl ServerCast {
@@ -157,6 +162,13 @@ impl ServerCast {
         if self.sim_world.is_none() {
             let asset = spells.get(self.spell_id)?;
             let mut world = SimulationWorld::new();
+            for entry in &asset.manifest.bindings {
+                if entry.kind == BindingKind::Anchor
+                    && let Some(val) = bindings.resolve(BindingKind::Anchor, &entry.symbol)
+                {
+                    world.ensure_anchor_slot(AnchorId(val.max(0.0).round() as u32))?;
+                }
+            }
             world.load_kir_program_with_origin(
                 &asset.kir_bytes,
                 bindings,
@@ -180,6 +192,12 @@ impl ServerCast {
         }
         if let Some(world) = self.sim_world.as_mut() {
             apply_control_to_world(world, &op, self.t_origin)?;
+        }
+        if let CastControlOp::AnchorUpdate { anchor_id, .. } = op {
+            // Keep Late-Join history O(1) bounded per anchor slot by replacing prior pose sample.
+            self.history.retain(|prev| {
+                !matches!(prev, CastControlOp::AnchorUpdate { anchor_id: prev_id, .. } if *prev_id == anchor_id)
+            });
         }
         self.history.push(op);
         Ok(())
@@ -307,6 +325,7 @@ impl ServerScheduler {
             asset.world_bounds_at_pose(spec.origin, f64::from(spec.yaw_rad), f64::from(spec.pitch_rad));
         let max_end_time = asset.max_end_time;
 
+        let is_dynamic = asset.is_dynamic;
         self.ensure_dimension(spec.dim_id);
         let dim = self
             .dimensions
@@ -342,6 +361,9 @@ impl ServerScheduler {
                 wall_hit_units: HashSet::new(),
                 sim_world: None,
                 barrier: WallBarrier::new(),
+                replay: ReplayLog::new(),
+                replay_synced_len: 0,
+                is_dynamic,
             },
         );
         Ok(cast_id)
@@ -798,6 +820,15 @@ impl ServerScheduler {
                     continue;
                 }
                 let uid = raw_idx as u32;
+                let unit = UnitId(uid);
+                // Units with `on wall_hit: reflect` are handled analytically by `step_triggers`.
+                if world
+                    .unit_triggers(unit)
+                    .iter()
+                    .any(|r| matches!(r, TriggerRule::WallReflect { .. }))
+                {
+                    continue;
+                }
                 if cast.wall_hit_units.contains(&uid) {
                     continue;
                 }
@@ -806,7 +837,6 @@ impl ServerScheduler {
                 if t_birth > local_end || t_death <= local_start {
                     continue;
                 }
-                let unit = UnitId(uid);
                 let hit = cast.barrier.resolve_wall_hit(
                     world,
                     &dim.env,
@@ -857,6 +887,110 @@ impl ServerScheduler {
         events.extend(wall_hits.into_iter().map(SimEvent::WallHit));
         events.extend(hits.into_iter().map(SimEvent::BulletHit));
         Ok(events)
+    }
+
+    /// Evaluates all server-authoritative declarative triggers (`on time`, `homing`, `on enter/exit`,
+    /// and `on wall_hit: reflect` against live voxel terrain) for dynamic casts in `dim_id` up to
+    /// `window.end()`, returning compact [`SyncPacket::CastControl`] deltas to broadcast to clients.
+    pub fn step_triggers(
+        &mut self,
+        dim_id: DimensionId,
+        snapshots: &[EntitySnapshot],
+        window: TimeInterval,
+    ) -> Result<Vec<SyncPacket>, BridgeError> {
+        let Some(dim) = self.dimensions.get_mut(&dim_id) else {
+            return Ok(Vec::new());
+        };
+        let advancement = self.config.advancement;
+        let mut packets = Vec::new();
+
+        for cast in dim.casts.values_mut() {
+            if !cast.is_dynamic || window.end() < cast.t_origin || window.start() > cast.t_expire {
+                continue;
+            }
+            cast.ensure_sim_world(&self.spells, &self.host_bindings)?;
+            let Some(world) = cast.sim_world.as_mut() else {
+                continue;
+            };
+            if !world.has_triggers() {
+                continue;
+            }
+            let local_end = (window.end() - cast.t_origin).max(0.0);
+            for snap in snapshots {
+                let _ = world.record_entity_snapshot(local_end, snap.clone());
+            }
+            let _ = world.evaluate_triggers_up_to(
+                &mut dim.env,
+                &mut cast.barrier,
+                &advancement,
+                local_end,
+                &mut cast.replay,
+            )?;
+
+            let events = cast.replay.events();
+            if events.len() > cast.replay_synced_len {
+                for ev in &events[cast.replay_synced_len..] {
+                    let op = match &ev.kind {
+                        HostEventKind::Unit(UnitEvent::Transition {
+                            unit,
+                            next_trajectory,
+                            next_header,
+                            ..
+                        }) => Some(CastControlOp::UnitTransition {
+                            unit_id: unit.0,
+                            t_split: ev.t + cast.t_origin,
+                            trajectory: *next_trajectory,
+                            color_rgba: next_header.appearance.base_color,
+                            emissive: next_header.appearance.base_emissive,
+                        }),
+                        HostEventKind::Unit(UnitEvent::Kill { unit }) => {
+                            Some(CastControlOp::KillUnitsBatch {
+                                t_kill: ev.t + cast.t_origin,
+                                local_unit_ids: vec![unit.0],
+                            })
+                        }
+                        _ => None,
+                    };
+                    if let Some(ctrl) = op {
+                        cast.history.push(ctrl.clone());
+                        packets.push(SyncPacket::CastControl {
+                            cast_id: cast.cast_id,
+                            op: ctrl,
+                        });
+                    }
+                }
+                cast.replay_synced_len = events.len();
+            }
+        }
+
+        Ok(packets)
+    }
+
+    /// Updates a dynamic world-space anchor pose on `cast_id` and returns a [`SyncPacket::CastControl`]
+    /// to broadcast to clients in `dim_id`.
+    pub fn update_anchor(
+        &mut self,
+        dim_id: DimensionId,
+        cast_id: CastId,
+        anchor_id: u32,
+        position: Vec3,
+        velocity: Vec3,
+    ) -> Result<Option<SyncPacket>, BridgeError> {
+        let Some(dim) = self.dimensions.get_mut(&dim_id) else {
+            return Ok(None);
+        };
+        let t_sample = dim.sim_time();
+        let Some(cast) = dim.casts.get_mut(&cast_id) else {
+            return Ok(None);
+        };
+        let op = CastControlOp::AnchorUpdate {
+            anchor_id,
+            t_sample,
+            position,
+            velocity,
+        };
+        cast.apply_control(op.clone())?;
+        Ok(Some(SyncPacket::CastControl { cast_id, op }))
     }
 
     /// Returns a `ClockSync` packet for `dim_id`.
@@ -941,7 +1075,39 @@ fn apply_control_to_world(
                 let _ = world.kill_unit(UnitId(raw), local_t);
             }
         }
-        CastControlOp::AnchorUpdate { .. } => {}
+        CastControlOp::AnchorUpdate {
+            anchor_id,
+            t_sample,
+            position,
+            velocity,
+        } => {
+            let local_t = (*t_sample - t_origin).max(0.0);
+            let aid = AnchorId(*anchor_id);
+            world.ensure_anchor_slot(aid)?;
+            world.update_anchor(
+                aid,
+                local_t,
+                TrajectoryPrimitive::Linear {
+                    origin: *position,
+                    velocity: *velocity,
+                },
+            )?;
+        }
+        CastControlOp::UnitTransition {
+            unit_id,
+            t_split,
+            trajectory,
+            color_rgba,
+            emissive,
+        } => {
+            let local_t = (*t_split - t_origin).max(0.0);
+            let uid = UnitId(*unit_id);
+            if let Ok(mut hdr) = world.tail_segment_header(uid) {
+                hdr.appearance.base_color = *color_rgba;
+                hdr.appearance.base_emissive = *emissive;
+                let _ = world.transition_unit(uid, local_t, *trajectory, hdr);
+            }
+        }
     }
     Ok(())
 }

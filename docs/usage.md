@@ -198,17 +198,32 @@ pattern master_spark_mini {
 
 ### Binding Custom Symbols on `KisekiPattern`
 
-When a `.dmk` file declares custom `import` symbols (such as `import tag { undead }` or `import parameter { rank }`), bind them before calling `.register()`:
+When a `.dmk` file declares custom `import` symbols (such as `import tag { undead }`, `import anchor { boss_hand }`, or `import parameter { rank }`), bind them before calling `.register()`:
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
     .bindAsset("custom_sigil", 14)
     .bindMaterial("holy_glow", 2)
     .bindParam("rank", 0.75)
+    .bindAnchor("boss_hand")
     .bindTag("undead", entity -> entity.getType().is(EntityTypeTags.UNDEAD))
     .damage(8.0f)
     .onHit(ev -> { /* ... */ })
     .register();
+
+// Attach a dynamic anchor to follow a moving entity every server tick:
+long castId = HOLY_SEEKER.cast(boss);
+Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
+```
+
+### Custom 3D Meshes (`.obj`) & Material Overrides
+
+To register a custom Wavefront `.obj` bullet mesh (automatically bound to `import asset { <symbol> }`) or customize shading parameters (`coreScale`, `shellScale`, `styleMode`, `spinRate`):
+
+```java
+int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
+// styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
+Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
 ```
 
 ---

@@ -180,4 +180,81 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn server_triggers_reflect_and_anchor_sync_roundtrip() -> Result<(), BridgeError> {
+        let mut server = ServerScheduler::minecraft_standard()?;
+        let mut client = ClientScheduler::minecraft_standard();
+
+        let dmk = r#"
+            shot bouncy {
+                trajectory: linear(10.0)
+                sdf: sphere(0.25)
+                lifetime: 4.0
+                color: rgb(255, 200, 80)
+                emissive: 2.0
+                on time(0.2) {
+                    turn(yaw: 90.0)
+                    set_speed: 12.0
+                }
+            }
+            pattern turn_test {
+                emit bouncy(at: 0.0)
+            }
+        "#;
+
+        let spell_id = SpellId(42);
+        server.spells_mut().register_dmk(spell_id, dmk)?;
+        client.spells_mut().register_dmk(spell_id, dmk)?;
+
+        let dim = DimensionId(0);
+        let cast_id = server.cast_spell(CastSpec {
+            dim_id: dim,
+            spell_id,
+            origin: Vec3::ZERO,
+            yaw_rad: 0.0,
+            pitch_rad: 0.0,
+            visibility_range: 128.0,
+            collidable: true,
+            caster_entity_id: -1,
+        })?;
+
+        let enter_pkts = server.sync_player_aoi(
+            dim,
+            &[PlayerObserver {
+                player_id: PlayerId(1),
+                position: Vec3::ZERO,
+                view_distance: 128.0,
+            }],
+        )?;
+        assert_eq!(enter_pkts.len(), 1);
+        client.apply_packet_bytes(&enter_pkts[0].packet.encode())?;
+        assert!(!client.cast(cast_id).is_some_and(ClientCast::is_gpu_driven));
+
+        // Advance past t = 0.2s so `on time(0.2)` fires on the server and emits UnitTransition.
+        let window = mc_tick_window(0, 6)?;
+        let trigger_pkts = server.step_triggers(dim, &[], window)?;
+        assert!(
+            trigger_pkts.iter().any(|p| matches!(
+                p,
+                SyncPacket::CastControl {
+                    op: CastControlOp::UnitTransition { .. },
+                    ..
+                }
+            )),
+            "expected server to emit UnitTransition for on time(0.2)"
+        );
+
+        // Round-trip binary encode/decode of UnitTransition and AnchorUpdate to client.
+        for pkt in &trigger_pkts {
+            let wire = pkt.encode();
+            client.apply_packet_bytes(&wire)?;
+        }
+        let anchor_pkt = server
+            .update_anchor(dim, cast_id, 0, Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.5, 0.0, 0.0))?
+            .expect("cast exists");
+        client.apply_packet_bytes(&anchor_pkt.encode())?;
+
+        Ok(())
+    }
 }

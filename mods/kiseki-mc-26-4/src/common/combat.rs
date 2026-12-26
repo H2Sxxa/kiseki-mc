@@ -8,7 +8,7 @@
 //! 5. Applies `LivingEntity::hurtServer(level, damageSources.magic(), damage)` and despawns hit
 //!    bullets (`KillUnitsBatch`) unless cancelled by a listener.
 
-use crate::common::api::KisekiCustomTags;
+use crate::common::api::{KisekiAttachedAnchors, KisekiCustomTags};
 use crate::common::commands::TypedHandleExt;
 use kiseki_mc_api::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
@@ -206,6 +206,9 @@ impl KisekiCombatTick {
             );
         }
 
+        // 0b. Update any entity-attached dynamic anchors before advancing the tick.
+        KisekiAttachedAnchors::tick_dimension(dim_id);
+
         // 1. Advance this dimension's server tick (flushes voxel deltas & enqueues CastEnded events).
         let _epoch: i64 = kiseki_mc_api::native_advance_dimension_tick(dim_id);
 
@@ -274,6 +277,7 @@ impl KisekiCombatTick {
                 let ev: KisekiSpellEndEvent =
                     KisekiSpellEndEvent::new(cast_id, pname, mc_level, cancelled);
                 KisekiEvents::dispatch_spell_end(ev);
+                KisekiAttachedAnchors::detach_cast(cast_id);
                 kiseki_mc_api::native_release_cast_meta(cast_id);
             } else if kind == 2i32 {
                 // SimEvent::Graze
