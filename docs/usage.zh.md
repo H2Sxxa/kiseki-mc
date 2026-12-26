@@ -2,15 +2,15 @@
 
 [English](usage.md) | 简体中文
 
-本指南介绍如何编写 `.dmk` 弹幕程序、绑定自定义资源/标签/参数、监听玩法事件，以及如何在物品、怪物 AI 或整合包中调用 Kiseki MC。
+本指南介绍 `.dmk` 弹幕编写、自定义资源/标签/参数绑定、事件回调以及在物品、怪物 AI 或整合包配置中的调用方式。
 
-> **提示 — 可视化编辑器**：推荐前往 [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) 仓库（[Releases 下载](https://github.com/H2Sxxa/kiseki/releases)）获取 **Kiseki Studio**，支持实时 3D 预览、时间轴拖拽与完整 `.dmk` LSP 补全，调完直接放入 `config/kiseki/spells/` 或嵌入你的模组。
+> **可视化编辑器**：[H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) 仓库（[Releases](https://github.com/H2Sxxa/kiseki/releases)）提供独立的 **Kiseki Studio**，支持 3D 预览、时间轴拖动与 `.dmk` LSP 补全，编辑完成后可放入 `config/kiseki/spells/` 或嵌入模组。
 
 ---
 
-## 1. 60 秒快速上手（物品 / 武器模组接入）
+## 1. 快速接入（物品 / 武器模组）
 
-通过 `dev.kiseki.api.Kiseki`，一份弹幕的 `.dmk` 源码、默认伤害、自定义绑定和专属事件回调全部聚合在**同一处声明**：
+通过 `dev.kiseki.api.Kiseki`，可以将 `.dmk` 源码、默认伤害、自定义绑定和该弹幕专属的事件回调组合在同一处注册：
 
 ```java
 import dev.kiseki.api.Kiseki;
@@ -59,20 +59,20 @@ public final class FrostWandPatterns {
             }
         })
         .onWallHit(ev -> {
-            // 撞墙时生成粒子、播放音效，或调用 ev.setDespawnBullet(false) 阻止消弹
+            // 撞墙时生成粒子、播放音效，或调用 ev.setDespawnBullet(false) 保留弹幕
         })
         .register();
 }
 ```
 
-然后在你的 `Item`（或 Boss AI）里**一行代码施放**：
+在 `Item` 或怪物 AI 中调用施放：
 
 ```java
 public class FrostWandItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!level.isClientSide()) {
-            // 自动获取维度、眼睛坐标、视线 yaw/pitch，并自动豁免施法者自身受伤
+            // 自动读取维度、眼睛位置、视线 yaw/pitch，并排除施法者自伤
             FrostWandPatterns.FROST_BOLT.cast(player);
         }
         return InteractionResult.SUCCESS;
@@ -80,7 +80,7 @@ public class FrostWandItem extends Item {
 }
 ```
 
-如果是炮台、方块或任意世界坐标发射：
+对于炮台、方块实体或指定世界坐标：
 
 ```java
 long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
@@ -88,11 +88,11 @@ long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, 
 
 ---
 
-## 2. 编写 `.dmk` 弹幕程序
+## 2. 编写 `.dmk` 弹幕
 
-无论是 1 颗子机针弹、法杖散射，还是多阶段 Boss 大招，在 Kiseki 中统一都是一个 `.dmk` `pattern`。总时长会**根据所有发射的起始时间与 `lifetime` 自动推导**，无需手写 `duration`。
+无论是单发子弹还是多阶段 Boss 攻击，都统一使用 `.dmk` `pattern` 定义。总时长由所有发射的起始时间与 `lifetime` 自动推导，无需声明 `duration`。
 
-### 极简单发弹幕（子机 / 普攻子弹）
+### 单发弹幕示例
 
 ```dmk
 import asset { rice }
@@ -111,7 +111,7 @@ pattern option_needle {
 }
 ```
 
-### 多阶段弹幕（参数化 `shot` + 体积激光 + 定时转向）
+### 多阶段弹幕示例（参数化 `shot`、光束与定时转向）
 
 ```dmk
 import asset { beam_rainbow, energy_ring, star_5 }
@@ -122,7 +122,7 @@ let BEAM_LEN = 40.0
 
 shot main_beam {
     trajectory: static()
-    sdf: beam(length: BEAM_LEN, radius: 1.75)   // 沿 +X 方向的体积激光
+    sdf: beam(length: BEAM_LEN, radius: 1.75)   // 沿 +X 方向的胶囊光束
     lifetime: 5.0
     envelope: (telegraph: 1.2, expand: 0.18, collapse: 0.35)
     color: rgb(255, 250, 240)
@@ -133,11 +133,11 @@ shot main_beam {
 
 shot shock_ring {
     trajectory: linear(18.0)
-    sdf: ring(2.2)                              // 冲击波光环简写
+    sdf: ring(2.2)                              // 圆环 SDF 简写
     lifetime: 1.5
     color: CYAN
     asset: energy_ring
-    hit: none                                   // 纯视觉装饰，零碰撞开销
+    hit: none                                   // 纯视觉，跳过碰撞
 }
 
 shot star(hue, spd) {
@@ -147,7 +147,7 @@ shot star(hue, spd) {
     color: hsv(hue, 0.85, 1.0)
     asset: star_5
     on time(0.8) {
-        turn(yaw: 35.0, pitch: 5.0)             // 解析式瞬时偏转（零逐帧积分）
+        turn(yaw: 35.0, pitch: 5.0)             // 解析式转向
         set_speed: 14.0
     }
 }
@@ -167,12 +167,12 @@ pattern master_spark_mini {
 }
 ```
 
-### `.dmk` 常用特性速查
+### `.dmk` 语法要点
 - **类型化 `let` 常量**：支持标量（`let SPD = lerp(8.0, 12.0, 0.5)`）、颜色（`let CYAN = hsv(190.0, 0.85, 1.0)`）与 3D 向量（`let OFFSET = (0.5, 0.0, 0.0)`）。
-- **编译期参数化 `shot name(p1, p2)`**：可在 `alt(...)` / `repeat ... :` 中内联实例化，或通过 `shot child : parent(a, b) { ... }` 继承（支持位置参数与命名参数）。
+- **参数化 `shot name(p1, p2)`**：支持在 `alt(...)` / `repeat ... :` 中内联传参，或通过 `shot child : parent(a, b) { ... }` 继承（支持位置参数与命名参数）。
 - **SDF 原语**：`sphere(r)`、`beam(length: L, radius: R[, centered: true])`、`ring(r)`、`capsule((ax,ay,az), (bx,by,bz), radius: r)`。
-- **10 种 3D 发射阵列**：`point`、`ring`、`fan`（默认沿 `+X` 自动居中）、`sphere`、`spiral`、`line`、`polygon`、`star`、`helix`、`grid`。
-- **碰撞策略**：`hit: despawn`（默认命中消弹）、`hit: pierce`（激光穿透）、`hit: none`（纯视觉跳过碰撞）。
+- **发射阵列**：`point`、`ring`、`fan`（默认沿 `+X` 居中）、`sphere`、`spiral`、`line`、`polygon`、`star`、`helix`、`grid`。
+- **碰撞策略**：`hit: despawn`（默认）、`hit: pierce`、`hit: none`。
 - **触发器**：`on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`、`on enter(tag_expr, radius) { ... }`、`on exit(...)`、`on wall_hit: reflect(restitution, max_bounces)`。
 
 ---
@@ -181,24 +181,24 @@ pattern master_spark_mini {
 
 ### 内置视觉资源（自动预绑定）
 
-| 符号名 | 外观样式 | 符号名 | 外观样式 |
+| 符号名 | 样式 | 符号名 | 样式 |
 | :--- | :--- | :--- | :--- |
-| `orb` | 经典 3D 宝石球弹 | `beam_rainbow` | 魔炮动态彩虹光束 |
-| `orb_glow` | 柔和发光光玉 | `beam_laser` | 体积彩色激光 |
-| `star_5` | 旋转 3D 五角星弹 | `beam_solid` | 实心能量光束 |
-| `diamond` | 旋转 3D 菱形晶弹 | `rice` | 方向性米弹 |
-| `energy_ring` | 3D 圆环冲击波 | `amulet` | 方向性札弹 |
-| `sparkle_4` | 四芒星晶弹 | `butterfly` | 3D 蝶弹 |
-| `heart` | 3D 心弹 | `crescent` | 3D 新月刃弹 |
+| `orb` | 3D 球弹 | `beam_rainbow` | 动态彩虹光束 |
+| `orb_glow` | 柔和光玉 | `beam_laser` | 彩色体积激光 |
+| `star_5` | 3D 五角星弹 | `beam_solid` | 实心能量光束 |
+| `diamond` | 3D 菱形晶弹 | `rice` | 方向性米弹 |
+| `energy_ring` | 3D 圆环 | `amulet` | 方向性札弹 |
+| `sparkle_4` | 四芒星 | `butterfly` | 3D 蝶弹 |
+| `heart` | 3D 心弹 | `crescent` | 3D 新月弹 |
 
 ### 内置实体标签（自动预绑定）
 - `living`：活跃弹幕范围内所有存活的 `LivingEntity`
 - `player`：所有 `ServerPlayer`
 - `caster`：本次施放该弹幕的施法者实体
 
-### 在 `KisekiPattern` 注册流中绑定自定义符号
+### 在 `KisekiPattern` 注册链中绑定自定义符号
 
-当 `.dmk` 声明了自定义 `import`（如 `import tag { undead }`、`import parameter { rank }`），直接在 `.register()` 前链式绑定即可：
+若 `.dmk` 声明了自定义 `import`（如 `import tag { undead }`、`import parameter { rank }`），可在 `.register()` 前链式绑定：
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
@@ -213,13 +213,13 @@ public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeke
 
 ---
 
-## 4. 事件系统参考
+## 4. 事件参考
 
-### 局部回调 vs 全局总线
-- **单个武器/弹幕的专属逻辑**（附加药水、定制伤害、撞墙爆炸）：直接在 `KisekiPattern` 上挂 `.onHit(...)`、`.onWallHit(...)`、`.onGraze(...)`、`.onEnd(...)`。
-- **全局跨模组逻辑**（护盾减伤、反弹幕结界、全服擦弹计分）：订阅 `dev.kiseki.api.event.KisekiEvents`。
+### 局部回调与全局总线
+- **单弹幕专属逻辑**（附加状态效果、自定义伤害、撞墙效果）：直接在 `KisekiPattern` 上挂 `.onHit(...)`、`.onWallHit(...)`、`.onGraze(...)`、`.onEnd(...)`。
+- **全局跨模组逻辑**（护盾、保护区拦截、擦弹计分）：通过 `dev.kiseki.api.event.KisekiEvents` 订阅。
 
-### 事件属性与可写控制项
+### 事件属性与可写控制
 
 | 事件类 | 读取方法 / 字段 | 可修改控制 |
 | :--- | :--- | :--- |
@@ -231,14 +231,14 @@ public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeke
 
 ---
 
-## 5. 热重载与整合包用法（`config/kiseki/spells/`）
+## 5. 磁盘加载与热重载（`config/kiseki/spells/`）
 
-不需要写任何 Java 代码，也能直接把 `.dmk` 放进磁盘热加载：
+不编写 Java 代码时，也可以直接从磁盘加载 `.dmk` 文件：
 
-1. 将文件放入 `config/kiseki/spells/my_attack.dmk`；
+1. 将文件保存到 `config/kiseki/spells/my_attack.dmk`；
 2. 游戏内执行 `/kiseki reload`；
-3. 用 `/kiseki cast my_attack` 试射，或 `/kiseki info my_attack` 查看缺失的绑定与注释；
-4. 如果需要从 Java 给磁盘热加载的弹幕挂回调或调用，使用 `Kiseki.lookup("my_attack")`：
+3. 使用 `/kiseki cast my_attack` 测试，或 `/kiseki info my_attack` 查看绑定需求与注释；
+4. 如需在 Java 中为磁盘加载的弹幕附加回调或调用，使用 `Kiseki.lookup("my_attack")`：
 
 ```java
 KisekiPattern external = Kiseki.lookup("my_attack")

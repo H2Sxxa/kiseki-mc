@@ -2,15 +2,15 @@
 
 English | [简体中文](usage.zh.md)
 
-This guide covers everything you need to author `.dmk` danmaku patterns, bind custom assets/tags/parameters, handle gameplay events, and fire patterns from Minecraft items, mobs, or commands.
+This guide covers authoring `.dmk` patterns, binding custom assets, tags, and parameters, handling gameplay events, and casting patterns from items, mobs, or datapack/modpack configs.
 
-> **Tip — Visual `.dmk` Editor**: Download **[Kiseki Studio](https://github.com/H2Sxxa/kiseki/releases)** from the [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) repository to author `.dmk` patterns with a real-time 3D viewport, timeline scrubbing, and full LSP completions before dropping them into `config/kiseki/spells/` or your mod.
+> **Visual Editor**: **[Kiseki Studio](https://github.com/H2Sxxa/kiseki/releases)** (from [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)) provides a standalone 3D preview viewport, timeline scrubbing, and `.dmk` LSP completions for editing `.dmk` files before placing them in `config/kiseki/spells/` or embedding them in a mod.
 
 ---
 
-## 1. 60-Second Quick Start (Item / Weapon Modding)
+## 1. Quick Start (Item / Weapon Integration)
 
-With `dev.kiseki.api.Kiseki`, a pattern's `.dmk` source, damage, custom bindings, and scoped event callbacks live together in **one self-contained declaration**:
+`dev.kiseki.api.Kiseki` groups a pattern's `.dmk` source, default damage, custom bindings, and pattern-scoped event callbacks into a single registration call:
 
 ```java
 import dev.kiseki.api.Kiseki;
@@ -65,14 +65,14 @@ public final class FrostWandPatterns {
 }
 ```
 
-Then fire it in **one line** from your `Item` (or Boss AI):
+Cast from an `Item` or mob AI:
 
 ```java
 public class FrostWandItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!level.isClientSide()) {
-            // Automatically reads dimension, eye position, yaw/pitch, and excludes `player` from self-hit
+            // Reads level, eye position, yaw/pitch, and excludes `player` from self-hit
             FrostWandPatterns.FROST_BOLT.cast(player);
         }
         return InteractionResult.SUCCESS;
@@ -80,7 +80,7 @@ public class FrostWandItem extends Item {
 }
 ```
 
-For turrets, command blocks, or arbitrary world coordinates:
+For turrets, block entities, or explicit world coordinates:
 
 ```java
 long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, pitchDeg, casterEntityId);
@@ -90,9 +90,9 @@ long castId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg, 
 
 ## 2. Writing `.dmk` Patterns
 
-Every danmaku unit—from a single player option needle to a multi-phase boss attack—is a `.dmk` `pattern`. Total duration is **automatically inferred** from the emitted shots' birth times and lifetimes.
+Both single-shot projectiles and multi-phase boss attacks are authored as `.dmk` `pattern` blocks. Total duration is inferred from emitted shot start times and lifetimes.
 
-### Minimal Single-Shot Pattern (Option / Familiar Bullet)
+### Single-Shot Pattern
 
 ```dmk
 import asset { rice }
@@ -111,7 +111,7 @@ pattern option_needle {
 }
 ```
 
-### Multi-Phase Pattern with Parameterized Shots, Beams, and Triggers
+### Multi-Phase Pattern (Parameterized Shots, Beams, and Triggers)
 
 ```dmk
 import asset { beam_rainbow, energy_ring, star_5 }
@@ -122,7 +122,7 @@ let BEAM_LEN = 40.0
 
 shot main_beam {
     trajectory: static()
-    sdf: beam(length: BEAM_LEN, radius: 1.75)   // volumetric beam along +X
+    sdf: beam(length: BEAM_LEN, radius: 1.75)   // capsule beam along +X
     lifetime: 5.0
     envelope: (telegraph: 1.2, expand: 0.18, collapse: 0.35)
     color: rgb(255, 250, 240)
@@ -133,11 +133,11 @@ shot main_beam {
 
 shot shock_ring {
     trajectory: linear(18.0)
-    sdf: ring(2.2)                              // concise shockwave ring SDF
+    sdf: ring(2.2)                              // ring SDF shorthand
     lifetime: 1.5
     color: CYAN
     asset: energy_ring
-    hit: none                                   // pure visual, zero collision cost
+    hit: none                                   // visual only, skips collision
 }
 
 shot star(hue, spd) {
@@ -147,7 +147,7 @@ shot star(hue, spd) {
     color: hsv(hue, 0.85, 1.0)
     asset: star_5
     on time(0.8) {
-        turn(yaw: 35.0, pitch: 5.0)             // analytical heading turn (zero integration)
+        turn(yaw: 35.0, pitch: 5.0)             // analytical heading turn
         set_speed: 14.0
     }
 }
@@ -167,38 +167,38 @@ pattern master_spark_mini {
 }
 ```
 
-### Key `.dmk` Features Summary
+### `.dmk` Language Summary
 - **Typed `let` constants**: scalars (`let SPD = lerp(8.0, 12.0, 0.5)`), colors (`let CYAN = hsv(190.0, 0.85, 1.0)`), and 3D vectors (`let OFFSET = (0.5, 0.0, 0.0)`).
-- **Parameterized `shot name(p1, p2)`**: instantiate inline in `alt(...)` / `repeat ... :` or inherit via `shot child : parent(a, b) { ... }` (supports positional and named args).
+- **Parameterized `shot name(p1, p2)`**: instantiate inline in `alt(...)` / `repeat ... :` or inherit via `shot child : parent(a, b) { ... }` (positional and named arguments supported).
 - **SDF primitives**: `sphere(r)`, `beam(length: L, radius: R[, centered: true])`, `ring(r)`, `capsule((ax,ay,az), (bx,by,bz), radius: r)`.
-- **10 spawn patterns**: `point`, `ring`, `fan` (auto-centered on `+X`), `sphere`, `spiral`, `line`, `polygon`, `star`, `helix`, `grid`.
-- **Hit policies**: `hit: despawn` (default), `hit: pierce` (lasers), `hit: none` (visual-only).
+- **Spawn patterns**: `point`, `ring`, `fan` (centered on `+X`), `sphere`, `spiral`, `line`, `polygon`, `star`, `helix`, `grid`.
+- **Hit policies**: `hit: despawn` (default), `hit: pierce`, `hit: none`.
 - **Triggers**: `on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`, `on enter(tag_expr, radius) { ... }`, `on exit(...)`, `on wall_hit: reflect(restitution, max_bounces)`.
 
 ---
 
 ## 3. Bindings (`import asset / material / parameter / tag`)
 
-### Built-in Assets (Pre-bound Automatically)
+### Built-in Assets (Pre-bound)
 
-| Symbol | Visual Style | Symbol | Visual Style |
+| Symbol | Mesh / Style | Symbol | Mesh / Style |
 | :--- | :--- | :--- | :--- |
-| `orb` | Classic 3D jewel sphere | `beam_rainbow` | Animated Master Spark rainbow beam |
-| `orb_glow` | Soft luminous light orb | `beam_laser` | Volumetric colored laser |
-| `star_5` | Spinning 3D 5-point star | `beam_solid` | Solid energy beam |
-| `diamond` | Spinning 3D crystal shard | `rice` | Directional rice bullet |
-| `energy_ring` | 3D torus shockwave ring | `amulet` | Directional talisman card |
-| `sparkle_4` | 4-point sparkle crystal | `butterfly` | 3D butterfly bullet |
-| `heart` | 3D heart bullet | `crescent` | 3D crescent blade |
+| `orb` | 3D sphere bullet | `beam_rainbow` | Animated rainbow beam |
+| `orb_glow` | Soft luminous orb | `beam_laser` | Colored volumetric laser |
+| `star_5` | 3D 5-point star | `beam_solid` | Solid energy beam |
+| `diamond` | 3D crystal shard | `rice` | Directional rice bullet |
+| `energy_ring` | 3D torus ring | `amulet` | Directional card bullet |
+| `sparkle_4` | 4-point sparkle | `butterfly` | 3D butterfly bullet |
+| `heart` | 3D heart bullet | `crescent` | 3D crescent bullet |
 
-### Built-in Entity Tags (Pre-bound Automatically)
-- `living` — all alive `LivingEntity` instances near active casts
-- `player` — all `ServerPlayer` instances
+### Built-in Entity Tags (Pre-bound)
+- `living` — alive `LivingEntity` instances near active casts
+- `player` — `ServerPlayer` instances
 - `caster` — the entity that cast the pattern
 
 ### Binding Custom Symbols on `KisekiPattern`
 
-If your `.dmk` declares custom `import` symbols (e.g. `import tag { undead }`, `import parameter { rank }`), bind them directly in the registration chain before `.register()`:
+When a `.dmk` file declares custom `import` symbols (such as `import tag { undead }` or `import parameter { rank }`), bind them before calling `.register()`:
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
@@ -215,13 +215,13 @@ public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeke
 
 ## 4. Events Reference
 
-### Scoped Callbacks vs Global Event Bus
-- **Pattern-specific logic** (weapon effects, custom damage, wall explosions): attach `.onHit(...)`, `.onWallHit(...)`, `.onGraze(...)`, `.onEnd(...)` directly on your `KisekiPattern` handle.
-- **Cross-cutting global logic** (shields, anti-danmaku barriers, graze scoreboards): subscribe via `dev.kiseki.api.event.KisekiEvents`.
+### Pattern-Scoped Callbacks vs Global Bus
+- **Pattern-specific behavior** (status effects, custom damage, wall impact effects): attach `.onHit(...)`, `.onWallHit(...)`, `.onGraze(...)`, `.onEnd(...)` on `KisekiPattern`.
+- **Global / cross-mod behavior** (shields, graze counters, protected zones): subscribe via `dev.kiseki.api.event.KisekiEvents`.
 
-### Available Event Getters & Mutators
+### Event Getters & Mutators
 
-| Event | Getters | Mutable Controls |
+| Event | Getters / Fields | Mutable Controls |
 | :--- | :--- | :--- |
 | `KisekiSpellCastEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `ox/oy/oz`, `yaw_deg`, `pitch_deg`, `caster_entity_id` | `setCancelled(bool)` |
 | `KisekiBulletHitEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `getTarget()` (`LivingEntity`), `cast_id`, `unit_id`, `hit_x/y/z` | `setDamage(float)`, `setDespawnBullet(bool)`, `setCancelled(bool)` |
@@ -231,13 +231,13 @@ public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeke
 
 ---
 
-## 5. Hot-Reload & Modpack Patterns (`config/kiseki/spells/`)
+## 5. Disk Loading & Hot-Reload (`config/kiseki/spells/`)
 
-You can also drop `.dmk` files directly into `config/kiseki/spells/` (without writing any Java) and hot-reload them live in-game:
+`.dmk` files can also be loaded from disk without writing Java code:
 
-1. Save `config/kiseki/spells/my_attack.dmk`.
-2. Run `/kiseki reload` in chat.
-3. Test with `/kiseki cast my_attack` or inspect required bindings with `/kiseki info my_attack`.
+1. Save a file to `config/kiseki/spells/my_attack.dmk`.
+2. Run `/kiseki reload` in-game.
+3. Test with `/kiseki cast my_attack`, or inspect bindings with `/kiseki info my_attack`.
 4. To attach Java callbacks or cast a disk-loaded pattern from code, use `Kiseki.lookup("my_attack")`:
 
 ```java
