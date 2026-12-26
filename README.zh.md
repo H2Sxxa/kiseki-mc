@@ -30,6 +30,16 @@
 
 ---
 
+## 使用 Kiseki Studio 可视化创作 `.dmk`
+
+写复杂的 3D 弹幕不用盲调坐标 — 推荐搭配官方独立可视化工作台 **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)**（内置实时 3D `wgpu` 预览视口、时间轴拖拽、`.dmk` LSP 智能补全与实时报错、`.world` 场景测试）：
+
+- **仓库与源码**：[https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)（`studio/`）
+- **下载 / Releases**：[https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
+- **推荐工作流**：在 Kiseki Studio 里实时调好 `.dmk` 弹幕 → 保存到 `config/kiseki/spells/` → 游戏内执行 `/kiseki reload` 秒级热重载！
+
+---
+
 ## 游戏内命令
 
 将任意 `.dmk` 符卡放入 `config/kiseki/spells/` 并执行 `/kiseki reload` 即可热加载生效：

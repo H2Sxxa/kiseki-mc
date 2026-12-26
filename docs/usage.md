@@ -4,6 +4,8 @@ English | [简体中文](usage.zh.md)
 
 This guide covers everything you need to author `.dmk` danmaku patterns, bind custom assets/tags/parameters, handle gameplay events, and fire patterns from Minecraft items, mobs, or commands.
 
+> **Tip — Visual `.dmk` Editor**: Download **[Kiseki Studio](https://github.com/H2Sxxa/kiseki/releases)** from the [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) repository to author `.dmk` patterns with a real-time 3D viewport, timeline scrubbing, and full LSP completions before dropping them into `config/kiseki/spells/` or your mod.
+
 ---
 
 ## 1. 60-Second Quick Start (Item / Weapon Modding)

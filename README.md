@@ -30,6 +30,16 @@ Cast **tens of thousands of glowing 3D bullets, volumetric rainbow lasers, star 
 
 ---
 
+## Authoring `.dmk` Visually with Kiseki Studio
+
+Don't write complex 3D danmaku blind — use **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)** (our standalone desktop workbench with a live 3D `wgpu` viewport, timeline scrubbing, `.dmk` LSP completions & diagnostics, and `.world` arena testing):
+
+- **Repository & Source**: [https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) (`studio/`)
+- **Downloads / Releases**: [https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
+- **Workflow**: Design and scrub your `.dmk` pattern in Kiseki Studio -> save it into `config/kiseki/spells/` -> run `/kiseki reload` in-game for instant hot-reload!
+
+---
+
 ## In-Game Commands
 
 Drop any `.dmk` spell card into `config/kiseki/spells/` and run `/kiseki reload` — no restart required.

@@ -4,6 +4,8 @@
 
 本指南介绍如何编写 `.dmk` 弹幕程序、绑定自定义资源/标签/参数、监听玩法事件，以及如何在物品、怪物 AI 或整合包中调用 Kiseki MC。
 
+> **提示 — 可视化编辑器**：推荐前往 [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) 仓库（[Releases 下载](https://github.com/H2Sxxa/kiseki/releases)）获取 **Kiseki Studio**，支持实时 3D 预览、时间轴拖拽与完整 `.dmk` LSP 补全，调完直接放入 `config/kiseki/spells/` 或嵌入你的模组。
+
 ---
 
 ## 1. 60 秒快速上手（物品 / 武器模组接入）
