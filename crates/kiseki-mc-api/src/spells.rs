@@ -151,6 +151,8 @@ pub fn format_spell_info(
         let resolved = bindings.resolve(entry.kind, &entry.symbol).is_some();
         let state = if resolved {
             "\u{00a7}a\u{2714} ok".to_string()
+        } else if entry.kind == BindingKind::Parameter && entry.symbol == "seed" {
+            "\u{00a7}a\u{2714} auto (cast_id)".to_string()
         } else if !entry.required {
             match entry.default_value {
                 Some(def) => format!("\u{00a7}e\u{25cb} default({def})"),

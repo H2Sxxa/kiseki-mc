@@ -339,8 +339,9 @@ impl ClientScheduler {
                     .saturating_sub(self.gpu_segments_used)
                     .min(self.budget.max_segments_per_cast);
 
+                let kir = asset.resolve_kir_for_cast(cast_id, &self.host_bindings)?;
                 let backend = if let Some(batch) = GpuSegmentBatch::pack_from_kir_with_pose(
-                    &asset.kir_bytes,
+                    &kir,
                     &self.host_bindings,
                     origin,
                     f64::from(yaw_rad),
@@ -365,7 +366,7 @@ impl ClientScheduler {
                         }
                     }
                     world.load_kir_program_with_origin(
-                        &asset.kir_bytes,
+                        &kir,
                         &self.host_bindings,
                         ProgramOrigin::FixedPose {
                             origin,

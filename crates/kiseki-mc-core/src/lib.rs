@@ -278,4 +278,41 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn import_param_and_auto_seed_specialize_per_cast() -> Result<(), BridgeError> {
+        let dmk = r#"
+import param { seed = 0.0, rank = 1.0 }
+
+shot dart {
+    trajectory: linear(8.0 * rank)
+    sdf: sphere(0.2)
+    lifetime: 2.0
+    color: rgb(255, 180, 90)
+}
+
+pattern seeded_burst {
+    for i in 0..4 {
+        let x = hash(i + seed * 31.0, 0) * 5.0
+        emit dart(at: 0.0, origin: (x, 1.0, 0.0))
+    }
+}
+"#;
+        let mut reg = SpellRegistry::new();
+        reg.register_dmk(SpellId(7), dmk)?;
+        let asset = reg.get(SpellId(7))?;
+        assert!(asset.has_params);
+
+        let bindings = HostBindings::new().bind(BindingKind::Parameter, "rank", 2.0);
+        assert!(asset.check_bindings(&bindings).is_ok());
+
+        let kir_cast1 = asset.resolve_kir_for_cast(CastId(1), &bindings)?;
+        let kir_cast2 = asset.resolve_kir_for_cast(CastId(2), &bindings)?;
+        let kir_cast1_client = asset.resolve_kir_for_cast(CastId(1), &bindings)?;
+
+        assert_eq!(kir_cast1.as_ref(), kir_cast1_client.as_ref());
+        assert_ne!(kir_cast1.as_ref(), kir_cast2.as_ref());
+
+        Ok(())
+    }
 }

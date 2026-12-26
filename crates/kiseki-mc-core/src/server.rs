@@ -180,8 +180,9 @@ impl ServerCast {
                     world.ensure_anchor_slot(AnchorId(val.max(0.0).round() as u32))?;
                 }
             }
+            let kir = asset.resolve_kir_for_cast(self.cast_id, bindings)?;
             world.load_kir_program_with_origin(
-                &asset.kir_bytes,
+                &kir,
                 bindings,
                 ProgramOrigin::FixedPose {
                     origin: self.origin,

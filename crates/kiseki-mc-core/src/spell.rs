@@ -1,13 +1,15 @@
 //! Content-addressed `.kir` spell registry with precomputed `O(ops)` bounds and lifetime metadata.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use kiseki_dsl::compile_dmk_to_kir;
 use kiseki_core::{BindingKind, HostBindings};
+use kiseki_dsl::{CompileBudget, compile_dmk_to_kir, compile_dmk_to_kir_with_params};
 use kiseki_ir::{Aabb3, BindingManifest, CURRENT_SCHEMA_VERSION, KirProgram, PoseMode, Vec3};
 
 use crate::error::BridgeError;
+use crate::protocol::CastId;
 
 /// Compact numeric identifier for a registered `.kir` spell shared by server and clients.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -65,8 +67,11 @@ impl ManifestCheckReport {
 pub struct SpellAsset {
     /// Stable spell identifier.
     pub id: SpellId,
-    /// Validated `.kir` bytecode payload.
+    /// Validated `.kir` bytecode payload (compiled with default parameters).
     pub kir_bytes: Arc<[u8]>,
+    /// Optional original `.dmk` source retained when the pattern declares `import param` symbols
+    /// so each cast can specialize deterministically with host params / `seed = cast_id`.
+    pub dmk_source: Option<Arc<str>>,
     /// Exact total expanded instance count.
     pub instance_count: usize,
     /// Estimated maximum natural end time in local spell seconds.
@@ -79,6 +84,8 @@ pub struct SpellAsset {
     pub pose: PoseMode,
     /// `true` if the spell uses dynamic features (`triggers`, `burst_ops`, `color_cycle`, or `anchor`).
     pub is_dynamic: bool,
+    /// `true` if the spell declares any `import param` / `import parameter` symbols.
+    pub has_params: bool,
 }
 
 impl SpellAsset {
@@ -88,6 +95,9 @@ impl SpellAsset {
         let mut report = ManifestCheckReport::default();
         for entry in &self.manifest.bindings {
             if !entry.required && entry.default_value.is_some() {
+                continue;
+            }
+            if entry.kind == BindingKind::Parameter && entry.symbol == "seed" {
                 continue;
             }
             if bindings.resolve(entry.kind, &entry.symbol).is_none() {
@@ -105,6 +115,39 @@ impl SpellAsset {
             }
         }
         report
+    }
+
+    /// Resolves the `.kir` bytecode for a specific `cast_id` and `bindings`.
+    ///
+    /// Fast-paths to zero-copy borrowed `self.kir_bytes` when the pattern declares no `import param`.
+    /// When `import param` symbols are present, specializes the `.dmk` source deterministically using
+    /// host-bound values and auto-injecting `seed = cast_id` when `"seed"` is not explicitly bound.
+    pub fn resolve_kir_for_cast(
+        &self,
+        cast_id: CastId,
+        bindings: &HostBindings,
+    ) -> Result<Cow<'_, [u8]>, BridgeError> {
+        if !self.has_params {
+            return Ok(Cow::Borrowed(&self.kir_bytes));
+        }
+        let Some(src) = self.dmk_source.as_deref() else {
+            return Ok(Cow::Borrowed(&self.kir_bytes));
+        };
+        let mut params = HashMap::new();
+        for entry in &self.manifest.bindings {
+            if entry.kind != BindingKind::Parameter {
+                continue;
+            }
+            if let Some(v) = bindings.resolve(BindingKind::Parameter, &entry.symbol) {
+                params.insert(entry.symbol.clone(), v);
+            } else if entry.symbol == "seed" {
+                params.insert(entry.symbol.clone(), cast_id.0 as f64);
+            } else if let Some(def) = entry.default_value {
+                params.insert(entry.symbol.clone(), def);
+            }
+        }
+        let specialized = compile_dmk_to_kir_with_params(src, CompileBudget::default(), &params)?;
+        Ok(Cow::Owned(specialized))
     }
 
     /// Returns the conservative world-space bounding box when cast at `origin` with orientation
@@ -159,6 +202,15 @@ impl SpellRegistry {
     /// Validates `.kir` bytecode atomically, computes `O(ops)` metadata without creating a
     /// `SimulationWorld`, and registers it under `id`.
     pub fn register_kir(&mut self, id: SpellId, kir_bytes: Vec<u8>) -> Result<&SpellAsset, BridgeError> {
+        self.register_kir_with_source(id, kir_bytes, None)
+    }
+
+    fn register_kir_with_source(
+        &mut self,
+        id: SpellId,
+        kir_bytes: Vec<u8>,
+        dmk_source: Option<&str>,
+    ) -> Result<&SpellAsset, BridgeError> {
         let program = KirProgram::decode(&kir_bytes, CURRENT_SCHEMA_VERSION)?;
         let instance_count = program.total_instance_count()?;
         let max_end_time = program.estimated_max_end_time();
@@ -169,16 +221,27 @@ impl SpellRegistry {
                     || tpl.color_cycle.is_some()
                     || !tpl.triggers.is_empty()
             });
+        let has_params = program
+            .manifest
+            .bindings
+            .iter()
+            .any(|b| b.kind == BindingKind::Parameter);
 
         let asset = SpellAsset {
             id,
             kir_bytes: Arc::from(kir_bytes),
+            dmk_source: if has_params {
+                dmk_source.map(Arc::from)
+            } else {
+                None
+            },
             instance_count,
             max_end_time,
             local_bounds,
             manifest: program.manifest,
             pose: program.pose,
             is_dynamic,
+            has_params,
         };
         self.spells.insert(id, asset);
         self.get(id)
@@ -187,7 +250,7 @@ impl SpellRegistry {
     /// Compiles `.dmk` source text into `.kir` bytecode and registers it under `id`.
     pub fn register_dmk(&mut self, id: SpellId, dmk_source: &str) -> Result<&SpellAsset, BridgeError> {
         let kir = compile_dmk_to_kir(dmk_source)?;
-        self.register_kir(id, kir)
+        self.register_kir_with_source(id, kir, Some(dmk_source))
     }
 
     /// Looks up a registered spell asset by `id`.
