@@ -213,8 +213,10 @@ impl KisekiCombatTick {
         let mut e_idx: i32 = 0i32;
         while e_idx < ended_count {
             let cid: i64 = kiseki_mc_api::native_ended_cast_id(e_idx);
-            let ev: KisekiSpellEndEvent = KisekiSpellEndEvent::new(cid, false);
+            let pname: String = kiseki_mc_api::native_cast_pattern_name(cid);
+            let ev: KisekiSpellEndEvent = KisekiSpellEndEvent::new(cid, pname, false);
             KisekiEvents::dispatch_spell_end(ev);
+            kiseki_mc_api::native_release_cast_meta(cid);
             e_idx = e_idx + 1i32;
         }
 
@@ -263,8 +265,11 @@ impl KisekiCombatTick {
         let graze_count: i32 = kiseki_mc_api::native_graze_count();
         let mut g_idx: i32 = 0i32;
         while g_idx < graze_count {
+            let g_cast_id: i64 = kiseki_mc_api::native_graze_cast_id(g_idx);
+            let g_pname: String = kiseki_mc_api::native_cast_pattern_name(g_cast_id);
             let gev: KisekiGrazeEvent = KisekiGrazeEvent::new(
-                kiseki_mc_api::native_graze_cast_id(g_idx),
+                g_cast_id,
+                g_pname,
                 kiseki_mc_api::native_graze_unit_id(g_idx),
                 kiseki_mc_api::native_graze_player_id(g_idx),
                 kiseki_mc_api::native_graze_coord(g_idx, 0i32),
@@ -280,9 +285,11 @@ impl KisekiCombatTick {
         let mut w_idx: i32 = 0i32;
         while w_idx < wall_count {
             let w_cast_id: i64 = kiseki_mc_api::native_wall_hit_cast_id(w_idx);
+            let w_pname: String = kiseki_mc_api::native_cast_pattern_name(w_cast_id);
             let w_unit_id: i32 = kiseki_mc_api::native_wall_hit_unit_id(w_idx);
             let wev: KisekiBulletWallHitEvent = KisekiBulletWallHitEvent::new(
                 w_cast_id,
+                w_pname,
                 w_unit_id,
                 kiseki_mc_api::native_wall_hit_coord(w_idx, 0i32),
                 kiseki_mc_api::native_wall_hit_coord(w_idx, 1i32),
@@ -308,6 +315,7 @@ impl KisekiCombatTick {
         let mut h_idx: i32 = 0i32;
         while h_idx < hit_count {
             let cast_id: i64 = kiseki_mc_api::native_hit_cast_id(h_idx);
+            let h_pname: String = kiseki_mc_api::native_cast_pattern_name(cast_id);
             let unit_id: i32 = kiseki_mc_api::native_hit_unit_id(h_idx);
             let target_id: i32 = kiseki_mc_api::native_hit_target_id(h_idx);
             let caster_id: i32 = kiseki_mc_api::native_hit_caster_id(h_idx);
@@ -318,6 +326,7 @@ impl KisekiCombatTick {
 
             let hev: KisekiBulletHitEvent = KisekiBulletHitEvent::new(
                 cast_id,
+                h_pname,
                 unit_id,
                 target_id,
                 caster_id,

@@ -31,6 +31,11 @@ static MOD_CONFIG: OnceLock<config::KisekiModConfig> = OnceLock::new();
 static DIMENSION_IDS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
 static OUTBOUND_PACKETS: OnceLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> = OnceLock::new();
 static SYNCED_VOXEL_SECTIONS: OnceLock<Mutex<HashSet<(u32, i32, i32, i32)>>> = OnceLock::new();
+static CAST_PATTERN_NAMES: OnceLock<Mutex<HashMap<i64, String>>> = OnceLock::new();
+
+fn cast_pattern_names() -> &'static Mutex<HashMap<i64, String>> {
+    CAST_PATTERN_NAMES.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn dimension_ids() -> &'static Mutex<HashMap<String, u32>> {
     DIMENSION_IDS.get_or_init(|| Mutex::new(HashMap::new()))
@@ -358,6 +363,10 @@ pub fn cast_named_at_local_in_dim(
         (cast_id, packets, clock_pkt)
     };
 
+    if let Ok(mut names) = cast_pattern_names().lock() {
+        names.insert(cast_id.0 as i64, name.to_owned());
+    }
+
     if let Some(ref pkt) = clock_pkt {
         enqueue_outbound_sync_packet(dim, pkt);
     }
@@ -472,6 +481,9 @@ pub fn clear_all_casts_local() -> usize {
             server.ensure_dimension(dim);
         }
         KisekiSharedState::set_server_active_casts(0);
+    }
+    if let Ok(mut names) = cast_pattern_names().lock() {
+        names.clear();
     }
     if let Ok(mut client) = client_scheduler().lock() {
         client.clear_all_casts();
@@ -724,28 +736,83 @@ pub fn native_wall_hit_coord(i: i32, axis: i32) -> f64 {
         .unwrap_or(0.0)
 }
 
+const SYNC_BATCH_MAGIC: &[u8; 4] = b"KSKB";
+const SYNC_BATCH_SOFT_CAP: usize = 200_000;
+
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_outbound_packet_count(dim_id: i32) -> i32 {
     outbound_packets()
         .lock()
         .ok()
-        .and_then(|m| m.get(&(dim_id.max(0) as u32)).map(|q| q.len() as i32))
+        .and_then(|m| {
+            let q = m.get(&(dim_id.max(0) as u32))?;
+            if q.is_empty() {
+                Some(0)
+            } else {
+                // Coalesce queued packets into a single batched `kiseki:sync` payload per tick
+                // (or multiple frames only if total bytes exceed `SYNC_BATCH_SOFT_CAP`).
+                let total_bytes: usize = q.iter().map(|p| p.len() + 4).sum();
+                Some(((total_bytes / SYNC_BATCH_SOFT_CAP) + 1) as i32)
+            }
+        })
         .unwrap_or(0)
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_pop_outbound_packet(dim_id: i32) -> Vec<u8> {
-    outbound_packets()
-        .lock()
-        .ok()
-        .and_then(|mut m| m.get_mut(&(dim_id.max(0) as u32))?.pop_front())
-        .unwrap_or_default()
+    let Ok(mut m) = outbound_packets().lock() else {
+        return Vec::new();
+    };
+    let Some(q) = m.get_mut(&(dim_id.max(0) as u32)) else {
+        return Vec::new();
+    };
+    let Some(first) = q.pop_front() else {
+        return Vec::new();
+    };
+    if q.is_empty() {
+        return first;
+    }
+    let mut batch: Vec<Vec<u8>> = vec![first];
+    let mut approx_len = 8 + 4 + batch[0].len();
+    while let Some(front) = q.front() {
+        if approx_len + 4 + front.len() > SYNC_BATCH_SOFT_CAP {
+            break;
+        }
+        if let Some(pkt) = q.pop_front() {
+            approx_len += 4 + pkt.len();
+            batch.push(pkt);
+        }
+    }
+    let mut out = Vec::with_capacity(approx_len);
+    out.extend_from_slice(SYNC_BATCH_MAGIC);
+    out.extend_from_slice(&(batch.len() as u32).to_le_bytes());
+    for pkt in &batch {
+        out.extend_from_slice(&(pkt.len() as u32).to_le_bytes());
+        out.extend_from_slice(pkt);
+    }
+    out
 }
 
 /// Applies an opaque binary `SyncPacket` received over multiplayer `CustomPacketPayload`.
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_client_apply_sync_packet(packet_bytes: Vec<u8>) -> i32 {
     client_apply_sync_packet(&packet_bytes)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_cast_pattern_name(cast_id: i64) -> String {
+    cast_pattern_names()
+        .lock()
+        .ok()
+        .and_then(|m| m.get(&cast_id).cloned())
+        .unwrap_or_default()
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_release_cast_meta(cast_id: i64) {
+    if let Ok(mut m) = cast_pattern_names().lock() {
+        m.remove(&cast_id);
+    }
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
@@ -932,13 +999,53 @@ pub fn stage_voxel_delta(dim_id: i32, x: i32, y: i32, z: i32, solid: bool) {
     }
 }
 
-/// Applies an opaque binary `SyncPacket` received by the client over MC networking.
+/// Applies an opaque binary `SyncPacket` (or `KSKB` coalesced batch) received by the client over MC networking.
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn client_apply_sync_packet(packet_bytes: &[u8]) -> i32 {
     let Ok(mut client) = client_scheduler().lock() else {
         return -1;
     };
-    match client.apply_packet_bytes(packet_bytes) {
+    let result: Result<(), String> = if packet_bytes.len() >= 8
+        && &packet_bytes[0..4] == SYNC_BATCH_MAGIC
+    {
+        let count = u32::from_le_bytes([
+            packet_bytes[4],
+            packet_bytes[5],
+            packet_bytes[6],
+            packet_bytes[7],
+        ]) as usize;
+        let mut cursor = 8usize;
+        let mut res = Ok(());
+        for _ in 0..count {
+            if cursor + 4 > packet_bytes.len() {
+                res = Err("truncated KSKB sync batch header".to_owned());
+                break;
+            }
+            let len = u32::from_le_bytes([
+                packet_bytes[cursor],
+                packet_bytes[cursor + 1],
+                packet_bytes[cursor + 2],
+                packet_bytes[cursor + 3],
+            ]) as usize;
+            cursor += 4;
+            if cursor + len > packet_bytes.len() {
+                res = Err("truncated KSKB sync batch payload".to_owned());
+                break;
+            }
+            if let Err(err) = client.apply_packet_bytes(&packet_bytes[cursor..cursor + len]) {
+                res = Err(err.to_string());
+                break;
+            }
+            cursor += len;
+        }
+        res
+    } else {
+        client
+            .apply_packet_bytes(packet_bytes)
+            .map_err(|e| e.to_string())
+    };
+
+    match result {
         Ok(()) => {
             KisekiSharedState::set_client_gpu_segments(client.gpu_segments_used() as i32);
             KisekiSharedState::set_client_active_casts(client.subscribed_cast_count() as i32);

@@ -90,6 +90,7 @@ impl KisekiSpellCastEvent {
 #[mocha_class("dev/kiseki/api/event/KisekiBulletHitEvent")]
 pub struct KisekiBulletHitEvent {
     pub cast_id: i64,
+    pub pattern_name: String,
     pub unit_id: i32,
     pub target_entity_id: i32,
     pub caster_entity_id: i32,
@@ -106,6 +107,7 @@ impl KisekiBulletHitEvent {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         cast_id: i64,
+        pattern_name: String,
         unit_id: i32,
         target_entity_id: i32,
         caster_entity_id: i32,
@@ -117,6 +119,7 @@ impl KisekiBulletHitEvent {
     ) -> Self {
         Self {
             cast_id,
+            pattern_name,
             unit_id,
             target_entity_id,
             caster_entity_id,
@@ -127,6 +130,11 @@ impl KisekiBulletHitEvent {
             despawn_bullet,
             cancelled: false,
         }
+    }
+
+    #[rename("getPatternName")]
+    pub fn get_pattern_name(self) -> String {
+        self.pattern_name
     }
 
     #[rename("getDamage")]
@@ -164,6 +172,7 @@ impl KisekiBulletHitEvent {
 #[mocha_class("dev/kiseki/api/event/KisekiGrazeEvent")]
 pub struct KisekiGrazeEvent {
     pub cast_id: i64,
+    pub pattern_name: String,
     pub unit_id: i32,
     pub player_entity_id: i32,
     pub graze_x: f64,
@@ -175,6 +184,7 @@ pub struct KisekiGrazeEvent {
 impl KisekiGrazeEvent {
     pub fn new(
         cast_id: i64,
+        pattern_name: String,
         unit_id: i32,
         player_entity_id: i32,
         graze_x: f64,
@@ -183,6 +193,7 @@ impl KisekiGrazeEvent {
     ) -> Self {
         Self {
             cast_id,
+            pattern_name,
             unit_id,
             player_entity_id,
             graze_x,
@@ -190,12 +201,18 @@ impl KisekiGrazeEvent {
             graze_z,
         }
     }
+
+    #[rename("getPatternName")]
+    pub fn get_pattern_name(self) -> String {
+        self.pattern_name
+    }
 }
 
 /// Fired on the server when a bullet impacts a solid voxel wall (cancellable; despawn mutable).
 #[mocha_class("dev/kiseki/api/event/KisekiBulletWallHitEvent")]
 pub struct KisekiBulletWallHitEvent {
     pub cast_id: i64,
+    pub pattern_name: String,
     pub unit_id: i32,
     pub hit_x: f64,
     pub hit_y: f64,
@@ -208,6 +225,7 @@ pub struct KisekiBulletWallHitEvent {
 impl KisekiBulletWallHitEvent {
     pub fn new(
         cast_id: i64,
+        pattern_name: String,
         unit_id: i32,
         hit_x: f64,
         hit_y: f64,
@@ -216,6 +234,7 @@ impl KisekiBulletWallHitEvent {
     ) -> Self {
         Self {
             cast_id,
+            pattern_name,
             unit_id,
             hit_x,
             hit_y,
@@ -223,6 +242,11 @@ impl KisekiBulletWallHitEvent {
             despawn_bullet,
             cancelled: false,
         }
+    }
+
+    #[rename("getPatternName")]
+    pub fn get_pattern_name(self) -> String {
+        self.pattern_name
     }
 
     #[rename("shouldDespawnBullet")]
@@ -246,17 +270,27 @@ impl KisekiBulletWallHitEvent {
     }
 }
 
-/// Fired on the server when an active spell cast naturally expires or is cancelled.
+/// Fired on the server when an active pattern cast naturally expires or is cancelled.
 #[mocha_class("dev/kiseki/api/event/KisekiSpellEndEvent")]
 pub struct KisekiSpellEndEvent {
     pub cast_id: i64,
+    pub pattern_name: String,
     pub cancelled: bool,
 }
 
 #[mocha_class_impl]
 impl KisekiSpellEndEvent {
-    pub fn new(cast_id: i64, cancelled: bool) -> Self {
-        Self { cast_id, cancelled }
+    pub fn new(cast_id: i64, pattern_name: String, cancelled: bool) -> Self {
+        Self {
+            cast_id,
+            pattern_name,
+            cancelled,
+        }
+    }
+
+    #[rename("getPatternName")]
+    pub fn get_pattern_name(self) -> String {
+        self.pattern_name
     }
 }
 
