@@ -32,9 +32,14 @@ static DIMENSION_IDS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
 static OUTBOUND_PACKETS: OnceLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> = OnceLock::new();
 static SYNCED_VOXEL_SECTIONS: OnceLock<Mutex<HashSet<(u32, i32, i32, i32)>>> = OnceLock::new();
 static CAST_PATTERN_NAMES: OnceLock<Mutex<HashMap<i64, String>>> = OnceLock::new();
+static PATTERN_DAMAGES: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
 
 fn cast_pattern_names() -> &'static Mutex<HashMap<i64, String>> {
     CAST_PATTERN_NAMES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn pattern_damages() -> &'static Mutex<HashMap<String, f32>> {
+    PATTERN_DAMAGES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 fn dimension_ids() -> &'static Mutex<HashMap<String, u32>> {
@@ -816,6 +821,51 @@ pub fn native_release_cast_meta(cast_id: i64) {
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_set_pattern_damage(name: String, damage: f32) {
+    if damage.is_finite()
+        && damage >= 0.0
+        && let Ok(mut m) = pattern_damages().lock()
+    {
+        m.insert(name, damage);
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_pattern_hit_damage(cast_id: i64) -> f32 {
+    let custom = cast_pattern_names()
+        .lock()
+        .ok()
+        .and_then(|names| {
+            let pname = names.get(&cast_id)?;
+            pattern_damages().lock().ok()?.get(pname).copied()
+        });
+    custom.unwrap_or_else(|| mod_config().default_hit_damage)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+#[allow(clippy::too_many_arguments)]
+pub fn native_cast_pattern_id(
+    dim_id: i32,
+    name: String,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+    yaw_deg: f32,
+    pitch_deg: f32,
+    caster_id: i32,
+) -> i64 {
+    match cast_named_at_local_in_dim(
+        dim_id, &name, ox, oy, oz, yaw_deg, pitch_deg, 256.0, true, caster_id,
+    ) {
+        Ok((cast_id, _)) => cast_id.0 as i64,
+        Err(err) => {
+            eprintln!("[kiseki-mc] cast '{name}' failed: {err}");
+            -1
+        }
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_default_hit_damage() -> f32 {
     mod_config().default_hit_damage
 }
@@ -1098,7 +1148,7 @@ fn native_mc_version() -> String {
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-fn native_register_named_dmk(name: String, dmk_source: String) -> i32 {
+pub fn native_register_named_dmk(name: String, dmk_source: String) -> i32 {
     match register_named_dmk_spell(&name, &dmk_source) {
         Ok((_, count)) => count as i32,
         Err(err) => {

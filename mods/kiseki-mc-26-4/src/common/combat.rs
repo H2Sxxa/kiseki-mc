@@ -310,12 +310,12 @@ impl KisekiCombatTick {
         // 6. Dispatch cancellable KisekiBulletHitEvent, apply damage, and despawn hit bullets.
         let sources: DamageSources = Level::damageSources(base_level);
         let magic_src: DamageSource = DamageSources::magic(sources);
-        let default_dmg: f32 = kiseki_mc_api::native_default_hit_damage();
 
         let mut h_idx: i32 = 0i32;
         while h_idx < hit_count {
             let cast_id: i64 = kiseki_mc_api::native_hit_cast_id(h_idx);
             let h_pname: String = kiseki_mc_api::native_cast_pattern_name(cast_id);
+            let hit_dmg: f32 = kiseki_mc_api::native_pattern_hit_damage(cast_id);
             let unit_id: i32 = kiseki_mc_api::native_hit_unit_id(h_idx);
             let target_id: i32 = kiseki_mc_api::native_hit_target_id(h_idx);
             let caster_id: i32 = kiseki_mc_api::native_hit_caster_id(h_idx);
@@ -333,7 +333,7 @@ impl KisekiCombatTick {
                 hx,
                 hy,
                 hz,
-                default_dmg,
+                hit_dmg,
                 despawn_default,
             );
             KisekiEvents::dispatch_bullet_hit(hev);
