@@ -10,6 +10,7 @@
 
 use crate::common::api::{KisekiAttachedAnchors, KisekiCustomTags};
 use crate::common::commands::TypedHandleExt;
+use crate::common::resources::KisekiResourceLoader;
 use kiseki_mc_api::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
     KisekiSpellEndEvent, McEntity, McLivingEntity, McServerLevel,
@@ -211,6 +212,7 @@ impl KisekiCombatTick {
     /// runs entity/graze/wall queries, and dispatches all `KisekiEvents`.
     /// Returns the resolved `dim_id` so the caller can broadcast queued `SyncPacket`s.
     pub fn on_server_level_tick_core(level: ServerLevel, base_level: Level) -> i32 {
+        KisekiResourceLoader::ensure_synced(ServerLevel::getServer(level));
         let dim_id: i32 = Self::level_dim_id(base_level);
 
         // 0. If collidable casts are active in this dimension, pre-sync unsynced voxel sections

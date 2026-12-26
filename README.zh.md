@@ -36,20 +36,20 @@ Kiseki MC 不为每颗弹幕创建 Minecraft `Entity` 或逐 tick 积分位置�
 
 - **仓库地址**：[https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)（`studio/`）
 - **发布下载**：[https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
-- **常见流程**：在 Kiseki Studio 中编辑并预览 `.dmk` → 保存至 `config/kiseki/spells/` → 游戏内执行 `/kiseki reload`。
+- **常见流程**：在 Kiseki Studio 中编辑并预览 `.dmk` → 保存至模组或数据包的 `data/<namespace>/kiseki/patterns/` → 游戏内执行 `/reload`（或 `/kiseki reload`）。
 
 ---
 
 ## 游戏内命令
 
-将 `.dmk` 文件放入 `config/kiseki/spells/` 后执行 `/kiseki reload` 即可生效，无需重启游戏。
+将 `.dmk` 文件放入模组或数据包的 `data/<namespace>/kiseki/patterns/<name>.dmk` 中，执行 `/reload`（或 `/kiseki reload`）即可加载。
 
 | 命令 | 说明 |
 | :--- | :--- |
 | `/kiseki demo` | 沿当前准星方向施放内置演示弹幕 |
-| `/kiseki cast <name>` | 沿当前视角（yaw / pitch）施放指定 `.dmk` 弹幕 |
+| `/kiseki cast <name>` | 沿当前视角（yaw / pitch）施放指定 `.dmk` 弹幕（如 `kiseki:demo`） |
 | `/kiseki info <name>` | 查看弹幕的 `BindingManifest`（资源、标签、锚点、参数与 `///` 文档注释） |
-| `/kiseki reload` | 重新加载 `config/kiseki/spells/` 下的所有 `.dmk` 文件 |
+| `/kiseki reload` | 重新加载所有数据包中的 `data/<namespace>/kiseki/patterns/*.dmk` |
 | `/kiseki list` | 列出已注册弹幕名称及编译实例数 |
 | `/kiseki status` | 查看活跃施法数、GPU 段数与体素 epoch |
 | `/kiseki clear` | 清除所有维度中的活跃弹幕 |

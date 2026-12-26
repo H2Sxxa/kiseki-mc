@@ -5,3 +5,4 @@ pub mod combat;
 pub mod commands;
 pub mod network;
 pub mod renderer;
+pub mod resources;

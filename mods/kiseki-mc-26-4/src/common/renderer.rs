@@ -278,6 +278,11 @@ pub fn native_bucket_first_instance(idx: i32) -> i32 {
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_pipeline_path(pass_id: i32) -> String {
+    format!("pipeline/custom_shader_{pass_id}")
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
 pub fn native_custom_bucket_count() -> i32 {
     FRAME_SCRATCH
         .get()
@@ -445,9 +450,10 @@ impl KisekiRenderBridge {
         let snippets: Array<RenderPipeline_Snippet> = Array::<RenderPipeline_Snippet>::new(1i32);
         snippets[0i32] = snippet;
         let b: RenderPipeline_Builder = RenderPipeline::builder(snippets);
+        let loc_path: String = crate::common::renderer::native_custom_pipeline_path(pass_id);
         let _b0: RenderPipeline_Builder = RenderPipeline_Builder::withLocation_1(
             b,
-            Identifier::fromNamespaceAndPath("kiseki", "pipeline/custom_shader"),
+            Identifier::fromNamespaceAndPath("kiseki", loc_path),
         );
         let _b1: RenderPipeline_Builder = RenderPipeline_Builder::withVertexShader_1(b, entry.vsh);
         let _b2: RenderPipeline_Builder = RenderPipeline_Builder::withFragmentShader_1(b, entry.fsh);
@@ -471,7 +477,6 @@ impl KisekiRenderBridge {
             let _b9: RenderPipeline_Builder =
                 RenderPipeline_Builder::withBindGroupLayout(b, Self::SAMPLER0_LAYOUT.get());
         }
-        let _unused_id: i32 = pass_id;
         RenderPipeline_Builder::build(b)
     }
 

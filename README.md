@@ -36,20 +36,20 @@ For authoring and previewing `.dmk` patterns outside Minecraft, **[Kiseki Studio
 
 - **Repository**: [https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) (`studio/`)
 - **Releases**: [https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
-- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio, save them to `config/kiseki/spells/`, and run `/kiseki reload` in-game.
+- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio, save them to `data/<namespace>/kiseki/patterns/` in a mod or data pack, and run `/reload` (or `/kiseki reload`) in-game.
 
 ---
 
 ## In-Game Commands
 
-Place `.dmk` files in `config/kiseki/spells/` and run `/kiseki reload` to load changes without restarting.
+Place `.dmk` files under `data/<namespace>/kiseki/patterns/<name>.dmk` in your mod or data pack and run `/reload` (or `/kiseki reload`).
 
 | Command | Description |
 | :--- | :--- |
 | `/kiseki demo` | Cast the built-in demo pattern along your look direction |
-| `/kiseki cast <name>` | Cast a registered `.dmk` pattern along your look yaw and pitch |
+| `/kiseki cast <name>` | Cast a registered `.dmk` pattern (e.g. `kiseki:demo`) along your look yaw and pitch |
 | `/kiseki info <name>` | Print the pattern's `BindingManifest` (assets, tags, anchors, parameters, `///` docs) |
-| `/kiseki reload` | Reload all `.dmk` files from `config/kiseki/spells/` |
+| `/kiseki reload` | Reload all `.dmk` patterns from loaded data packs (`data/<namespace>/kiseki/patterns/`) |
 | `/kiseki list` | List registered pattern names and compiled instance counts |
 | `/kiseki status` | Show active casts, GPU segment count, and world voxel epoch |
 | `/kiseki clear` | Clear active casts across all dimensions |

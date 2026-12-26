@@ -16,6 +16,7 @@
 use crate::common::combat::KisekiCombatTick;
 use crate::common::commands::TypedHandleExt;
 use crate::common::renderer::KisekiRenderBridge;
+use crate::common::resources::KisekiResourceLoader;
 use kiseki_mc_api::events::{
     JArrayList, JConsumer, KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents,
     KisekiGrazeEvent, KisekiSpellCastEvent, KisekiSpellEndEvent, McEntity, McServerLevel,
@@ -524,10 +525,16 @@ impl Kiseki {
         );
     }
 
-    /// Registers a Wavefront `.obj` 3D bullet mesh under `symbol`, automatically binding
-    /// `import asset { <symbol> }` and returning the allocated `assetId` (`-1` on parse error).
+    /// Registers a Wavefront `.obj` 3D bullet mesh from a client resource pack (`assets/<ns>/<path>`),
+    /// automatically binding `import asset { <symbol> }` and returning the allocated `assetId` (`-1` on error).
     #[rename("registerMeshObj")]
-    pub fn register_mesh_obj(symbol: String, obj_source: String, directional: bool) -> i32 {
+    pub fn register_mesh_obj(symbol: String, location: Identifier, directional: bool) -> i32 {
+        KisekiResourceLoader::load_client_mesh_obj(symbol, location, directional)
+    }
+
+    /// Registers a Wavefront `.obj` 3D bullet mesh directly from an inline `.obj` string.
+    #[rename("registerMeshObjSource")]
+    pub fn register_mesh_obj_source(symbol: String, obj_source: String, directional: bool) -> i32 {
         kiseki_mc_api::native_register_mesh_obj(symbol, obj_source, directional)
     }
 

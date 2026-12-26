@@ -1,9 +1,7 @@
-//! Studio symbolic asset bindings, named spell registry (for third-party Java Modders),
-//! and hot-reloadable `config/kiseki/spells/*.dmk` directory loader.
+//! Studio symbolic asset bindings and named pattern registry (`data/<ns>/kiseki/patterns/*.dmk`
+//! + programmatic `Kiseki.pattern(...)` registration).
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use kiseki_mc_core::{BindingKind, HostBindings, SpellAsset, SpellId};
@@ -27,7 +25,7 @@ pub const STUDIO_ATLAS_BINDINGS: &[(&str, f64)] = &[
 ];
 
 /// Built-in Minecraft entity tags sampled automatically by `kiseki-mc`.
-pub const MC_BUILTIN_TAGS: &[&str] = &["player", "caster", "hostile"];
+pub const MC_BUILTIN_TAGS: &[&str] = &["living", "player", "caster", "hostile"];
 
 /// Returns [`HostBindings`] populated with all 14 Kiseki Studio procedural asset atlas IDs
 /// and Minecraft's built-in entity tags (`player`, `caster`, `hostile`).
@@ -183,11 +181,6 @@ pub fn format_spell_info(
     lines.join("\n")
 }
 
-/// Default directory where users and modpacks drop hot-reloadable `.dmk` spell cards.
-pub fn default_spells_dir() -> PathBuf {
-    PathBuf::from("config").join("kiseki").join("spells")
-}
-
 struct NamedSpellEntry {
     id: SpellId,
     instance_count: usize,
@@ -270,73 +263,4 @@ pub fn list_named_spells() -> Vec<(String, usize)> {
         .iter()
         .map(|(name, e)| (name.clone(), e.instance_count))
         .collect()
-}
-
-/// Result summary returned by [`scan_and_load_dmk_dir`].
-#[derive(Clone, Debug, Default)]
-pub struct ReloadReport {
-    /// Number of `.dmk` files successfully compiled and registered.
-    pub loaded: usize,
-    /// Per-file compile or I/O errors reported to chat/console.
-    pub errors: Vec<String>,
-}
-
-/// Ensures `dir` exists, seeds `demo.dmk` if missing, and loads every `*.dmk` file via `register_fn`.
-pub fn scan_and_load_dmk_dir<F>(dir: &Path, mut register_fn: F) -> ReloadReport
-where
-    F: FnMut(&str, &str) -> Result<usize, String>,
-{
-    let mut report = ReloadReport::default();
-    if let Err(err) = fs::create_dir_all(dir) {
-        report
-            .errors
-            .push(format!("failed to create {}: {err}", dir.display()));
-        return report;
-    }
-
-    let demo_path = dir.join("demo.dmk");
-    if !demo_path.exists() {
-        let _ = fs::write(&demo_path, crate::demo::DEMO_SPELL_DMK);
-    }
-
-    let entries = match fs::read_dir(dir) {
-        Ok(rd) => rd,
-        Err(err) => {
-            report
-                .errors
-                .push(format!("failed to read {}: {err}", dir.display()));
-            return report;
-        }
-    };
-
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_file()
-                && p.extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("dmk"))
-        })
-        .collect();
-    files.sort();
-
-    for path in files {
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        let source = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(err) => {
-                report.errors.push(format!("{stem}.dmk: read error: {err}"));
-                continue;
-            }
-        };
-        match register_fn(stem, &source) {
-            Ok(_) => report.loaded += 1,
-            Err(err) => report.errors.push(format!("{stem}.dmk: {err}")),
-        }
-    }
-
-    report
 }

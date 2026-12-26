@@ -1,7 +1,7 @@
-//! Built-in 3D showcase `.dmk` spell card automatically seeded into `config/kiseki/spells/demo.dmk`.
+//! Built-in 3D showcase `.dmk` pattern (also shipped in `data/kiseki/kiseki/patterns/demo.dmk`).
 
-/// Stable spell name for the built-in showcase spell card.
-pub const DEMO_SPELL_NAME: &str = "demo";
+/// Stable pattern ID for the built-in showcase pattern.
+pub const DEMO_SPELL_NAME: &str = "kiseki:demo";
 
 /// Built-in 3D glowing danmaku showcase spell card using Studio's procedural Touhou SDF assets.
 pub const DEMO_SPELL_DMK: &str = r#"

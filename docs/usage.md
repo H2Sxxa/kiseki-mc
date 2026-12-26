@@ -4,7 +4,7 @@ English | [简体中文](usage.zh.md)
 
 This guide covers authoring `.dmk` patterns, binding custom assets, tags, and parameters, handling gameplay events, and casting patterns from items, mobs, or datapack/modpack configs.
 
-> **Visual Editor**: **[Kiseki Studio](https://github.com/H2Sxxa/kiseki/releases)** (from [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)) provides a standalone 3D preview viewport, timeline scrubbing, and `.dmk` LSP completions for editing `.dmk` files before placing them in `config/kiseki/spells/` or embedding them in a mod.
+> **Visual Editor**: **[Kiseki Studio](https://github.com/H2Sxxa/kiseki/releases)** (from [H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)) provides a standalone 3D preview viewport, timeline scrubbing, and `.dmk` LSP completions for editing `.dmk` files before placing them in `data/<namespace>/kiseki/patterns/` or embedding them in a mod.
 
 ---
 
@@ -221,7 +221,12 @@ Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 To register a custom Wavefront `.obj` bullet mesh (with optional `vt` UVs, automatically bound to `import asset { <symbol> }`), bind a 2D resource-pack texture, or register a custom resource-pack GLSL shader (compiled to SPIR-V by RenderPearl):
 
 ```java
-int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
+// Load a `.obj` mesh from `assets/mymod/models/kiseki/rose.obj` (or use `registerMeshObjSource` for inline strings):
+int roseId = Kiseki.registerMeshObj(
+    "rose_petal",
+    Identifier.fromNamespaceAndPath("mymod", "models/kiseki/rose.obj"),
+    true
+);
 // styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
 Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
 
@@ -258,17 +263,17 @@ Kiseki.registerCustomShader(
 
 ---
 
-## 5. Disk Loading & Hot-Reload (`config/kiseki/spells/`)
+## 5. Data-Pack Loading & `/reload` (`data/<namespace>/kiseki/patterns/`)
 
-`.dmk` files can also be loaded from disk without writing Java code:
+`.dmk` patterns follow standard Minecraft data-pack conventions and reload automatically on `/reload` (or `/kiseki reload`):
 
-1. Save a file to `config/kiseki/spells/my_attack.dmk`.
-2. Run `/kiseki reload` in-game.
-3. Test with `/kiseki cast my_attack`, or inspect bindings with `/kiseki info my_attack`.
-4. To attach Java callbacks or cast a disk-loaded pattern from code, use `Kiseki.lookup("my_attack")`:
+1. Place a file at `data/mymod/kiseki/patterns/my_attack.dmk` inside your mod resources or a world data pack.
+2. Run `/reload` (or `/kiseki reload`) in-game.
+3. Test with `/kiseki cast mymod:my_attack`, or inspect bindings with `/kiseki info mymod:my_attack`.
+4. To attach Java callbacks or cast a data-pack pattern from code, use `Kiseki.lookup("mymod:my_attack")`:
 
 ```java
-KisekiPattern external = Kiseki.lookup("my_attack")
+KisekiPattern external = Kiseki.lookup("mymod:my_attack")
     .damage(5.0f)
     .onHit(ev -> { /* ... */ });
 

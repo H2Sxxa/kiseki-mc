@@ -10,6 +10,7 @@
 //! - `/kiseki status`       — prints runtime version, casts, GPU segments, and `world_epoch`
 //! - `/kiseki clear`        — clears all active casts
 
+use crate::common::resources::KisekiResourceLoader;
 use kiseki_mc_api::events::{KisekiEvents, KisekiSpellCastEvent, McEntity, McServerLevel};
 use mc_26_4_sys::com::mojang::brigadier::builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder,
@@ -84,17 +85,8 @@ pub fn native_spell_info(name: String) -> String {
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiCommandNative")]
-pub fn native_reload_spells() -> String {
-    let report = kiseki_mc_api::reload_spells_from_disk();
-    let mut out = format!(
-        "[Kiseki] Reloaded {} .dmk spell(s) from config/kiseki/spells/ ({} error(s)).",
-        report.loaded,
-        report.errors.len()
-    );
-    for err in report.errors.iter().take(5) {
-        out.push_str(&format!("\n[Kiseki] Error: {err}"));
-    }
-    out
+pub fn native_format_reload_result(loaded: i32) -> String {
+    format!("[Kiseki] Loaded {loaded} .dmk pattern(s) from data/<namespace>/kiseki/patterns/.")
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiCommandNative")]
@@ -254,7 +246,9 @@ impl KisekiReloadCommand {
 
     pub fn run(&self, ctx: CommandContext) -> i32 {
         let src: CommandSourceStack = CommandContext::getSource(ctx).cast::<CommandSourceStack>();
-        let msg: String = crate::common::commands::native_reload_spells();
+        let loaded: i32 =
+            KisekiResourceLoader::reload_from_server(CommandSourceStack::getServer(src));
+        let msg: String = crate::common::commands::native_format_reload_result(loaded);
         let comp: MutableComponent = Component::literal(msg);
         CommandSourceStack::sendSystemMessage(src, comp.cast::<Component>());
         1i32

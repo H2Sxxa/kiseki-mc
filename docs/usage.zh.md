@@ -4,7 +4,7 @@
 
 本指南介绍 `.dmk` 弹幕编写、自定义资源/标签/参数绑定、事件回调以及在物品、怪物 AI 或整合包配置中的调用方式。
 
-> **可视化编辑器**：[H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) 仓库（[Releases](https://github.com/H2Sxxa/kiseki/releases)）提供独立的 **Kiseki Studio**，支持 3D 预览、时间轴拖动与 `.dmk` LSP 补全，编辑完成后可放入 `config/kiseki/spells/` 或嵌入模组。
+> **可视化编辑器**：[H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) 仓库（[Releases](https://github.com/H2Sxxa/kiseki/releases)）提供独立的 **Kiseki Studio**，支持 3D 预览、时间轴拖动与 `.dmk` LSP 补全，编辑完成后可放入模组或数据包的 `data/<namespace>/kiseki/patterns/`。
 
 ---
 
@@ -221,7 +221,12 @@ Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 可注册 Wavefront `.obj` 文本（支持 `vt` UV，自动绑定到 `import asset { <symbol> }`）、绑定资源包 2D PNG 纹理，或绑定自定义资源包着色器（由 MC 26.4 RenderPearl 自动编译为 SPIR-V）：
 
 ```java
-int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
+// 从资源包 `assets/mymod/models/kiseki/rose.obj` 加载（内联字符串可用 `registerMeshObjSource`）：
+int roseId = Kiseki.registerMeshObj(
+    "rose_petal",
+    Identifier.fromNamespaceAndPath("mymod", "models/kiseki/rose.obj"),
+    true
+);
 // styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
 Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
 
@@ -258,17 +263,17 @@ Kiseki.registerCustomShader(
 
 ---
 
-## 5. 磁盘加载与热重载（`config/kiseki/spells/`）
+## 5. 数据包加载与 `/reload`（`data/<namespace>/kiseki/patterns/`）
 
-不编写 Java 代码时，也可以直接从磁盘加载 `.dmk` 文件：
+`.dmk` 弹幕遵循标准 Minecraft 数据包路径约定，随 `/reload`（或 `/kiseki reload`）自动重载：
 
-1. 将文件保存到 `config/kiseki/spells/my_attack.dmk`；
-2. 游戏内执行 `/kiseki reload`；
-3. 使用 `/kiseki cast my_attack` 测试，或 `/kiseki info my_attack` 查看绑定需求与注释；
-4. 如需在 Java 中为磁盘加载的弹幕附加回调或调用，使用 `Kiseki.lookup("my_attack")`：
+1. 将文件放入模组资源或存档数据包的 `data/mymod/kiseki/patterns/my_attack.dmk`；
+2. 游戏内执行 `/reload`（或 `/kiseki reload`）；
+3. 使用 `/kiseki cast mymod:my_attack` 测试，或 `/kiseki info mymod:my_attack` 查看绑定需求与注释；
+4. 如需在 Java 中为数据包弹幕附加回调或调用，使用 `Kiseki.lookup("mymod:my_attack")`：
 
 ```java
-KisekiPattern external = Kiseki.lookup("my_attack")
+KisekiPattern external = Kiseki.lookup("mymod:my_attack")
     .damage(5.0f)
     .onHit(ev -> { /* ... */ });
 

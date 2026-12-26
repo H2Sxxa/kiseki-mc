@@ -189,19 +189,18 @@ pub fn native_on_loader_init(ctx: &mut NativeContext, loader_name: String) {
     }
     let _ = client_scheduler();
 
-    let report = reload_spells_from_disk();
-    for err in &report.errors {
-        eprintln!("[kiseki-mc] spell reload warning: {err}");
-    }
+    // Register built-in fallback demo in-memory; data packs (`data/<ns>/kiseki/patterns/*.dmk`)
+    // are loaded automatically via Minecraft's ResourceManager on server start & `/reload`.
+    let _ = register_named_dmk_spell(demo::DEMO_SPELL_NAME, demo::DEMO_SPELL_DMK);
+    let _ = register_named_dmk_spell("demo", demo::DEMO_SPELL_DMK);
 
     KisekiSharedState::set_enabled(cfg.enabled);
 
     eprintln!(
-        "[kiseki-mc] initialized on {loader_name} (mc={}, supported_26_4+={}, enabled={}, loaded_spells={}, max_gpu_segments={})",
+        "[kiseki-mc] initialized on {loader_name} (mc={}, supported_26_4+={}, enabled={}, max_gpu_segments={})",
         mc_ver.raw,
         mc_ver.is_supported_26_4_plus(),
         cfg.enabled,
-        report.loaded,
         cfg.max_gpu_segments,
     );
 }
@@ -318,12 +317,43 @@ pub fn spell_info_summary(name: &str) -> String {
     spells::format_spell_info(name, asset, &bindings, &docs)
 }
 
-/// Scans `config/kiseki/spells/*.dmk`, compiling and hot-reloading every spell card.
-pub fn reload_spells_from_disk() -> spells::ReloadReport {
-    let dir = spells::default_spells_dir();
-    spells::scan_and_load_dmk_dir(&dir, |name, src| {
-        register_named_dmk_spell(name, src).map(|(_, count)| count)
-    })
+/// Registers a `.dmk` pattern loaded from a Minecraft data pack (`data/<ns>/kiseki/patterns/<stem>.dmk`).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_datapack_dmk(namespace: String, path: String, bytes: Vec<u8>) -> bool {
+    let Ok(source) = String::from_utf8(bytes) else {
+        eprintln!("[kiseki-mc] invalid UTF-8 in data/{namespace}/{path}");
+        return false;
+    };
+    let stem = path
+        .strip_prefix("kiseki/patterns/")
+        .unwrap_or(&path);
+    let stem = stem
+        .strip_suffix(".dmk")
+        .or_else(|| stem.strip_suffix(".DMK"))
+        .unwrap_or(stem);
+    let full_id = format!("{namespace}:{stem}");
+    match register_named_dmk_spell(&full_id, &source) {
+        Ok(_) => {
+            if namespace == "kiseki" && stem == "demo" {
+                let _ = register_named_dmk_spell("demo", &source);
+            }
+            true
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] failed to compile data/{namespace}/{path}: {err}");
+            false
+        }
+    }
+}
+
+/// Registers a Wavefront `.obj` 3D bullet mesh from raw UTF-8 bytes read out of a Minecraft resource pack.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_mesh_obj_bytes(symbol: String, bytes: Vec<u8>, directional: bool) -> i32 {
+    let Ok(source) = String::from_utf8(bytes) else {
+        eprintln!("[kiseki-mc] invalid UTF-8 in OBJ resource for '{symbol}'");
+        return -1;
+    };
+    native_register_mesh_obj(symbol, source, directional)
 }
 
 /// Converts Minecraft entity look angles (`mc_yaw_deg` = `yRot`, `mc_pitch_deg` = `xRot`)
@@ -354,7 +384,7 @@ pub fn cast_named_at_local_in_dim(
 ) -> Result<(CastId, usize), String> {
     let Some(spell_id) = spells::lookup_named_spell(name) else {
         return Err(format!(
-            "spell '{name}' not found (use /kiseki list or drop {name}.dmk into config/kiseki/spells/ and run /kiseki reload)"
+            "pattern '{name}' not found (place .dmk under data/<namespace>/kiseki/patterns/ and run /reload)"
         ));
     };
 
@@ -548,7 +578,7 @@ pub fn status_summary() -> String {
 pub fn format_spell_list() -> String {
     let list = spells::list_named_spells();
     if list.is_empty() {
-        return "[Kiseki] No spells registered. Drop .dmk files in config/kiseki/spells/ and run /kiseki reload".to_string();
+        return "[Kiseki] No patterns registered. Place .dmk files under data/<namespace>/kiseki/patterns/ and run /reload".to_string();
     }
     let items: Vec<String> = list
         .into_iter()
@@ -1371,7 +1401,7 @@ fn native_cast_named_directed(
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 fn native_reload_spells_dir() -> i32 {
-    reload_spells_from_disk().loaded as i32
+    spells::list_named_spells().len() as i32
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
