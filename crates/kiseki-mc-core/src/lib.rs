@@ -30,7 +30,7 @@ pub use kiseki_render::{
 pub use protocol::{CastControlOp, CastId, DimensionId, PlayerId, SyncPacket};
 pub use server::{
     CastEntityHit, CastSpec, CastWallHit, OutboundPacket, PlayerObserver, ServerConfig,
-    ServerScheduler,
+    ServerScheduler, SimEvent,
 };
 pub use spell::{ManifestCheckReport, SpellAsset, SpellId, SpellRegistry};
 

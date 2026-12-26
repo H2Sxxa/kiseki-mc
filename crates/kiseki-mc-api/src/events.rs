@@ -1,21 +1,40 @@
-//! Loader-agnostic public Java gameplay events (`dev.kiseki.api.event.*`) and listener bus.
+//! Cross-version, loader-agnostic public Java gameplay events (`dev.kiseki.api.event.*`)
+//! and listener bus (`dev.kiseki.api.event.KisekiEvents`).
 //!
-//! All events carry strongly-typed Minecraft references (`ServerLevel`, `Entity`, `LivingEntity`)
-//! so third-party modders never need manual `level.getEntity(id)` lookups:
-//! ```java
-//! FROST_BOLT.onHit(ev -> {
-//!     LivingEntity target = ev.getTarget();
-//!     Entity caster = ev.getCaster();
-//!     if (target != null) {
-//!         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
-//!     }
-//! });
-//! ```
+//! Minecraft entity/level fields use opaque zero-method `#[mocha_bind]` handles referencing
+//! the stable vanilla JVM internal names (`ServerLevel`, `Entity`, `LivingEntity`), so every
+//! Minecraft version mod (`kiseki-mc-26-4`, etc.) emits identical bytecode signatures and
+//! shares one single source of truth for event contracts.
 
-use crate::common::commands::TypedHandleExt;
-use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
-use mc_26_4_sys::net::minecraft::world::entity::{Entity, LivingEntity};
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
+
+/// Host-side type-check shim for Mocha's bytecode `.cast::<T>()` / `.is_instance::<T>()` translation.
+pub trait TypedHandleExt {
+    fn cast<T>(self) -> T;
+    fn is_instance<T>(&self) -> bool;
+}
+
+impl<H> TypedHandleExt for H {
+    fn cast<T>(self) -> T {
+        unreachable!("handle casts are translated to JVM bytecode")
+    }
+
+    fn is_instance<T>(&self) -> bool {
+        unreachable!("handle checks are translated to JVM bytecode")
+    }
+}
+
+/// Cross-version opaque handle for `net.minecraft.server.level.ServerLevel`.
+#[mocha_bind("net/minecraft/server/level/ServerLevel")]
+pub trait McServerLevel {}
+
+/// Cross-version opaque handle for `net.minecraft.world.entity.Entity`.
+#[mocha_bind("net/minecraft/world/entity/Entity")]
+pub trait McEntity {}
+
+/// Cross-version opaque handle for `net.minecraft.world.entity.LivingEntity`.
+#[mocha_bind("net/minecraft/world/entity/LivingEntity")]
+pub trait McLivingEntity {}
 
 #[mocha_bind("java/util/ArrayList")]
 pub trait JArrayList {
@@ -35,8 +54,8 @@ pub trait JConsumer {
 #[mocha_class("dev/kiseki/api/event/KisekiSpellCastEvent")]
 pub struct KisekiSpellCastEvent {
     pub spell_name: String,
-    pub level: ServerLevel,
-    pub caster: Entity,
+    pub level: McServerLevel,
+    pub caster: McEntity,
     pub ox: f64,
     pub oy: f64,
     pub oz: f64,
@@ -51,8 +70,8 @@ impl KisekiSpellCastEvent {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         spell_name: String,
-        level: ServerLevel,
-        caster: Entity,
+        level: McServerLevel,
+        caster: McEntity,
         ox: f64,
         oy: f64,
         oz: f64,
@@ -80,12 +99,12 @@ impl KisekiSpellCastEvent {
     }
 
     #[rename("getLevel")]
-    pub fn get_level(self) -> ServerLevel {
+    pub fn get_level(self) -> McServerLevel {
         self.level
     }
 
     #[rename("getCaster")]
-    pub fn get_caster(self) -> Entity {
+    pub fn get_caster(self) -> McEntity {
         self.caster
     }
 
@@ -105,9 +124,9 @@ impl KisekiSpellCastEvent {
 pub struct KisekiBulletHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
-    pub level: ServerLevel,
-    pub caster: Entity,
-    pub target: LivingEntity,
+    pub level: McServerLevel,
+    pub caster: McEntity,
+    pub target: McLivingEntity,
     pub unit_id: i32,
     pub target_entity_id: i32,
     pub caster_entity_id: i32,
@@ -125,9 +144,9 @@ impl KisekiBulletHitEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
-        level: ServerLevel,
-        caster: Entity,
-        target: LivingEntity,
+        level: McServerLevel,
+        caster: McEntity,
+        target: McLivingEntity,
         unit_id: i32,
         target_entity_id: i32,
         caster_entity_id: i32,
@@ -161,17 +180,17 @@ impl KisekiBulletHitEvent {
     }
 
     #[rename("getLevel")]
-    pub fn get_level(self) -> ServerLevel {
+    pub fn get_level(self) -> McServerLevel {
         self.level
     }
 
     #[rename("getCaster")]
-    pub fn get_caster(self) -> Entity {
+    pub fn get_caster(self) -> McEntity {
         self.caster
     }
 
     #[rename("getTarget")]
-    pub fn get_target(self) -> LivingEntity {
+    pub fn get_target(self) -> McLivingEntity {
         self.target
     }
 
@@ -211,9 +230,9 @@ impl KisekiBulletHitEvent {
 pub struct KisekiGrazeEvent {
     pub cast_id: i64,
     pub pattern_name: String,
-    pub level: ServerLevel,
-    pub caster: Entity,
-    pub player: Entity,
+    pub level: McServerLevel,
+    pub caster: McEntity,
+    pub player: McEntity,
     pub unit_id: i32,
     pub player_entity_id: i32,
     pub caster_entity_id: i32,
@@ -228,9 +247,9 @@ impl KisekiGrazeEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
-        level: ServerLevel,
-        caster: Entity,
-        player: Entity,
+        level: McServerLevel,
+        caster: McEntity,
+        player: McEntity,
         unit_id: i32,
         player_entity_id: i32,
         caster_entity_id: i32,
@@ -259,17 +278,17 @@ impl KisekiGrazeEvent {
     }
 
     #[rename("getLevel")]
-    pub fn get_level(self) -> ServerLevel {
+    pub fn get_level(self) -> McServerLevel {
         self.level
     }
 
     #[rename("getCaster")]
-    pub fn get_caster(self) -> Entity {
+    pub fn get_caster(self) -> McEntity {
         self.caster
     }
 
     #[rename("getPlayer")]
-    pub fn get_player(self) -> Entity {
+    pub fn get_player(self) -> McEntity {
         self.player
     }
 }
@@ -279,8 +298,8 @@ impl KisekiGrazeEvent {
 pub struct KisekiBulletWallHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
-    pub level: ServerLevel,
-    pub caster: Entity,
+    pub level: McServerLevel,
+    pub caster: McEntity,
     pub unit_id: i32,
     pub caster_entity_id: i32,
     pub hit_x: f64,
@@ -296,8 +315,8 @@ impl KisekiBulletWallHitEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
-        level: ServerLevel,
-        caster: Entity,
+        level: McServerLevel,
+        caster: McEntity,
         unit_id: i32,
         caster_entity_id: i32,
         hit_x: f64,
@@ -326,12 +345,12 @@ impl KisekiBulletWallHitEvent {
     }
 
     #[rename("getLevel")]
-    pub fn get_level(self) -> ServerLevel {
+    pub fn get_level(self) -> McServerLevel {
         self.level
     }
 
     #[rename("getCaster")]
-    pub fn get_caster(self) -> Entity {
+    pub fn get_caster(self) -> McEntity {
         self.caster
     }
 
@@ -361,13 +380,18 @@ impl KisekiBulletWallHitEvent {
 pub struct KisekiSpellEndEvent {
     pub cast_id: i64,
     pub pattern_name: String,
-    pub level: ServerLevel,
+    pub level: McServerLevel,
     pub cancelled: bool,
 }
 
 #[mocha_class_impl]
 impl KisekiSpellEndEvent {
-    pub fn new(cast_id: i64, pattern_name: String, level: ServerLevel, cancelled: bool) -> Self {
+    pub fn new(
+        cast_id: i64,
+        pattern_name: String,
+        level: McServerLevel,
+        cancelled: bool,
+    ) -> Self {
         Self {
             cast_id,
             pattern_name,
@@ -382,12 +406,12 @@ impl KisekiSpellEndEvent {
     }
 
     #[rename("getLevel")]
-    pub fn get_level(self) -> ServerLevel {
+    pub fn get_level(self) -> McServerLevel {
         self.level
     }
 }
 
-/// Loader-agnostic public event bus (`dev.kiseki.api.event.KisekiEvents`).
+/// Cross-version, loader-agnostic public event bus (`dev.kiseki.api.event.KisekiEvents`).
 #[mocha_class("dev/kiseki/api/event/KisekiEvents")]
 pub struct KisekiEvents;
 

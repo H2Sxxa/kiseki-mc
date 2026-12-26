@@ -8,6 +8,7 @@
 pub mod billboard;
 pub mod config;
 pub mod demo;
+pub mod events;
 pub mod mesh3d;
 pub mod spells;
 pub mod version;
@@ -15,12 +16,12 @@ pub mod version;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
-pub use kiseki_mc_core::{Vec3, mc_tick_to_sim_time};
+pub use kiseki_mc_core::{SimEvent, Vec3, mc_tick_to_sim_time};
 
 use kiseki_mc_core::{
-    AnalyticSolid, BindingKind, CameraSnapshot, CastControlOp, CastEntityHit, CastId, CastSpec,
-    CastWallHit, ClientScheduler, DimensionId, EntitySnapshot, EntityVolume, PlayerId,
-    PlayerObserver, ServerScheduler, SpellId, SyncPacket,
+    AnalyticSolid, BindingKind, CameraSnapshot, CastControlOp, CastId, CastSpec, ClientScheduler,
+    DimensionId, EntitySnapshot, EntityVolume, HitPolicy, PlayerId, PlayerObserver,
+    ServerScheduler, SpellId, SyncPacket,
 };
 use mocha_jvm::{NativeContext, mocha_class, mocha_class_impl, mocha_native, mocha_shared};
 
@@ -119,10 +120,7 @@ fn enqueue_outbound_sync_packet(dim_id: DimensionId, packet: &SyncPacket) {
 struct CombatTickScratch {
     core_entities: Vec<EntityVolume>,
     graze_entities: Vec<EntityVolume>,
-    hits: Vec<CastEntityHit>,
-    grazes: Vec<CastEntityHit>,
-    wall_hits: Vec<CastWallHit>,
-    ended_casts: Vec<i64>,
+    events: Vec<SimEvent>,
     bounds: [f64; 6],
     has_bounds: bool,
 }
@@ -230,13 +228,15 @@ pub fn native_advance_dimension_tick(dim_id: i32) -> i64 {
     };
 
     if let Ok(mut scratch) = combat_scratch().lock() {
-        scratch.ended_casts.clear();
+        let mut seen_ended = HashSet::new();
         for out in &expired_packets {
-            if let kiseki_mc_core::SyncPacket::LeaveCast { cast_id } = out.packet {
-                let cid = cast_id.0 as i64;
-                if !scratch.ended_casts.contains(&cid) {
-                    scratch.ended_casts.push(cid);
-                }
+            if let kiseki_mc_core::SyncPacket::LeaveCast { cast_id } = out.packet
+                && seen_ended.insert(cast_id.0)
+            {
+                scratch.events.push(SimEvent::CastEnded {
+                    cast_id,
+                    cancelled: false,
+                });
             }
         }
     }
@@ -577,8 +577,7 @@ pub fn native_prepare_combat_tick(dim_id: i32) -> bool {
     };
     scratch.core_entities.clear();
     scratch.graze_entities.clear();
-    scratch.hits.clear();
-    scratch.grazes.clear();
+    scratch.events.clear();
     if let Some(b) = bounds {
         scratch.bounds = [
             b.min().x,
@@ -659,7 +658,9 @@ pub fn native_push_combat_entity(
     }
 }
 
-/// Runs continuous-time collision, graze, and wall-impact queries over `dim_id`'s tick window.
+/// Runs continuous-time hit, graze, and wall-impact queries over `dim_id`'s tick window,
+/// appending all detected [`SimEvent`]s to the unified tick event queue.
+/// Returns the total queued event count for this tick.
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_run_combat_queries(dim_id: i32) -> i32 {
     let dim = DimensionId(dim_id.max(0) as u32);
@@ -674,28 +675,23 @@ pub fn native_run_combat_queries(dim_id: i32) -> i32 {
         return 0;
     };
     let Some(window) = server.current_tick_window(dim) else {
-        return 0;
+        return scratch.events.len() as i32;
     };
-    match server.query_entity_hits_and_grazes(
+    match server.query_combat_events(
         dim,
         &scratch.core_entities,
         &scratch.graze_entities,
         window,
         cfg.friendly_fire,
     ) {
-        Ok((hits, grazes)) => {
-            let count = hits.len() as i32;
-            scratch.hits = hits;
-            scratch.grazes = grazes;
-            scratch.wall_hits = server.query_wall_hits(dim, window).unwrap_or_default();
-            count
+        Ok(mut combat_events) => {
+            scratch.events.append(&mut combat_events);
         }
         Err(err) => {
-            eprintln!("[kiseki-mc] query_entity_hits_and_grazes({dim_id}) error: {err}");
-            scratch.wall_hits.clear();
-            0
+            eprintln!("[kiseki-mc] query_combat_events({dim_id}) error: {err}");
         }
     }
+    scratch.events.len() as i32
 }
 
 /// Claims an unsynced `16x16x16` chunk section `(dim_id, cx, cy, cz)` for initial voxel population.
@@ -725,55 +721,133 @@ pub fn native_unload_dimension(dim_id: i32) {
     }
 }
 
+/// Unified event kind tags for `native_event_kind(i)`:
+/// `0` = `CastEnded`, `1` = `BulletHit`, `2` = `Graze`, `3` = `WallHit`.
+pub const EVENT_KIND_CAST_ENDED: i32 = 0;
+pub const EVENT_KIND_BULLET_HIT: i32 = 1;
+pub const EVENT_KIND_GRAZE: i32 = 2;
+pub const EVENT_KIND_WALL_HIT: i32 = 3;
+
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_wall_hit_count() -> i32 {
+pub fn native_event_count() -> i32 {
     combat_scratch()
         .lock()
         .ok()
-        .map(|s| s.wall_hits.len() as i32)
+        .map(|s| s.events.len() as i32)
         .unwrap_or(0)
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_wall_hit_cast_id(i: i32) -> i64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.cast_id.0 as i64))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_wall_hit_unit_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.unit_id as i32))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_wall_hit_caster_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.caster_entity_id))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_wall_hit_coord(i: i32, axis: i32) -> f64 {
+pub fn native_event_kind(i: i32) -> i32 {
     combat_scratch()
         .lock()
         .ok()
         .and_then(|s| {
-            s.wall_hits.get(i as usize).map(|h| match axis {
-                0 => h.position.x,
-                1 => h.position.y,
-                _ => h.position.z,
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { .. } => EVENT_KIND_CAST_ENDED,
+                SimEvent::BulletHit(_) => EVENT_KIND_BULLET_HIT,
+                SimEvent::Graze(_) => EVENT_KIND_GRAZE,
+                SimEvent::WallHit(_) => EVENT_KIND_WALL_HIT,
+            })
+        })
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_cast_id(i: i32) -> i64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { cast_id, .. } => cast_id.0 as i64,
+                SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.cast_id.0 as i64,
+                SimEvent::WallHit(w) => w.cast_id.0 as i64,
+            })
+        })
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_unit_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { .. } => -1,
+                SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.contact.unit.0 as i32,
+                SimEvent::WallHit(w) => w.unit_id as i32,
+            })
+        })
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_caster_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { .. } => -1,
+                SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.caster_entity_id,
+                SimEvent::WallHit(w) => w.caster_entity_id,
+            })
+        })
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_target_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.contact.entity_id as i32,
+                SimEvent::CastEnded { .. } | SimEvent::WallHit(_) => -1,
+            })
+        })
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_coord(i: i32, axis: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| {
+                let pos = match ev {
+                    SimEvent::CastEnded { .. } => Vec3::ZERO,
+                    SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.contact.position,
+                    SimEvent::WallHit(w) => w.position,
+                };
+                match axis {
+                    0 => pos.x,
+                    1 => pos.y,
+                    _ => pos.z,
+                }
             })
         })
         .unwrap_or(0.0)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_flag(i: i32) -> bool {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { cancelled, .. } => *cancelled,
+                SimEvent::BulletHit(h) => h.contact.hit_policy == HitPolicy::Despawn,
+                SimEvent::WallHit(_) => true,
+                SimEvent::Graze(_) => false,
+            })
+        })
+        .unwrap_or(false)
 }
 
 const SYNC_BATCH_MAGIC: &[u8; 4] = b"KSKB";
@@ -952,148 +1026,6 @@ pub fn native_cast_pattern_id(
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_default_hit_damage() -> f32 {
     mod_config().default_hit_damage
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_cast_id(i: i32) -> i64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.hits.get(i as usize).map(|h| h.cast_id.0 as i64))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_unit_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.hits.get(i as usize).map(|h| h.contact.unit.0 as i32))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_target_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.hits.get(i as usize).map(|h| h.contact.entity_id as i32))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_caster_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.hits.get(i as usize).map(|h| h.caster_entity_id))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_coord(i: i32, axis: i32) -> f64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| {
-            s.hits.get(i as usize).map(|h| match axis {
-                0 => h.contact.position.x,
-                1 => h.contact.position.y,
-                _ => h.contact.position.z,
-            })
-        })
-        .unwrap_or(0.0)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_hit_despawns(i: i32) -> bool {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| {
-            s.hits
-                .get(i as usize)
-                .map(|h| h.contact.hit_policy == kiseki_mc_core::HitPolicy::Despawn)
-        })
-        .unwrap_or(true)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_count() -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .map(|s| s.grazes.len() as i32)
-        .unwrap_or(0)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_cast_id(i: i32) -> i64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.grazes.get(i as usize).map(|h| h.cast_id.0 as i64))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_unit_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.grazes.get(i as usize).map(|h| h.contact.unit.0 as i32))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_player_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.grazes.get(i as usize).map(|h| h.contact.entity_id as i32))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_caster_id(i: i32) -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.grazes.get(i as usize).map(|h| h.caster_entity_id))
-        .unwrap_or(-1)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_graze_coord(i: i32, axis: i32) -> f64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| {
-            s.grazes.get(i as usize).map(|h| match axis {
-                0 => h.contact.position.x,
-                1 => h.contact.position.y,
-                _ => h.contact.position.z,
-            })
-        })
-        .unwrap_or(0.0)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_ended_cast_count() -> i32 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .map(|s| s.ended_casts.len() as i32)
-        .unwrap_or(0)
-}
-
-#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
-pub fn native_ended_cast_id(i: i32) -> i64 {
-    combat_scratch()
-        .lock()
-        .ok()
-        .and_then(|s| s.ended_casts.get(i as usize).copied())
-        .unwrap_or(-1)
 }
 
 /// Despawns a single bullet unit in `dim_id` on both server and client (`KillUnitsBatch`).

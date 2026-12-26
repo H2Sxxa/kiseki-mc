@@ -3,6 +3,5 @@
 pub mod api;
 pub mod combat;
 pub mod commands;
-pub mod events;
 pub mod network;
 pub mod renderer;

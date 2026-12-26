@@ -10,9 +10,9 @@
 
 use crate::common::api::KisekiCustomTags;
 use crate::common::commands::TypedHandleExt;
-use crate::common::events::{
+use kiseki_mc_api::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
-    KisekiSpellEndEvent,
+    KisekiSpellEndEvent, McEntity, McLivingEntity, McServerLevel,
 };
 use mc_26_4_sys::java::util::List as JList;
 use mc_26_4_sys::java::util::function::Predicate;
@@ -206,196 +206,182 @@ impl KisekiCombatTick {
             );
         }
 
-        // 1. Advance this dimension's server tick (flushes staged voxel deltas & GCs expired casts).
+        // 1. Advance this dimension's server tick (flushes voxel deltas & enqueues CastEnded events).
         let _epoch: i64 = kiseki_mc_api::native_advance_dimension_tick(dim_id);
 
-        // 2. Dispatch KisekiSpellEndEvent for any casts that naturally expired this tick.
-        let ended_count: i32 = kiseki_mc_api::native_ended_cast_count();
-        let mut e_idx: i32 = 0i32;
-        while e_idx < ended_count {
-            let cid: i64 = kiseki_mc_api::native_ended_cast_id(e_idx);
-            let pname: String = kiseki_mc_api::native_cast_pattern_name(cid);
-            let ev: KisekiSpellEndEvent = KisekiSpellEndEvent::new(cid, pname, level, false);
-            KisekiEvents::dispatch_spell_end(ev);
-            kiseki_mc_api::native_release_cast_meta(cid);
-            e_idx = e_idx + 1i32;
-        }
+        // 2. When collidable casts are active, sample entities and append combat SimEvents.
+        if has_combat_bounds {
+            let box_bb: AABB = AABB::new(min_x, min_y, min_z, max_x, max_y, max_z);
 
-        // 3. Skip entity sampling completely when no collidable casts are active in this dimension.
-        if !has_combat_bounds {
-            return dim_id;
-        }
+            let null_ent: Entity = JvmObject::null().cast::<Entity>();
+            let living_pred: Predicate = Self::living_selector();
+            let raw_list: JList = Level::getEntities(base_level, null_ent, box_bb, living_pred);
+            let list: JUtilList = raw_list.cast::<JUtilList>();
+            let count: i32 = JUtilList::size(list);
 
-        let box_bb: AABB = AABB::new(min_x, min_y, min_z, max_x, max_y, max_z);
-
-        let null_ent: Entity = JvmObject::null().cast::<Entity>();
-        let living_pred: Predicate = Self::living_selector();
-        let raw_list: JList = Level::getEntities(base_level, null_ent, box_bb, living_pred);
-        let list: JUtilList = raw_list.cast::<JUtilList>();
-        let count: i32 = JUtilList::size(list);
-
-        kiseki_mc_api::native_clear_tag_snapshots();
-        let mut i: i32 = 0i32;
-        while i < count {
-            let obj: JvmObject = JUtilList::get(list, i);
-            if obj.is_instance::<LivingEntity>() {
-                let ent: Entity = obj.cast::<Entity>();
-                if Entity::isAlive(ent) {
-                    let is_player: bool = obj.is_instance::<ServerPlayer>();
-                    let vel: McVec3 = Entity::getDeltaMovement(ent);
-                    let ex: f64 = Entity::getX(ent);
-                    let ey: f64 = Entity::getY(ent);
-                    let ez: f64 = Entity::getZ(ent);
-                    let evx: f64 = McVec3::x(vel);
-                    let evy: f64 = McVec3::y(vel);
-                    let evz: f64 = McVec3::z(vel);
-                    kiseki_mc_api::native_push_combat_entity(
-                        Entity::getId(ent),
-                        is_player,
-                        ex,
-                        ey,
-                        ez,
-                        evx,
-                        evy,
-                        evz,
-                        Entity::getBbWidth(ent),
-                        Entity::getBbHeight(ent),
-                    );
-                    KisekiCustomTags::evaluate_entity(ent, ex, ey, ez, evx, evy, evz);
-                }
-            }
-            i = i + 1i32;
-        }
-
-        // 5. Run continuous-time hit, graze, and wall-impact queries in Rust.
-        let hit_count: i32 = kiseki_mc_api::native_run_combat_queries(dim_id);
-
-        // 5. Dispatch KisekiGrazeEvent for every newly grazed player.
-        let graze_count: i32 = kiseki_mc_api::native_graze_count();
-        let mut g_idx: i32 = 0i32;
-        while g_idx < graze_count {
-            let g_cast_id: i64 = kiseki_mc_api::native_graze_cast_id(g_idx);
-            let g_pname: String = kiseki_mc_api::native_cast_pattern_name(g_cast_id);
-            let g_player_id: i32 = kiseki_mc_api::native_graze_player_id(g_idx);
-            let g_caster_id: i32 = kiseki_mc_api::native_graze_caster_id(g_idx);
-            let g_caster: Entity = if g_caster_id >= 0i32 {
-                ServerLevel::getEntity(level, g_caster_id)
-            } else {
-                JvmObject::null().cast::<Entity>()
-            };
-            let g_player: Entity = ServerLevel::getEntity(level, g_player_id);
-            let gev: KisekiGrazeEvent = KisekiGrazeEvent::new(
-                g_cast_id,
-                g_pname,
-                level,
-                g_caster,
-                g_player,
-                kiseki_mc_api::native_graze_unit_id(g_idx),
-                g_player_id,
-                g_caster_id,
-                kiseki_mc_api::native_graze_coord(g_idx, 0i32),
-                kiseki_mc_api::native_graze_coord(g_idx, 1i32),
-                kiseki_mc_api::native_graze_coord(g_idx, 2i32),
-            );
-            KisekiEvents::dispatch_graze(gev);
-            g_idx = g_idx + 1i32;
-        }
-
-        // 5b. Dispatch KisekiBulletWallHitEvent for bullets striking solid voxel walls.
-        let wall_count: i32 = kiseki_mc_api::native_wall_hit_count();
-        let mut w_idx: i32 = 0i32;
-        while w_idx < wall_count {
-            let w_cast_id: i64 = kiseki_mc_api::native_wall_hit_cast_id(w_idx);
-            let w_pname: String = kiseki_mc_api::native_cast_pattern_name(w_cast_id);
-            let w_unit_id: i32 = kiseki_mc_api::native_wall_hit_unit_id(w_idx);
-            let w_caster_id: i32 = kiseki_mc_api::native_wall_hit_caster_id(w_idx);
-            let w_caster: Entity = if w_caster_id >= 0i32 {
-                ServerLevel::getEntity(level, w_caster_id)
-            } else {
-                JvmObject::null().cast::<Entity>()
-            };
-            let wev: KisekiBulletWallHitEvent = KisekiBulletWallHitEvent::new(
-                w_cast_id,
-                w_pname,
-                level,
-                w_caster,
-                w_unit_id,
-                w_caster_id,
-                kiseki_mc_api::native_wall_hit_coord(w_idx, 0i32),
-                kiseki_mc_api::native_wall_hit_coord(w_idx, 1i32),
-                kiseki_mc_api::native_wall_hit_coord(w_idx, 2i32),
-                true,
-            );
-            KisekiEvents::dispatch_bullet_wall_hit(wev);
-            if !wev.is_cancelled() && wev.should_despawn_bullet() {
-                kiseki_mc_api::native_despawn_bullet_unit(dim_id, w_cast_id, w_unit_id);
-            }
-            w_idx = w_idx + 1i32;
-        }
-
-        if hit_count <= 0i32 {
-            return dim_id;
-        }
-
-        // 6. Dispatch cancellable KisekiBulletHitEvent, apply damage, and despawn hit bullets.
-        let sources: DamageSources = Level::damageSources(base_level);
-        let magic_src: DamageSource = DamageSources::magic(sources);
-
-        let mut h_idx: i32 = 0i32;
-        while h_idx < hit_count {
-            let cast_id: i64 = kiseki_mc_api::native_hit_cast_id(h_idx);
-            let h_pname: String = kiseki_mc_api::native_cast_pattern_name(cast_id);
-            let hit_dmg: f32 = kiseki_mc_api::native_pattern_hit_damage(cast_id);
-            let unit_id: i32 = kiseki_mc_api::native_hit_unit_id(h_idx);
-            let target_id: i32 = kiseki_mc_api::native_hit_target_id(h_idx);
-            let caster_id: i32 = kiseki_mc_api::native_hit_caster_id(h_idx);
-            let hx: f64 = kiseki_mc_api::native_hit_coord(h_idx, 0i32);
-            let hy: f64 = kiseki_mc_api::native_hit_coord(h_idx, 1i32);
-            let hz: f64 = kiseki_mc_api::native_hit_coord(h_idx, 2i32);
-            let despawn_default: bool = kiseki_mc_api::native_hit_despawns(h_idx);
-
-            let h_caster: Entity = if caster_id >= 0i32 {
-                ServerLevel::getEntity(level, caster_id)
-            } else {
-                JvmObject::null().cast::<Entity>()
-            };
-            let target_ent: Entity = ServerLevel::getEntity(level, target_id);
-            let target_obj: JvmObject = target_ent.cast::<JvmObject>();
-            let h_target: LivingEntity = if target_obj.is_instance::<LivingEntity>() {
-                target_obj.cast::<LivingEntity>()
-            } else {
-                JvmObject::null().cast::<LivingEntity>()
-            };
-
-            let hev: KisekiBulletHitEvent = KisekiBulletHitEvent::new(
-                cast_id,
-                h_pname,
-                level,
-                h_caster,
-                h_target,
-                unit_id,
-                target_id,
-                caster_id,
-                hx,
-                hy,
-                hz,
-                hit_dmg,
-                despawn_default,
-            );
-            KisekiEvents::dispatch_bullet_hit(hev);
-
-            if !hev.is_cancelled() {
-                if target_obj.is_instance::<LivingEntity>() {
-                    let dmg: f32 = hev.get_damage();
-                    if dmg > 0.0f32 {
-                        let _hurt: bool = LivingEntity::hurtServer(h_target, level, magic_src, dmg);
+            kiseki_mc_api::native_clear_tag_snapshots();
+            let mut i: i32 = 0i32;
+            while i < count {
+                let obj: JvmObject = JUtilList::get(list, i);
+                if obj.is_instance::<LivingEntity>() {
+                    let ent: Entity = obj.cast::<Entity>();
+                    if Entity::isAlive(ent) {
+                        let is_player: bool = obj.is_instance::<ServerPlayer>();
+                        let vel: McVec3 = Entity::getDeltaMovement(ent);
+                        let ex: f64 = Entity::getX(ent);
+                        let ey: f64 = Entity::getY(ent);
+                        let ez: f64 = Entity::getZ(ent);
+                        let evx: f64 = McVec3::x(vel);
+                        let evy: f64 = McVec3::y(vel);
+                        let evz: f64 = McVec3::z(vel);
+                        kiseki_mc_api::native_push_combat_entity(
+                            Entity::getId(ent),
+                            is_player,
+                            ex,
+                            ey,
+                            ez,
+                            evx,
+                            evy,
+                            evz,
+                            Entity::getBbWidth(ent),
+                            Entity::getBbHeight(ent),
+                        );
+                        KisekiCustomTags::evaluate_entity(ent, ex, ey, ez, evx, evy, evz);
                     }
                 }
-                if hev.should_despawn_bullet() {
+                i = i + 1i32;
+            }
+
+            let _queued: i32 = kiseki_mc_api::native_run_combat_queries(dim_id);
+        }
+
+        // 3. Single unified dispatch loop over all queued SimEvents for this tick.
+        let ev_count: i32 = kiseki_mc_api::native_event_count();
+        if ev_count <= 0i32 {
+            return dim_id;
+        }
+
+        let mc_level: McServerLevel = level.cast::<McServerLevel>();
+        let mut idx: i32 = 0i32;
+        while idx < ev_count {
+            let kind: i32 = kiseki_mc_api::native_event_kind(idx);
+            let cast_id: i64 = kiseki_mc_api::native_event_cast_id(idx);
+            let pname: String = kiseki_mc_api::native_cast_pattern_name(cast_id);
+
+            if kind == 0i32 {
+                // SimEvent::CastEnded
+                let cancelled: bool = kiseki_mc_api::native_event_flag(idx);
+                let ev: KisekiSpellEndEvent =
+                    KisekiSpellEndEvent::new(cast_id, pname, mc_level, cancelled);
+                KisekiEvents::dispatch_spell_end(ev);
+                kiseki_mc_api::native_release_cast_meta(cast_id);
+            } else if kind == 2i32 {
+                // SimEvent::Graze
+                let player_id: i32 = kiseki_mc_api::native_event_target_id(idx);
+                let caster_id: i32 = kiseki_mc_api::native_event_caster_id(idx);
+                let caster: McEntity = if caster_id >= 0i32 {
+                    ServerLevel::getEntity(level, caster_id).cast::<McEntity>()
+                } else {
+                    JvmObject::null().cast::<McEntity>()
+                };
+                let player: McEntity = ServerLevel::getEntity(level, player_id).cast::<McEntity>();
+                let gev: KisekiGrazeEvent = KisekiGrazeEvent::new(
+                    cast_id,
+                    pname,
+                    mc_level,
+                    caster,
+                    player,
+                    kiseki_mc_api::native_event_unit_id(idx),
+                    player_id,
+                    caster_id,
+                    kiseki_mc_api::native_event_coord(idx, 0i32),
+                    kiseki_mc_api::native_event_coord(idx, 1i32),
+                    kiseki_mc_api::native_event_coord(idx, 2i32),
+                );
+                KisekiEvents::dispatch_graze(gev);
+            } else if kind == 3i32 {
+                // SimEvent::WallHit
+                let unit_id: i32 = kiseki_mc_api::native_event_unit_id(idx);
+                let caster_id: i32 = kiseki_mc_api::native_event_caster_id(idx);
+                let caster: McEntity = if caster_id >= 0i32 {
+                    ServerLevel::getEntity(level, caster_id).cast::<McEntity>()
+                } else {
+                    JvmObject::null().cast::<McEntity>()
+                };
+                let wev: KisekiBulletWallHitEvent = KisekiBulletWallHitEvent::new(
+                    cast_id,
+                    pname,
+                    mc_level,
+                    caster,
+                    unit_id,
+                    caster_id,
+                    kiseki_mc_api::native_event_coord(idx, 0i32),
+                    kiseki_mc_api::native_event_coord(idx, 1i32),
+                    kiseki_mc_api::native_event_coord(idx, 2i32),
+                    kiseki_mc_api::native_event_flag(idx),
+                );
+                KisekiEvents::dispatch_bullet_wall_hit(wev);
+                if !wev.is_cancelled() && wev.should_despawn_bullet() {
                     kiseki_mc_api::native_despawn_bullet_unit(dim_id, cast_id, unit_id);
                 }
+            } else if kind == 1i32 {
+                // SimEvent::BulletHit
+                let hit_dmg: f32 = kiseki_mc_api::native_pattern_hit_damage(cast_id);
+                let unit_id: i32 = kiseki_mc_api::native_event_unit_id(idx);
+                let target_id: i32 = kiseki_mc_api::native_event_target_id(idx);
+                let caster_id: i32 = kiseki_mc_api::native_event_caster_id(idx);
+                let hx: f64 = kiseki_mc_api::native_event_coord(idx, 0i32);
+                let hy: f64 = kiseki_mc_api::native_event_coord(idx, 1i32);
+                let hz: f64 = kiseki_mc_api::native_event_coord(idx, 2i32);
+                let despawn_default: bool = kiseki_mc_api::native_event_flag(idx);
+
+                let caster: McEntity = if caster_id >= 0i32 {
+                    ServerLevel::getEntity(level, caster_id).cast::<McEntity>()
+                } else {
+                    JvmObject::null().cast::<McEntity>()
+                };
+                let target_ent: Entity = ServerLevel::getEntity(level, target_id);
+                let target_obj: JvmObject = target_ent.cast::<JvmObject>();
+                let target_living: LivingEntity = if target_obj.is_instance::<LivingEntity>() {
+                    target_obj.cast::<LivingEntity>()
+                } else {
+                    JvmObject::null().cast::<LivingEntity>()
+                };
+
+                let hev: KisekiBulletHitEvent = KisekiBulletHitEvent::new(
+                    cast_id,
+                    pname,
+                    mc_level,
+                    caster,
+                    target_living.cast::<McLivingEntity>(),
+                    unit_id,
+                    target_id,
+                    caster_id,
+                    hx,
+                    hy,
+                    hz,
+                    hit_dmg,
+                    despawn_default,
+                );
+                KisekiEvents::dispatch_bullet_hit(hev);
+
+                if !hev.is_cancelled() {
+                    if target_obj.is_instance::<LivingEntity>() {
+                        let dmg: f32 = hev.get_damage();
+                        if dmg > 0.0f32 {
+                            let sources: DamageSources = Level::damageSources(base_level);
+                            let magic_src: DamageSource = DamageSources::magic(sources);
+                            let _hurt: bool =
+                                LivingEntity::hurtServer(target_living, level, magic_src, dmg);
+                        }
+                    }
+                    if hev.should_despawn_bullet() {
+                        kiseki_mc_api::native_despawn_bullet_unit(dim_id, cast_id, unit_id);
+                    }
+                }
             }
-            h_idx = h_idx + 1i32;
+
+            idx = idx + 1i32;
         }
 
         dim_id

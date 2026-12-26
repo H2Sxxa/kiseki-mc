@@ -15,9 +15,9 @@
 
 use crate::common::combat::KisekiCombatTick;
 use crate::common::commands::TypedHandleExt;
-use crate::common::events::{
+use kiseki_mc_api::events::{
     JArrayList, JConsumer, KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents,
-    KisekiGrazeEvent, KisekiSpellCastEvent, KisekiSpellEndEvent,
+    KisekiGrazeEvent, KisekiSpellCastEvent, KisekiSpellEndEvent, McEntity, McServerLevel,
 };
 use mc_26_4_sys::java::util::function::Predicate;
 use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
@@ -337,7 +337,15 @@ impl KisekiPattern {
             JvmObject::null().cast::<Entity>()
         };
         let cast_ev: KisekiSpellCastEvent = KisekiSpellCastEvent::new(
-            self.name, slevel, caster_ent, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
+            self.name,
+            slevel.cast::<McServerLevel>(),
+            caster_ent.cast::<McEntity>(),
+            ox,
+            oy,
+            oz,
+            yaw_deg,
+            pitch_deg,
+            caster_id,
         );
         KisekiEvents::dispatch_spell_cast(cast_ev);
         if cast_ev.is_cancelled() {

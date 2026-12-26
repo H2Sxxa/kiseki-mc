@@ -10,7 +10,7 @@
 //! - `/kiseki status`       — prints runtime version, casts, GPU segments, and `world_epoch`
 //! - `/kiseki clear`        — clears all active casts
 
-use crate::common::events::{KisekiEvents, KisekiSpellCastEvent};
+use kiseki_mc_api::events::{KisekiEvents, KisekiSpellCastEvent, McEntity, McServerLevel};
 use mc_26_4_sys::com::mojang::brigadier::builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder,
 };
@@ -145,7 +145,15 @@ impl KisekiDemoCommand {
 
         let slevel: ServerLevel = CommandSourceStack::getLevel(src);
         let cast_ev: KisekiSpellCastEvent = KisekiSpellCastEvent::new(
-            "demo", slevel, ent, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
+            "demo",
+            slevel.cast::<McServerLevel>(),
+            ent.cast::<McEntity>(),
+            ox,
+            oy,
+            oz,
+            yaw_deg,
+            pitch_deg,
+            caster_id,
         );
         KisekiEvents::dispatch_spell_cast(cast_ev);
         if cast_ev.is_cancelled() {
@@ -191,7 +199,15 @@ impl KisekiCastCommand {
 
         let slevel: ServerLevel = CommandSourceStack::getLevel(src);
         let cast_ev: KisekiSpellCastEvent = KisekiSpellCastEvent::new(
-            name, slevel, ent, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
+            name,
+            slevel.cast::<McServerLevel>(),
+            ent.cast::<McEntity>(),
+            ox,
+            oy,
+            oz,
+            yaw_deg,
+            pitch_deg,
+            caster_id,
         );
         KisekiEvents::dispatch_spell_cast(cast_ev);
         if cast_ev.is_cancelled() {

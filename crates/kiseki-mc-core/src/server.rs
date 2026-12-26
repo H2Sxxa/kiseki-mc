@@ -107,6 +107,24 @@ pub struct CastWallHit {
     pub position: Vec3,
 }
 
+/// Unified server-side simulation event emitted during tick advancement and combat queries.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SimEvent {
+    /// An active cast naturally expired or was cancelled.
+    CastEnded {
+        /// Cast that ended.
+        cast_id: CastId,
+        /// `true` if cancelled early, `false` if naturally expired.
+        cancelled: bool,
+    },
+    /// A bullet unit struck a living entity's core hitbox.
+    BulletHit(CastEntityHit),
+    /// A bullet unit grazed a player's outer graze radius (deduplicated per unit & player).
+    Graze(CastEntityHit),
+    /// A `HitPolicy::Despawn` bullet unit struck a solid voxel block.
+    WallHit(CastWallHit),
+}
+
 struct ServerCast {
     cast_id: CastId,
     spell_id: SpellId,
@@ -813,6 +831,32 @@ impl ServerScheduler {
         }
 
         Ok(wall_hits)
+    }
+
+    /// Runs continuous-time hit, graze, and voxel wall-impact queries for `dim_id` over `window`,
+    /// returning all detected events in a single unified [`SimEvent`] stream
+    /// (grazes, wall impacts, then entity hits).
+    pub fn query_combat_events(
+        &mut self,
+        dim_id: DimensionId,
+        core_entities: &[EntityVolume],
+        graze_entities: &[EntityVolume],
+        window: TimeInterval,
+        friendly_fire: bool,
+    ) -> Result<Vec<SimEvent>, BridgeError> {
+        let (hits, grazes) = self.query_entity_hits_and_grazes(
+            dim_id,
+            core_entities,
+            graze_entities,
+            window,
+            friendly_fire,
+        )?;
+        let wall_hits = self.query_wall_hits(dim_id, window)?;
+        let mut events = Vec::with_capacity(grazes.len() + wall_hits.len() + hits.len());
+        events.extend(grazes.into_iter().map(SimEvent::Graze));
+        events.extend(wall_hits.into_iter().map(SimEvent::WallHit));
+        events.extend(hits.into_iter().map(SimEvent::BulletHit));
+        Ok(events)
     }
 
     /// Returns a `ClockSync` packet for `dim_id`.
