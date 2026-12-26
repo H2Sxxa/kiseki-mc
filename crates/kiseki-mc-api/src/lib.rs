@@ -8,7 +8,6 @@
 pub mod billboard;
 pub mod config;
 pub mod demo;
-pub mod events;
 pub mod mesh3d;
 pub mod spells;
 pub mod version;
@@ -19,9 +18,9 @@ use std::sync::{Mutex, OnceLock};
 pub use kiseki_mc_core::{Vec3, mc_tick_to_sim_time};
 
 use kiseki_mc_core::{
-    AnalyticSolid, CameraSnapshot, CastControlOp, CastEntityHit, CastId, CastSpec, CastWallHit,
-    ClientScheduler, DimensionId, EntityVolume, PlayerId, PlayerObserver, ServerScheduler, SpellId,
-    SyncPacket,
+    AnalyticSolid, BindingKind, CameraSnapshot, CastControlOp, CastEntityHit, CastId, CastSpec,
+    CastWallHit, ClientScheduler, DimensionId, EntitySnapshot, EntityVolume, PlayerId,
+    PlayerObserver, ServerScheduler, SpellId, SyncPacket,
 };
 use mocha_jvm::{NativeContext, mocha_class, mocha_class_impl, mocha_native, mocha_shared};
 
@@ -33,6 +32,8 @@ static OUTBOUND_PACKETS: OnceLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> = Once
 static SYNCED_VOXEL_SECTIONS: OnceLock<Mutex<HashSet<(u32, i32, i32, i32)>>> = OnceLock::new();
 static CAST_PATTERN_NAMES: OnceLock<Mutex<HashMap<i64, String>>> = OnceLock::new();
 static PATTERN_DAMAGES: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
+static EXTRA_HOST_BINDINGS: OnceLock<Mutex<Vec<(BindingKind, String, f64)>>> = OnceLock::new();
+static EXTRA_TAG_SNAPSHOTS: OnceLock<Mutex<Vec<EntitySnapshot>>> = OnceLock::new();
 
 fn cast_pattern_names() -> &'static Mutex<HashMap<i64, String>> {
     CAST_PATTERN_NAMES.get_or_init(|| Mutex::new(HashMap::new()))
@@ -40,6 +41,31 @@ fn cast_pattern_names() -> &'static Mutex<HashMap<i64, String>> {
 
 fn pattern_damages() -> &'static Mutex<HashMap<String, f32>> {
     PATTERN_DAMAGES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn extra_host_bindings() -> &'static Mutex<Vec<(BindingKind, String, f64)>> {
+    EXTRA_HOST_BINDINGS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub(crate) fn extra_tag_snapshots() -> &'static Mutex<Vec<EntitySnapshot>> {
+    EXTRA_TAG_SNAPSHOTS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn rebuild_and_apply_host_bindings() {
+    let mut bindings = spells::studio_host_bindings();
+    if let Ok(extra) = extra_host_bindings().lock() {
+        for (kind, sym, val) in extra.iter() {
+            bindings = bindings.bind(*kind, sym.clone(), *val);
+        }
+    }
+    if let Some(lock) = server_scheduler()
+        && let Ok(mut server) = lock.lock()
+    {
+        server.set_host_bindings(bindings.clone());
+    }
+    if let Ok(mut client) = client_scheduler().lock() {
+        client.set_host_bindings(bindings);
+    }
 }
 
 fn dimension_ids() -> &'static Mutex<HashMap<String, u32>> {
@@ -727,6 +753,15 @@ pub fn native_wall_hit_unit_id(i: i32) -> i32 {
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_wall_hit_caster_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.wall_hits.get(i as usize).map(|h| h.caster_entity_id))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_wall_hit_coord(i: i32, axis: i32) -> f64 {
     combat_scratch()
         .lock()
@@ -817,6 +852,55 @@ pub fn native_cast_pattern_name(cast_id: i64) -> String {
 pub fn native_release_cast_meta(cast_id: i64) {
     if let Ok(mut m) = cast_pattern_names().lock() {
         m.remove(&cast_id);
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_bind_host_symbol(kind_tag: i32, symbol: String, value: f64) {
+    let kind = match kind_tag {
+        0 => BindingKind::Asset,
+        1 => BindingKind::Material,
+        2 => BindingKind::Parameter,
+        3 => BindingKind::Anchor,
+        _ => return,
+    };
+    if !value.is_finite() {
+        return;
+    }
+    if let Ok(mut extra) = extra_host_bindings().lock() {
+        if let Some(slot) = extra.iter_mut().find(|(k, s, _)| *k == kind && *s == symbol) {
+            slot.2 = value;
+        } else {
+            extra.push((kind, symbol, value));
+        }
+    }
+    rebuild_and_apply_host_bindings();
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_clear_tag_snapshots() {
+    if let Ok(mut snaps) = extra_tag_snapshots().lock() {
+        snaps.clear();
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+#[allow(clippy::too_many_arguments)]
+pub fn native_push_tag_snapshot(
+    tag: String,
+    x: f64,
+    y: f64,
+    z: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+) {
+    if let Ok(mut snaps) = extra_tag_snapshots().lock() {
+        snaps.push(EntitySnapshot::new(
+            tag,
+            Vec3::new(x, y, z),
+            Vec3::new(vx * 20.0, vy * 20.0, vz * 20.0),
+        ));
     }
 }
 
@@ -967,6 +1051,15 @@ pub fn native_graze_player_id(i: i32) -> i32 {
         .lock()
         .ok()
         .and_then(|s| s.grazes.get(i as usize).map(|h| h.contact.entity_id as i32))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_graze_caster_id(i: i32) -> i32 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.grazes.get(i as usize).map(|h| h.caster_entity_id))
         .unwrap_or(-1)
 }
 

@@ -10,7 +10,7 @@
 //! - `/kiseki status`       — prints runtime version, casts, GPU segments, and `world_epoch`
 //! - `/kiseki clear`        — clears all active casts
 
-use kiseki_mc_api::events::{KisekiEvents, KisekiSpellCastEvent};
+use crate::common::events::{KisekiEvents, KisekiSpellCastEvent};
 use mc_26_4_sys::com::mojang::brigadier::builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder,
 };
@@ -143,14 +143,15 @@ impl KisekiDemoCommand {
         let yaw_deg: f32 = McVec2::y(rot);
         let pitch_deg: f32 = McVec2::x(rot);
 
-        let cast_ev: KisekiSpellCastEvent =
-            KisekiSpellCastEvent::new("demo", ox, oy, oz, yaw_deg, pitch_deg, caster_id);
+        let slevel: ServerLevel = CommandSourceStack::getLevel(src);
+        let cast_ev: KisekiSpellCastEvent = KisekiSpellCastEvent::new(
+            "demo", slevel, ent, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
+        );
         KisekiEvents::dispatch_spell_cast(cast_ev);
         if cast_ev.is_cancelled() {
             return 0i32;
         }
 
-        let slevel: ServerLevel = CommandSourceStack::getLevel(src);
         let dim_id: i32 = crate::common::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
         let msg: String = crate::common::commands::native_cast_spell(
             dim_id, "demo", ox, oy, oz, yaw_deg, pitch_deg, caster_id,
@@ -188,14 +189,15 @@ impl KisekiCastCommand {
         let yaw_deg: f32 = McVec2::y(rot);
         let pitch_deg: f32 = McVec2::x(rot);
 
-        let cast_ev: KisekiSpellCastEvent =
-            KisekiSpellCastEvent::new(name, ox, oy, oz, yaw_deg, pitch_deg, caster_id);
+        let slevel: ServerLevel = CommandSourceStack::getLevel(src);
+        let cast_ev: KisekiSpellCastEvent = KisekiSpellCastEvent::new(
+            name, slevel, ent, ox, oy, oz, yaw_deg, pitch_deg, caster_id,
+        );
         KisekiEvents::dispatch_spell_cast(cast_ev);
         if cast_ev.is_cancelled() {
             return 0i32;
         }
 
-        let slevel: ServerLevel = CommandSourceStack::getLevel(src);
         let dim_id: i32 = crate::common::combat::KisekiCombatTick::level_dim_id(slevel.cast::<Level>());
         let msg: String = crate::common::commands::native_cast_spell(
             dim_id, name, ox, oy, oz, yaw_deg, pitch_deg, caster_id,

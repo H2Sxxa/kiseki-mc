@@ -8,8 +8,9 @@
 //! 5. Applies `LivingEntity::hurtServer(level, damageSources.magic(), damage)` and despawns hit
 //!    bullets (`KillUnitsBatch`) unless cancelled by a listener.
 
+use crate::common::api::KisekiCustomTags;
 use crate::common::commands::TypedHandleExt;
-use kiseki_mc_api::events::{
+use crate::common::events::{
     KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents, KisekiGrazeEvent,
     KisekiSpellEndEvent,
 };
@@ -214,7 +215,7 @@ impl KisekiCombatTick {
         while e_idx < ended_count {
             let cid: i64 = kiseki_mc_api::native_ended_cast_id(e_idx);
             let pname: String = kiseki_mc_api::native_cast_pattern_name(cid);
-            let ev: KisekiSpellEndEvent = KisekiSpellEndEvent::new(cid, pname, false);
+            let ev: KisekiSpellEndEvent = KisekiSpellEndEvent::new(cid, pname, level, false);
             KisekiEvents::dispatch_spell_end(ev);
             kiseki_mc_api::native_release_cast_meta(cid);
             e_idx = e_idx + 1i32;
@@ -233,6 +234,7 @@ impl KisekiCombatTick {
         let list: JUtilList = raw_list.cast::<JUtilList>();
         let count: i32 = JUtilList::size(list);
 
+        kiseki_mc_api::native_clear_tag_snapshots();
         let mut i: i32 = 0i32;
         while i < count {
             let obj: JvmObject = JUtilList::get(list, i);
@@ -241,18 +243,25 @@ impl KisekiCombatTick {
                 if Entity::isAlive(ent) {
                     let is_player: bool = obj.is_instance::<ServerPlayer>();
                     let vel: McVec3 = Entity::getDeltaMovement(ent);
+                    let ex: f64 = Entity::getX(ent);
+                    let ey: f64 = Entity::getY(ent);
+                    let ez: f64 = Entity::getZ(ent);
+                    let evx: f64 = McVec3::x(vel);
+                    let evy: f64 = McVec3::y(vel);
+                    let evz: f64 = McVec3::z(vel);
                     kiseki_mc_api::native_push_combat_entity(
                         Entity::getId(ent),
                         is_player,
-                        Entity::getX(ent),
-                        Entity::getY(ent),
-                        Entity::getZ(ent),
-                        McVec3::x(vel),
-                        McVec3::y(vel),
-                        McVec3::z(vel),
+                        ex,
+                        ey,
+                        ez,
+                        evx,
+                        evy,
+                        evz,
                         Entity::getBbWidth(ent),
                         Entity::getBbHeight(ent),
                     );
+                    KisekiCustomTags::evaluate_entity(ent, ex, ey, ez, evx, evy, evz);
                 }
             }
             i = i + 1i32;
@@ -267,11 +276,23 @@ impl KisekiCombatTick {
         while g_idx < graze_count {
             let g_cast_id: i64 = kiseki_mc_api::native_graze_cast_id(g_idx);
             let g_pname: String = kiseki_mc_api::native_cast_pattern_name(g_cast_id);
+            let g_player_id: i32 = kiseki_mc_api::native_graze_player_id(g_idx);
+            let g_caster_id: i32 = kiseki_mc_api::native_graze_caster_id(g_idx);
+            let g_caster: Entity = if g_caster_id >= 0i32 {
+                ServerLevel::getEntity(level, g_caster_id)
+            } else {
+                JvmObject::null().cast::<Entity>()
+            };
+            let g_player: Entity = ServerLevel::getEntity(level, g_player_id);
             let gev: KisekiGrazeEvent = KisekiGrazeEvent::new(
                 g_cast_id,
                 g_pname,
+                level,
+                g_caster,
+                g_player,
                 kiseki_mc_api::native_graze_unit_id(g_idx),
-                kiseki_mc_api::native_graze_player_id(g_idx),
+                g_player_id,
+                g_caster_id,
                 kiseki_mc_api::native_graze_coord(g_idx, 0i32),
                 kiseki_mc_api::native_graze_coord(g_idx, 1i32),
                 kiseki_mc_api::native_graze_coord(g_idx, 2i32),
@@ -287,10 +308,19 @@ impl KisekiCombatTick {
             let w_cast_id: i64 = kiseki_mc_api::native_wall_hit_cast_id(w_idx);
             let w_pname: String = kiseki_mc_api::native_cast_pattern_name(w_cast_id);
             let w_unit_id: i32 = kiseki_mc_api::native_wall_hit_unit_id(w_idx);
+            let w_caster_id: i32 = kiseki_mc_api::native_wall_hit_caster_id(w_idx);
+            let w_caster: Entity = if w_caster_id >= 0i32 {
+                ServerLevel::getEntity(level, w_caster_id)
+            } else {
+                JvmObject::null().cast::<Entity>()
+            };
             let wev: KisekiBulletWallHitEvent = KisekiBulletWallHitEvent::new(
                 w_cast_id,
                 w_pname,
+                level,
+                w_caster,
                 w_unit_id,
+                w_caster_id,
                 kiseki_mc_api::native_wall_hit_coord(w_idx, 0i32),
                 kiseki_mc_api::native_wall_hit_coord(w_idx, 1i32),
                 kiseki_mc_api::native_wall_hit_coord(w_idx, 2i32),
@@ -324,9 +354,25 @@ impl KisekiCombatTick {
             let hz: f64 = kiseki_mc_api::native_hit_coord(h_idx, 2i32);
             let despawn_default: bool = kiseki_mc_api::native_hit_despawns(h_idx);
 
+            let h_caster: Entity = if caster_id >= 0i32 {
+                ServerLevel::getEntity(level, caster_id)
+            } else {
+                JvmObject::null().cast::<Entity>()
+            };
+            let target_ent: Entity = ServerLevel::getEntity(level, target_id);
+            let target_obj: JvmObject = target_ent.cast::<JvmObject>();
+            let h_target: LivingEntity = if target_obj.is_instance::<LivingEntity>() {
+                target_obj.cast::<LivingEntity>()
+            } else {
+                JvmObject::null().cast::<LivingEntity>()
+            };
+
             let hev: KisekiBulletHitEvent = KisekiBulletHitEvent::new(
                 cast_id,
                 h_pname,
+                level,
+                h_caster,
+                h_target,
                 unit_id,
                 target_id,
                 caster_id,
@@ -339,13 +385,10 @@ impl KisekiCombatTick {
             KisekiEvents::dispatch_bullet_hit(hev);
 
             if !hev.is_cancelled() {
-                let target_ent: Entity = ServerLevel::getEntity(level, target_id);
-                let target_obj: JvmObject = target_ent.cast::<JvmObject>();
                 if target_obj.is_instance::<LivingEntity>() {
                     let dmg: f32 = hev.get_damage();
                     if dmg > 0.0f32 {
-                        let living: LivingEntity = target_obj.cast::<LivingEntity>();
-                        let _hurt: bool = LivingEntity::hurtServer(living, level, magic_src, dmg);
+                        let _hurt: bool = LivingEntity::hurtServer(h_target, level, magic_src, dmg);
                     }
                 }
                 if hev.should_despawn_bullet() {

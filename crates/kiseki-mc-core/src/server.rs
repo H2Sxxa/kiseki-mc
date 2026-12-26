@@ -97,6 +97,8 @@ pub struct CastEntityHit {
 pub struct CastWallHit {
     /// Cast that produced this wall impact.
     pub cast_id: CastId,
+    /// Optional MC entity ID of the caster (`-1` if none).
+    pub caster_entity_id: i32,
     /// Local unit index within the cast.
     pub unit_id: u32,
     /// Global simulation timestamp of the wall contact.
@@ -801,6 +803,7 @@ impl ServerScheduler {
                     cast.wall_hit_units.insert(uid);
                     wall_hits.push(CastWallHit {
                         cast_id: cast.cast_id,
+                        caster_entity_id: cast.caster_entity_id,
                         unit_id: uid,
                         t_hit: contact.t_hit + cast.t_origin,
                         position: contact.position,

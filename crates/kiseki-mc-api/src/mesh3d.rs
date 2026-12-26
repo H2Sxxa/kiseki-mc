@@ -155,12 +155,16 @@ impl FramePackerScratch {
         self.frame.billboard_bytes.clear();
         self.frame.billboard_vertices = 0;
 
-        // Feed live camera/player position into Tier-A dynamic casts (`aim: player`, `on time`, `burst`).
-        let player_snap = [
+        // Feed live camera/player + custom `.bindTag(...)` snapshots into Tier-A dynamic casts.
+        let mut snaps = vec![
             EntitySnapshot::new("player", camera.position, Vec3::ZERO),
             EntitySnapshot::new("caster", camera.position, Vec3::ZERO),
+            EntitySnapshot::new("living", camera.position, Vec3::ZERO),
         ];
-        client.advance_fallback_triggers(&player_snap);
+        if let Ok(extra) = crate::extra_tag_snapshots().lock() {
+            snaps.extend(extra.iter().cloned());
+        }
+        client.advance_fallback_triggers(&snaps);
 
         // ONE unified extraction path for ALL casts (Tier-B + Tier-A -> ExportInstanceAbi)!
         client.extract_all_visible_instances(

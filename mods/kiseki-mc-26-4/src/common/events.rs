@@ -1,28 +1,21 @@
 //! Loader-agnostic public Java gameplay events (`dev.kiseki.api.event.*`) and listener bus.
 //!
-//! Third-party Java Modders subscribe via functional lambdas without depending on NeoForge/Fabric:
+//! All events carry strongly-typed Minecraft references (`ServerLevel`, `Entity`, `LivingEntity`)
+//! so third-party modders never need manual `level.getEntity(id)` lookups:
 //! ```java
-//! KisekiEvents.onBulletHit(ev -> {
-//!     if (ev.targetEntityId == myBossId) {
-//!         ev.setCancelled(true);
-//!     } else {
-//!         ev.setDamage(4.0f);
+//! FROST_BOLT.onHit(ev -> {
+//!     LivingEntity target = ev.getTarget();
+//!     Entity caster = ev.getCaster();
+//!     if (target != null) {
+//!         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
 //!     }
 //! });
 //! ```
 
+use crate::common::commands::TypedHandleExt;
+use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
+use mc_26_4_sys::net::minecraft::world::entity::{Entity, LivingEntity};
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
-
-/// Host-side type-check shim for Mocha's bytecode `.cast::<T>()` translation.
-trait HandleCastExt {
-    fn cast<T>(self) -> T;
-}
-
-impl<H> HandleCastExt for H {
-    fn cast<T>(self) -> T {
-        unreachable!("handle casts are translated to JVM bytecode")
-    }
-}
 
 #[mocha_bind("java/util/ArrayList")]
 pub trait JArrayList {
@@ -38,10 +31,12 @@ pub trait JConsumer {
     fn accept(&self, item: JvmObject);
 }
 
-/// Fired before a spell card is cast (cancellable).
+/// Fired before a pattern is cast (cancellable).
 #[mocha_class("dev/kiseki/api/event/KisekiSpellCastEvent")]
 pub struct KisekiSpellCastEvent {
     pub spell_name: String,
+    pub level: ServerLevel,
+    pub caster: Entity,
     pub ox: f64,
     pub oy: f64,
     pub oz: f64,
@@ -56,6 +51,8 @@ impl KisekiSpellCastEvent {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         spell_name: String,
+        level: ServerLevel,
+        caster: Entity,
         ox: f64,
         oy: f64,
         oz: f64,
@@ -65,6 +62,8 @@ impl KisekiSpellCastEvent {
     ) -> Self {
         Self {
             spell_name,
+            level,
+            caster,
             ox,
             oy,
             oz,
@@ -73,6 +72,21 @@ impl KisekiSpellCastEvent {
             caster_entity_id,
             cancelled: false,
         }
+    }
+
+    #[rename("getPatternName")]
+    pub fn get_pattern_name(self) -> String {
+        self.spell_name
+    }
+
+    #[rename("getLevel")]
+    pub fn get_level(self) -> ServerLevel {
+        self.level
+    }
+
+    #[rename("getCaster")]
+    pub fn get_caster(self) -> Entity {
+        self.caster
     }
 
     #[rename("isCancelled")]
@@ -91,6 +105,9 @@ impl KisekiSpellCastEvent {
 pub struct KisekiBulletHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub level: ServerLevel,
+    pub caster: Entity,
+    pub target: LivingEntity,
     pub unit_id: i32,
     pub target_entity_id: i32,
     pub caster_entity_id: i32,
@@ -108,6 +125,9 @@ impl KisekiBulletHitEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        level: ServerLevel,
+        caster: Entity,
+        target: LivingEntity,
         unit_id: i32,
         target_entity_id: i32,
         caster_entity_id: i32,
@@ -120,6 +140,9 @@ impl KisekiBulletHitEvent {
         Self {
             cast_id,
             pattern_name,
+            level,
+            caster,
+            target,
             unit_id,
             target_entity_id,
             caster_entity_id,
@@ -135,6 +158,21 @@ impl KisekiBulletHitEvent {
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getLevel")]
+    pub fn get_level(self) -> ServerLevel {
+        self.level
+    }
+
+    #[rename("getCaster")]
+    pub fn get_caster(self) -> Entity {
+        self.caster
+    }
+
+    #[rename("getTarget")]
+    pub fn get_target(self) -> LivingEntity {
+        self.target
     }
 
     #[rename("getDamage")]
@@ -173,8 +211,12 @@ impl KisekiBulletHitEvent {
 pub struct KisekiGrazeEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub level: ServerLevel,
+    pub caster: Entity,
+    pub player: Entity,
     pub unit_id: i32,
     pub player_entity_id: i32,
+    pub caster_entity_id: i32,
     pub graze_x: f64,
     pub graze_y: f64,
     pub graze_z: f64,
@@ -182,11 +224,16 @@ pub struct KisekiGrazeEvent {
 
 #[mocha_class_impl]
 impl KisekiGrazeEvent {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        level: ServerLevel,
+        caster: Entity,
+        player: Entity,
         unit_id: i32,
         player_entity_id: i32,
+        caster_entity_id: i32,
         graze_x: f64,
         graze_y: f64,
         graze_z: f64,
@@ -194,8 +241,12 @@ impl KisekiGrazeEvent {
         Self {
             cast_id,
             pattern_name,
+            level,
+            caster,
+            player,
             unit_id,
             player_entity_id,
+            caster_entity_id,
             graze_x,
             graze_y,
             graze_z,
@@ -206,6 +257,21 @@ impl KisekiGrazeEvent {
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
     }
+
+    #[rename("getLevel")]
+    pub fn get_level(self) -> ServerLevel {
+        self.level
+    }
+
+    #[rename("getCaster")]
+    pub fn get_caster(self) -> Entity {
+        self.caster
+    }
+
+    #[rename("getPlayer")]
+    pub fn get_player(self) -> Entity {
+        self.player
+    }
 }
 
 /// Fired on the server when a bullet impacts a solid voxel wall (cancellable; despawn mutable).
@@ -213,7 +279,10 @@ impl KisekiGrazeEvent {
 pub struct KisekiBulletWallHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub level: ServerLevel,
+    pub caster: Entity,
     pub unit_id: i32,
+    pub caster_entity_id: i32,
     pub hit_x: f64,
     pub hit_y: f64,
     pub hit_z: f64,
@@ -223,10 +292,14 @@ pub struct KisekiBulletWallHitEvent {
 
 #[mocha_class_impl]
 impl KisekiBulletWallHitEvent {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        level: ServerLevel,
+        caster: Entity,
         unit_id: i32,
+        caster_entity_id: i32,
         hit_x: f64,
         hit_y: f64,
         hit_z: f64,
@@ -235,7 +308,10 @@ impl KisekiBulletWallHitEvent {
         Self {
             cast_id,
             pattern_name,
+            level,
+            caster,
             unit_id,
+            caster_entity_id,
             hit_x,
             hit_y,
             hit_z,
@@ -247,6 +323,16 @@ impl KisekiBulletWallHitEvent {
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getLevel")]
+    pub fn get_level(self) -> ServerLevel {
+        self.level
+    }
+
+    #[rename("getCaster")]
+    pub fn get_caster(self) -> Entity {
+        self.caster
     }
 
     #[rename("shouldDespawnBullet")]
@@ -275,15 +361,17 @@ impl KisekiBulletWallHitEvent {
 pub struct KisekiSpellEndEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub level: ServerLevel,
     pub cancelled: bool,
 }
 
 #[mocha_class_impl]
 impl KisekiSpellEndEvent {
-    pub fn new(cast_id: i64, pattern_name: String, cancelled: bool) -> Self {
+    pub fn new(cast_id: i64, pattern_name: String, level: ServerLevel, cancelled: bool) -> Self {
         Self {
             cast_id,
             pattern_name,
+            level,
             cancelled,
         }
     }
@@ -291,6 +379,11 @@ impl KisekiSpellEndEvent {
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getLevel")]
+    pub fn get_level(self) -> ServerLevel {
+        self.level
     }
 }
 
