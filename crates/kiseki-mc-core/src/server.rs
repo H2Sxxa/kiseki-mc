@@ -6,14 +6,16 @@ use std::collections::{HashMap, HashSet};
 use kiseki_core::{
     AdvancementConfig, AnchorId, BindingKind, EntityContact, EntitySnapshot, EntityVolume,
     EnvironmentField, HostBindings, HostEventKind, ProgramOrigin, ReplayLog, SimTime,
-    SimulationWorld, TriggerRule, UnitEvent, UnitId, Vec3, VoxelDelta, VoxelEnvironmentSnapshot,
-    WallBarrier, query_entity_contacts_direct,
+    SimulationWorld, TransitionReason, TriggerRule, UnitEvent, UnitId, Vec3, VoxelDelta,
+    VoxelEnvironmentSnapshot, WallBarrier, query_entity_contacts_direct,
 };
 use kiseki_ir::{Aabb3, TimeInterval, TrajectoryPrimitive};
 
 use crate::clock::mc_tick_to_sim_time;
 use crate::error::BridgeError;
-use crate::protocol::{CastControlOp, CastId, DimensionId, PlayerId, SyncPacket};
+use crate::protocol::{
+    CastControlOp, CastId, CompactTransition, DimensionId, PlayerId, SyncPacket, WireEntitySnapshot,
+};
 use crate::spell::{SpellId, SpellRegistry};
 
 /// Outbound packet routed to a specific player.
@@ -134,6 +136,7 @@ struct ServerCast {
     origin: Vec3,
     yaw_rad: f32,
     pitch_rad: f32,
+    local_bounds: Option<Aabb3>,
     world_bounds: Option<Aabb3>,
     visibility_range: f32,
     collidable: bool,
@@ -193,7 +196,13 @@ impl ServerCast {
         if let Some(world) = self.sim_world.as_mut() {
             apply_control_to_world(world, &op, self.t_origin)?;
         }
-        if let CastControlOp::AnchorUpdate { anchor_id, .. } = op {
+        if let CastControlOp::AnchorUpdate {
+            anchor_id,
+            position,
+            ..
+        } = op
+        {
+            expand_bounds_for_anchor(&mut self.world_bounds, self.local_bounds, position);
             // Keep Late-Join history O(1) bounded per anchor slot by replacing prior pose sample.
             self.history.retain(|prev| {
                 !matches!(prev, CastControlOp::AnchorUpdate { anchor_id: prev_id, .. } if *prev_id == anchor_id)
@@ -321,6 +330,7 @@ impl ServerScheduler {
                 summary: check.missing_summary(),
             });
         }
+        let local_bounds = asset.local_bounds;
         let world_bounds =
             asset.world_bounds_at_pose(spec.origin, f64::from(spec.yaw_rad), f64::from(spec.pitch_rad));
         let max_end_time = asset.max_end_time;
@@ -351,6 +361,7 @@ impl ServerScheduler {
                 origin: spec.origin,
                 yaw_rad: spec.yaw_rad,
                 pitch_rad: spec.pitch_rad,
+                local_bounds,
                 world_bounds,
                 visibility_range: spec.visibility_range,
                 collidable: spec.collidable,
@@ -916,9 +927,38 @@ impl ServerScheduler {
                 continue;
             }
             let local_end = (window.end() - cast.t_origin).max(0.0);
-            for snap in snapshots {
-                let _ = world.record_entity_snapshot(local_end, snap.clone());
+            let needs_entities = (0..world.units().len()).any(|raw| {
+                world.unit_triggers(UnitId(raw as u32)).iter().any(|r| {
+                    matches!(
+                        r,
+                        TriggerRule::Homing { .. } | TriggerRule::Proximity { .. }
+                    )
+                })
+            });
+            if needs_entities && !snapshots.is_empty() {
+                for snap in snapshots {
+                    let _ = world.record_entity_snapshot(local_end, snap.clone());
+                }
+                let wire_snaps: Vec<WireEntitySnapshot> = snapshots
+                    .iter()
+                    .map(|s| WireEntitySnapshot {
+                        id: s.id,
+                        tag: s.tag.clone(),
+                        position: s.position,
+                        velocity: s.velocity,
+                    })
+                    .collect();
+                let op = CastControlOp::EntitySnapshotsBatch {
+                    t_sample: window.end(),
+                    snapshots: wire_snaps,
+                };
+                cast.history.push(op.clone());
+                packets.push(SyncPacket::CastControl {
+                    cast_id: cast.cast_id,
+                    op,
+                });
             }
+
             let _ = world.evaluate_triggers_up_to(
                 &mut dim.env,
                 &mut cast.barrier,
@@ -929,37 +969,72 @@ impl ServerScheduler {
 
             let events = cast.replay.events();
             if events.len() > cast.replay_synced_len {
+                let mut batched_transitions: Vec<CompactTransition> = Vec::new();
+                let mut batched_kills: Vec<u32> = Vec::new();
+                let t_base = window.end();
+
                 for ev in &events[cast.replay_synced_len..] {
-                    let op = match &ev.kind {
+                    match &ev.kind {
                         HostEventKind::Unit(UnitEvent::Transition {
                             unit,
+                            reason,
                             next_trajectory,
                             next_header,
-                            ..
-                        }) => Some(CastControlOp::UnitTransition {
-                            unit_id: unit.0,
-                            t_split: ev.t + cast.t_origin,
-                            trajectory: *next_trajectory,
-                            color_rgba: next_header.appearance.base_color,
-                            emissive: next_header.appearance.base_emissive,
-                        }),
-                        HostEventKind::Unit(UnitEvent::Kill { unit }) => {
-                            Some(CastControlOp::KillUnitsBatch {
-                                t_kill: ev.t + cast.t_origin,
-                                local_unit_ids: vec![unit.0],
-                            })
+                        }) => {
+                            // Deterministic `Timer`, `Homing`, and `Proximity` triggers are evaluated
+                            // identically on clients from `t_origin` + `EntitySnapshotsBatch` (O(1) bandwidth).
+                            // Only server-only terrain/host transitions (`WallReflect`, `WorldScript`, `Host`)
+                            // are replicated via compact batched transitions.
+                            if matches!(
+                                reason,
+                                TransitionReason::WallReflect
+                                    | TransitionReason::WorldScript
+                                    | TransitionReason::Host
+                            ) {
+                                let t_split = ev.t + cast.t_origin;
+                                let include_appearance =
+                                    !matches!(reason, TransitionReason::WallReflect);
+                                batched_transitions.push(CompactTransition {
+                                    unit_id: unit.0,
+                                    dt_offset: (t_split - t_base) as f32,
+                                    trajectory: *next_trajectory,
+                                    color_rgba: include_appearance
+                                        .then_some(next_header.appearance.base_color),
+                                    emissive: include_appearance
+                                        .then_some(next_header.appearance.base_emissive),
+                                });
+                            }
                         }
-                        _ => None,
-                    };
-                    if let Some(ctrl) = op {
-                        cast.history.push(ctrl.clone());
-                        packets.push(SyncPacket::CastControl {
-                            cast_id: cast.cast_id,
-                            op: ctrl,
-                        });
+                        HostEventKind::Unit(UnitEvent::Kill { unit }) => {
+                            batched_kills.push(unit.0);
+                        }
+                        _ => {}
                     }
                 }
                 cast.replay_synced_len = events.len();
+
+                if !batched_transitions.is_empty() {
+                    let op = CastControlOp::UnitTransitionsBatch {
+                        t_base,
+                        items: batched_transitions,
+                    };
+                    cast.history.push(op.clone());
+                    packets.push(SyncPacket::CastControl {
+                        cast_id: cast.cast_id,
+                        op,
+                    });
+                }
+                if !batched_kills.is_empty() {
+                    let op = CastControlOp::KillUnitsBatch {
+                        t_kill: t_base,
+                        local_unit_ids: batched_kills,
+                    };
+                    cast.history.push(op.clone());
+                    packets.push(SyncPacket::CastControl {
+                        cast_id: cast.cast_id,
+                        op,
+                    });
+                }
             }
         }
 
@@ -1108,8 +1183,72 @@ fn apply_control_to_world(
                 let _ = world.transition_unit(uid, local_t, *trajectory, hdr);
             }
         }
+        CastControlOp::EntitySnapshotsBatch {
+            t_sample,
+            snapshots,
+        } => {
+            let local_t = (*t_sample - t_origin).max(0.0);
+            for snap in snapshots {
+                let _ = world.record_entity_snapshot(
+                    local_t,
+                    EntitySnapshot::new(snap.tag.clone(), snap.position, snap.velocity)
+                        .with_id_and_bits(snap.id, 0),
+                );
+            }
+        }
+        CastControlOp::UnitTransitionsBatch { t_base, items } => {
+            for item in items {
+                let local_t = (*t_base + f64::from(item.dt_offset) - t_origin).max(0.0);
+                let uid = UnitId(item.unit_id);
+                if let Ok(mut hdr) = world.tail_segment_header(uid) {
+                    if let Some(rgba) = item.color_rgba {
+                        hdr.appearance.base_color = rgba;
+                    }
+                    if let Some(em) = item.emissive {
+                        hdr.appearance.base_emissive = em;
+                    }
+                    let _ = world.transition_unit(uid, local_t, item.trajectory, hdr);
+                }
+            }
+        }
     }
     Ok(())
+}
+
+/// Expands `world_bounds` to enclose `local_bounds` translated by a moving dynamic anchor position.
+pub(crate) fn expand_bounds_for_anchor(
+    world_bounds: &mut Option<Aabb3>,
+    local_bounds: Option<Aabb3>,
+    anchor_pos: Vec3,
+) {
+    let shifted = match local_bounds {
+        Some(lb) => Aabb3::new(lb.min() + anchor_pos, lb.max() + anchor_pos).ok(),
+        None => Aabb3::new(
+            anchor_pos - Vec3::new(32.0, 32.0, 32.0),
+            anchor_pos + Vec3::new(32.0, 32.0, 32.0),
+        )
+        .ok(),
+    };
+    let Some(s) = shifted else {
+        return;
+    };
+    *world_bounds = match *world_bounds {
+        Some(cur) => Aabb3::new(
+            Vec3::new(
+                cur.min().x.min(s.min().x),
+                cur.min().y.min(s.min().y),
+                cur.min().z.min(s.min().z),
+            ),
+            Vec3::new(
+                cur.max().x.max(s.max().x),
+                cur.max().y.max(s.max().y),
+                cur.max().z.max(s.max().z),
+            ),
+        )
+        .ok()
+        .or(Some(s)),
+        None => Some(s),
+    };
 }
 
 #[inline]

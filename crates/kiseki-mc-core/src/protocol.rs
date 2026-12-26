@@ -21,6 +21,35 @@ pub struct CastId(pub u64);
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PlayerId(pub u64);
 
+/// Compact entity pose snapshot synced O(entities) for deterministic client-side
+/// `homing` and `on enter`/`on exit` evaluation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WireEntitySnapshot {
+    /// Host entity identifier.
+    pub id: u64,
+    /// Logical entity tag (`"living"`, `"player"`, or custom `.bindTag(...)` name).
+    pub tag: String,
+    /// World-space position at `t_sample`.
+    pub position: Vec3,
+    /// World-space velocity in blocks per second at `t_sample`.
+    pub velocity: Vec3,
+}
+
+/// Compact per-unit transition item inside [`CastControlOp::UnitTransitionsBatch`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompactTransition {
+    /// Deterministic per-cast local `UnitId` raw index.
+    pub unit_id: u32,
+    /// Offset in seconds from the batch's `t_base` (`t_split = t_base + f64::from(dt_offset)`).
+    pub dt_offset: f32,
+    /// New closed-form trajectory active from `t_split`.
+    pub trajectory: TrajectoryPrimitive,
+    /// Optional updated RGBA color (`None` when unchanged, e.g. `WallReflect`).
+    pub color_rgba: Option<[f32; 4]>,
+    /// Optional updated emissive intensity (`None` when unchanged).
+    pub emissive: Option<f32>,
+}
+
 /// Sparse control operation scoped to a single [`CastId`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum CastControlOp {
@@ -71,6 +100,22 @@ pub enum CastControlOp {
         color_rgba: [f32; 4],
         /// Updated emissive intensity.
         emissive: f32,
+    },
+    /// O(entities) pose snapshot batch enabling deterministic client-side `homing` and
+    /// `on enter`/`on exit` evaluation without per-bullet transition traffic.
+    EntitySnapshotsBatch {
+        /// Global simulation timestamp of the entity samples.
+        t_sample: SimTime,
+        /// Sampled target entities relevant to this cast.
+        snapshots: Vec<WireEntitySnapshot>,
+    },
+    /// Compact batched transitions (e.g. `on wall_hit: reflect`) sharing one `cast_id` and
+    /// `t_base`, omitting unchanged color/emissive fields and using compact `f32` linear encoding.
+    UnitTransitionsBatch {
+        /// Reference global simulation timestamp for per-item `dt_offset`.
+        t_base: SimTime,
+        /// Batched unit transitions.
+        items: Vec<CompactTransition>,
     },
 }
 
@@ -131,6 +176,8 @@ const OP_CLEAR_VOLUME: u8 = 2;
 const OP_KILL_UNITS_BATCH: u8 = 3;
 const OP_ANCHOR_UPDATE: u8 = 4;
 const OP_UNIT_TRANSITION: u8 = 5;
+const OP_ENTITY_SNAPSHOTS_BATCH: u8 = 6;
+const OP_UNIT_TRANSITIONS_BATCH: u8 = 7;
 
 const TRAJ_STATIC: u8 = 0;
 const TRAJ_LINEAR: u8 = 1;
@@ -312,7 +359,65 @@ fn encode_control_op(buf: &mut Vec<u8>, op: &CastControlOp) {
             }
             buf.extend_from_slice(&emissive.to_le_bytes());
         }
+        CastControlOp::EntitySnapshotsBatch {
+            t_sample,
+            snapshots,
+        } => {
+            buf.push(OP_ENTITY_SNAPSHOTS_BATCH);
+            buf.extend_from_slice(&t_sample.to_le_bytes());
+            buf.extend_from_slice(&(snapshots.len() as u32).to_le_bytes());
+            for snap in snapshots {
+                buf.extend_from_slice(&snap.id.to_le_bytes());
+                let tag_bytes = snap.tag.as_bytes();
+                let tag_len = tag_bytes.len().min(u16::MAX as usize) as u16;
+                buf.extend_from_slice(&tag_len.to_le_bytes());
+                buf.extend_from_slice(&tag_bytes[..tag_len as usize]);
+                write_vec3_f32(buf, snap.position);
+                write_vec3_f32(buf, snap.velocity);
+            }
+        }
+        CastControlOp::UnitTransitionsBatch { t_base, items } => {
+            buf.push(OP_UNIT_TRANSITIONS_BATCH);
+            buf.extend_from_slice(&t_base.to_le_bytes());
+            buf.extend_from_slice(&(items.len() as u32).to_le_bytes());
+            for item in items {
+                buf.extend_from_slice(&item.unit_id.to_le_bytes());
+                buf.extend_from_slice(&item.dt_offset.to_le_bytes());
+                let is_linear = matches!(item.trajectory, TrajectoryPrimitive::Linear { .. });
+                let mut flags = 0u8;
+                if item.color_rgba.is_some() {
+                    flags |= 1;
+                }
+                if item.emissive.is_some() {
+                    flags |= 2;
+                }
+                if is_linear {
+                    flags |= 4;
+                }
+                buf.push(flags);
+                if let TrajectoryPrimitive::Linear { origin, velocity } = item.trajectory {
+                    write_vec3_f32(buf, origin);
+                    write_vec3_f32(buf, velocity);
+                } else {
+                    encode_trajectory(buf, &item.trajectory);
+                }
+                if let Some(rgba) = item.color_rgba {
+                    for c in rgba {
+                        buf.extend_from_slice(&c.to_le_bytes());
+                    }
+                }
+                if let Some(em) = item.emissive {
+                    buf.extend_from_slice(&em.to_le_bytes());
+                }
+            }
+        }
     }
+}
+
+fn write_vec3_f32(buf: &mut Vec<u8>, v: Vec3) {
+    buf.extend_from_slice(&(v.x as f32).to_le_bytes());
+    buf.extend_from_slice(&(v.y as f32).to_le_bytes());
+    buf.extend_from_slice(&(v.z as f32).to_le_bytes());
 }
 
 fn encode_trajectory(buf: &mut Vec<u8>, traj: &TrajectoryPrimitive) {
@@ -449,6 +554,69 @@ fn decode_control_op(cursor: &mut ByteCursor<'_>) -> Result<CastControlOp, Bridg
                 emissive,
             })
         }
+        OP_ENTITY_SNAPSHOTS_BATCH => {
+            let t_sample = cursor.read_f64()?;
+            let count = cursor.read_u32()? as usize;
+            let mut snapshots = Vec::with_capacity(count.min(256));
+            for _ in 0..count {
+                let id = cursor.read_u64()?;
+                let tag_len = cursor.read_u16()? as usize;
+                let tag = cursor.read_utf8(tag_len)?;
+                let position = cursor.read_vec3_f32()?;
+                let velocity = cursor.read_vec3_f32()?;
+                snapshots.push(WireEntitySnapshot {
+                    id,
+                    tag,
+                    position,
+                    velocity,
+                });
+            }
+            Ok(CastControlOp::EntitySnapshotsBatch {
+                t_sample,
+                snapshots,
+            })
+        }
+        OP_UNIT_TRANSITIONS_BATCH => {
+            let t_base = cursor.read_f64()?;
+            let count = cursor.read_u32()? as usize;
+            let mut items = Vec::with_capacity(count.min(4096));
+            for _ in 0..count {
+                let unit_id = cursor.read_u32()?;
+                let dt_offset = cursor.read_f32()?;
+                let flags = cursor.read_u8()?;
+                let trajectory = if (flags & 4) != 0 {
+                    TrajectoryPrimitive::Linear {
+                        origin: cursor.read_vec3_f32()?,
+                        velocity: cursor.read_vec3_f32()?,
+                    }
+                } else {
+                    decode_trajectory(cursor)?
+                };
+                let color_rgba = if (flags & 1) != 0 {
+                    Some([
+                        cursor.read_f32()?,
+                        cursor.read_f32()?,
+                        cursor.read_f32()?,
+                        cursor.read_f32()?,
+                    ])
+                } else {
+                    None
+                };
+                let emissive = if (flags & 2) != 0 {
+                    Some(cursor.read_f32()?)
+                } else {
+                    None
+                };
+                items.push(CompactTransition {
+                    unit_id,
+                    dt_offset,
+                    trajectory,
+                    color_rgba,
+                    emissive,
+                });
+            }
+            Ok(CastControlOp::UnitTransitionsBatch { t_base, items })
+        }
         _ => Err(BridgeError::InvalidPacket {
             reason: "unknown cast control op",
         }),
@@ -483,6 +651,31 @@ impl<'a> ByteCursor<'a> {
 
     fn read_u8(&mut self) -> Result<u8, BridgeError> {
         Ok(self.take::<1>()?[0])
+    }
+
+    fn read_u16(&mut self) -> Result<u16, BridgeError> {
+        Ok(u16::from_le_bytes(self.take::<2>()?))
+    }
+
+    fn read_utf8(&mut self, len: usize) -> Result<String, BridgeError> {
+        if self.rest.len() < len {
+            return Err(BridgeError::InvalidPacket {
+                reason: "unexpected end of packet in utf8",
+            });
+        }
+        let (head, tail) = self.rest.split_at(len);
+        self.rest = tail;
+        String::from_utf8(head.to_vec()).map_err(|_| BridgeError::InvalidPacket {
+            reason: "invalid utf8 in packet",
+        })
+    }
+
+    fn read_vec3_f32(&mut self) -> Result<Vec3, BridgeError> {
+        Ok(Vec3::new(
+            f64::from(self.read_f32()?),
+            f64::from(self.read_f32()?),
+            f64::from(self.read_f32()?),
+        ))
     }
 
     fn read_u32(&mut self) -> Result<u32, BridgeError> {

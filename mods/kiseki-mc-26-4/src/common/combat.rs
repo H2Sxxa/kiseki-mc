@@ -21,12 +21,19 @@ use mc_26_4_sys::net::minecraft::resources::ResourceKey;
 use mc_26_4_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
 use mc_26_4_sys::net::minecraft::world::damagesource::{DamageSource, DamageSources};
 use mc_26_4_sys::net::minecraft::world::entity::{Entity, LivingEntity};
-use mc_26_4_sys::net::minecraft::world::level::Level;
 use mc_26_4_sys::net::minecraft::world::level::block::state::{
     BlockBehaviour_BlockStateBase, BlockState,
 };
+use mc_26_4_sys::net::minecraft::world::level::{BlockGetter, Level};
+use mc_26_4_sys::net::minecraft::world::phys::shapes::VoxelShape;
 use mc_26_4_sys::net::minecraft::world::phys::{AABB, Vec3 as McVec3};
 use mocha_jvm::{JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_class_impl};
+
+#[mocha_bind("net/minecraft/world/phys/shapes/VoxelShape")]
+pub trait JVoxelShape {
+    #[rename("isEmpty")]
+    fn is_empty(&self) -> bool;
+}
 
 #[mocha_bind("java/lang/Object")]
 pub trait JObjectExt {
@@ -101,8 +108,15 @@ impl KisekiCombatTick {
         }
         let dim_id: i32 = Self::level_dim_id(base_level);
         let state_base: BlockBehaviour_BlockStateBase = state.cast::<BlockBehaviour_BlockStateBase>();
-        let solid: bool = !BlockBehaviour_BlockStateBase::isAir(state_base)
-            && BlockBehaviour_BlockStateBase::canOcclude(state_base);
+        let mut solid: bool = false;
+        if !BlockBehaviour_BlockStateBase::isAir(state_base) {
+            let shape: VoxelShape = BlockBehaviour_BlockStateBase::getCollisionShape(
+                state_base,
+                base_level.cast::<BlockGetter>(),
+                pos,
+            );
+            solid = !JVoxelShape::is_empty(shape.cast::<JVoxelShape>());
+        }
         let packed: i64 = BlockPos::asLong(pos);
         kiseki_mc_api::stage_voxel_delta(
             dim_id,
@@ -165,10 +179,18 @@ impl KisekiCombatTick {
                                     let state: BlockState = Level::getBlockState(base_level, bpos);
                                     let sb: BlockBehaviour_BlockStateBase =
                                         state.cast::<BlockBehaviour_BlockStateBase>();
-                                    if !BlockBehaviour_BlockStateBase::isAir(sb)
-                                        && BlockBehaviour_BlockStateBase::canOcclude(sb)
-                                    {
-                                        kiseki_mc_api::stage_voxel_delta(dim_id, wx, wy, wz, true);
+                                    if !BlockBehaviour_BlockStateBase::isAir(sb) {
+                                        let shape: VoxelShape =
+                                            BlockBehaviour_BlockStateBase::getCollisionShape(
+                                                sb,
+                                                base_level.cast::<BlockGetter>(),
+                                                bpos,
+                                            );
+                                        if !JVoxelShape::is_empty(shape.cast::<JVoxelShape>()) {
+                                            kiseki_mc_api::stage_voxel_delta(
+                                                dim_id, wx, wy, wz, true,
+                                            );
+                                        }
                                     }
                                     dz = dz + 1i32;
                                 }

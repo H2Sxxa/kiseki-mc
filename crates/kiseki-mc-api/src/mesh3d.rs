@@ -243,9 +243,12 @@ impl FramePackerScratch {
         self.frame.billboard_bytes.clear();
         self.frame.billboard_vertices = 0;
 
+        // Advance deterministic client-side triggers (`on time`, `homing`, `enter`/`exit`)
+        // using authoritative server-synced `EntitySnapshotsBatch` (zero per-bullet traffic).
+        // `WallReflect` never fires here (`empty_env`) and is applied via server `UnitTransitionsBatch`.
+        client.advance_fallback_triggers(&[]);
+
         // ONE unified extraction path for ALL casts (Tier-B + Tier-A -> ExportInstanceAbi)!
-        // Triggers (`on time`, `homing`, `enter`/`exit`, `wall_hit: reflect`) are evaluated
-        // authoritatively on the server and applied via `CastControlOp::UnitTransition`.
         client.extract_all_visible_instances(
             camera,
             sim_time,

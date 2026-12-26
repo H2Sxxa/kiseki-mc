@@ -75,6 +75,8 @@ pub struct ClientCast {
     pub dim_id: DimensionId,
     /// Global simulation timestamp at which local `tau = 0` begins.
     pub t_origin: SimTime,
+    /// Local-space conservative bounding box (used to expand `world_bounds` on dynamic anchors).
+    pub local_bounds: Option<Aabb3>,
     /// Conservative world-space bounds used for `O(1)` cast-level frustum culling.
     pub world_bounds: Option<Aabb3>,
     /// Selected render backend (`GpuDriven` or `CpuFallback`).
@@ -96,6 +98,13 @@ impl ClientCast {
     }
 
     fn apply_control(&mut self, op: &CastControlOp) {
+        if let CastControlOp::AnchorUpdate { position, .. } = op {
+            crate::server::expand_bounds_for_anchor(
+                &mut self.world_bounds,
+                self.local_bounds,
+                *position,
+            );
+        }
         match &mut self.backend {
             ClientCastBackend::GpuDriven { batch, gpu_dirty } => match op {
                 CastControlOp::CancelCast { t_kill } => {
@@ -119,7 +128,9 @@ impl ClientCast {
                 }
                 CastControlOp::ClearVolume { .. }
                 | CastControlOp::AnchorUpdate { .. }
-                | CastControlOp::UnitTransition { .. } => {}
+                | CastControlOp::UnitTransition { .. }
+                | CastControlOp::EntitySnapshotsBatch { .. }
+                | CastControlOp::UnitTransitionsBatch { .. } => {}
             },
             ClientCastBackend::CpuFallback { world, .. } => match op {
                 CastControlOp::CancelCast { t_kill } => {
@@ -169,6 +180,35 @@ impl ClientCast {
                         hdr.appearance.base_color = *color_rgba;
                         hdr.appearance.base_emissive = *emissive;
                         let _ = world.transition_unit(uid, local_t, *trajectory, hdr);
+                    }
+                }
+                CastControlOp::EntitySnapshotsBatch {
+                    t_sample,
+                    snapshots,
+                } => {
+                    let local_t = (*t_sample - self.t_origin).max(0.0);
+                    for snap in snapshots {
+                        let _ = world.record_entity_snapshot(
+                            local_t,
+                            EntitySnapshot::new(snap.tag.clone(), snap.position, snap.velocity)
+                                .with_id_and_bits(snap.id, 0),
+                        );
+                    }
+                }
+                CastControlOp::UnitTransitionsBatch { t_base, items } => {
+                    for item in items {
+                        let local_t =
+                            (*t_base + f64::from(item.dt_offset) - self.t_origin).max(0.0);
+                        let uid = UnitId(item.unit_id);
+                        if let Ok(mut hdr) = world.tail_segment_header(uid) {
+                            if let Some(rgba) = item.color_rgba {
+                                hdr.appearance.base_color = rgba;
+                            }
+                            if let Some(em) = item.emissive {
+                                hdr.appearance.base_emissive = em;
+                            }
+                            let _ = world.transition_unit(uid, local_t, item.trajectory, hdr);
+                        }
                     }
                 }
                 CastControlOp::ClearVolume { .. } => {}
@@ -345,6 +385,7 @@ impl ClientScheduler {
                     cast_id,
                     dim_id,
                     t_origin,
+                    local_bounds: asset.local_bounds,
                     world_bounds,
                     backend,
                 };

@@ -231,29 +231,50 @@ mod tests {
         client.apply_packet_bytes(&enter_pkts[0].packet.encode())?;
         assert!(!client.cast(cast_id).is_some_and(ClientCast::is_gpu_driven));
 
-        // Advance past t = 0.2s so `on time(0.2)` fires on the server and emits UnitTransition.
+        // Advance past t = 0.2s: deterministic `on time(0.2)` emits ZERO transition packets
+        // (client evaluates deterministic Timer triggers locally with 0 bytes overhead!).
         let window = mc_tick_window(0, 6)?;
         let trigger_pkts = server.step_triggers(dim, &[], window)?;
         assert!(
-            trigger_pkts.iter().any(|p| matches!(
-                p,
-                SyncPacket::CastControl {
-                    op: CastControlOp::UnitTransition { .. },
-                    ..
-                }
-            )),
-            "expected server to emit UnitTransition for on time(0.2)"
+            trigger_pkts.is_empty(),
+            "deterministic on time trigger should require 0 sync packets"
         );
 
-        // Round-trip binary encode/decode of UnitTransition and AnchorUpdate to client.
-        for pkt in &trigger_pkts {
-            let wire = pkt.encode();
-            client.apply_packet_bytes(&wire)?;
-        }
+        // Dynamic AnchorUpdate round-trips and expands client world_bounds to cover moved anchor!
+        let moved_pos = Vec3::new(120.0, 40.0, -80.0);
         let anchor_pkt = server
-            .update_anchor(dim, cast_id, 0, Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.5, 0.0, 0.0))?
+            .update_anchor(dim, cast_id, 0, moved_pos, Vec3::new(0.5, 0.0, 0.0))?
             .expect("cast exists");
         client.apply_packet_bytes(&anchor_pkt.encode())?;
+        let client_bounds = client
+            .cast(cast_id)
+            .and_then(|c| c.world_bounds)
+            .expect("client cast has world_bounds");
+        assert!(
+            client_bounds.max().x >= moved_pos.x - 1.0,
+            "AnchorUpdate must expand world_bounds to cover moved anchor"
+        );
+
+        // Verify compact UnitTransitionsBatch & EntitySnapshotsBatch binary round-trip.
+        let batch_pkt = SyncPacket::CastControl {
+            cast_id,
+            op: CastControlOp::UnitTransitionsBatch {
+                t_base: 0.5,
+                items: vec![protocol::CompactTransition {
+                    unit_id: 0,
+                    dt_offset: -0.02,
+                    trajectory: kiseki_ir::TrajectoryPrimitive::Linear {
+                        origin: Vec3::new(1.0, 2.0, 3.0),
+                        velocity: Vec3::new(-10.0, 0.0, 0.0),
+                    },
+                    color_rgba: None,
+                    emissive: None,
+                }],
+            },
+        };
+        let encoded = batch_pkt.encode();
+        assert!(encoded.len() <= 55, "compact batch should be <= 55B, got {}", encoded.len());
+        client.apply_packet_bytes(&encoded)?;
 
         Ok(())
     }
