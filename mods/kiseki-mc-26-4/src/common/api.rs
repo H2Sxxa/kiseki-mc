@@ -15,11 +15,13 @@
 
 use crate::common::combat::KisekiCombatTick;
 use crate::common::commands::TypedHandleExt;
+use crate::common::renderer::KisekiRenderBridge;
 use kiseki_mc_api::events::{
     JArrayList, JConsumer, KisekiBulletHitEvent, KisekiBulletWallHitEvent, KisekiEvents,
     KisekiGrazeEvent, KisekiSpellCastEvent, KisekiSpellEndEvent, McEntity, McServerLevel,
 };
 use mc_26_4_sys::java::util::function::Predicate;
+use mc_26_4_sys::net::minecraft::resources::Identifier;
 use mc_26_4_sys::net::minecraft::server::level::ServerLevel;
 use mc_26_4_sys::net::minecraft::world::entity::Entity;
 use mc_26_4_sys::net::minecraft::world::level::Level;
@@ -547,5 +549,37 @@ impl Kiseki {
             style_mode,
             spin_rate,
         );
+    }
+
+    /// Binds a 2D resource-pack PNG texture (`Sampler0`) to any built-in or custom `assetId`,
+    /// rendered with Kiseki's built-in textured instanced shader (`kiseki:core/kiseki_mesh_textured`).
+    #[rename("bindMeshTexture")]
+    pub fn bind_mesh_texture(asset_id: i32, texture: Identifier, additive: bool) -> i32 {
+        let vsh: Identifier =
+            Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
+        let fsh: Identifier =
+            Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
+        KisekiRenderBridge::register_custom_pass(asset_id, vsh, fsh, texture, true, additive)
+    }
+
+    /// Registers a custom resource-pack GLSL shader pair (compiled to SPIR-V by RenderPearl)
+    /// and optional `Sampler0` texture (`null` if unused) for `assetId`.
+    #[rename("registerCustomShader")]
+    pub fn register_custom_shader(
+        asset_id: i32,
+        vertex_shader: Identifier,
+        fragment_shader: Identifier,
+        texture_or_null: Identifier,
+        additive: bool,
+    ) -> i32 {
+        let has_tex: bool = texture_or_null.cast::<JvmObject>().is_instance::<Identifier>();
+        KisekiRenderBridge::register_custom_pass(
+            asset_id,
+            vertex_shader,
+            fragment_shader,
+            texture_or_null,
+            has_tex,
+            additive,
+        )
     }
 }

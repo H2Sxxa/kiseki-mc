@@ -216,14 +216,26 @@ long castId = HOLY_SEEKER.cast(boss);
 Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 ```
 
-### 自定义 3D 网格（`.obj`）与材质覆盖
+### 自定义 3D 网格（`.obj`）、2D 纹理贴图与自定义着色器
 
-可注册 Wavefront `.obj` 文本作为 3D 弹幕网格（自动绑定到 `import asset { <symbol> }`），并覆盖其核心/外壳缩放、着色风格与自转速度：
+可注册 Wavefront `.obj` 文本（支持 `vt` UV，自动绑定到 `import asset { <symbol> }`）、绑定资源包 2D PNG 纹理，或绑定自定义资源包着色器（由 MC 26.4 RenderPearl 自动编译为 SPIR-V）：
 
 ```java
 int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
 // styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
 Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
+
+// 为任意内置或自定义 assetId 绑定 2D 贴图（Sampler0）：
+Kiseki.bindMeshTexture(roseId, Identifier.fromNamespaceAndPath("mymod", "textures/danmaku/rose.png"), false);
+
+// 或绑定自定义着色器（assets/mymod/shaders/core/my_bullet.{vsh,fsh}）：
+Kiseki.registerCustomShader(
+    roseId,
+    Identifier.fromNamespaceAndPath("mymod", "core/my_bullet"),
+    Identifier.fromNamespaceAndPath("mymod", "core/my_bullet"),
+    Identifier.fromNamespaceAndPath("mymod", "textures/danmaku/rose.png"), // 无贴图可传 null
+    true // 是否启用加色混合
+);
 ```
 
 ---

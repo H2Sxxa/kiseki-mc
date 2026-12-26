@@ -8,12 +8,13 @@
 // Binding 0 (per-vertex, stepRate = 0)
 layout(location = 0) in vec3 LocalPos;
 layout(location = 1) in vec3 LocalNormal;
+layout(location = 2) in vec2 UV0;
 
 // Binding 1 (per-instance, stepRate = 1)
-layout(location = 2) in vec4 InstPosScale;
-layout(location = 3) in vec4 InstDirSpin;
-layout(location = 4) in vec4 InstColor;
-layout(location = 5) in vec3 InstMeta;
+layout(location = 3) in vec4 InstPosScale;
+layout(location = 4) in vec4 InstDirSpin;
+layout(location = 5) in vec4 InstColor;
+layout(location = 6) in vec3 InstMeta;
 
 layout(location = 0) out vec3 worldNormal;
 layout(location = 1) out vec3 viewDir;

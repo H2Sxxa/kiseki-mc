@@ -216,14 +216,26 @@ long castId = HOLY_SEEKER.cast(boss);
 Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 ```
 
-### Custom 3D Meshes (`.obj`) & Material Overrides
+### Custom 3D Meshes (`.obj`), 2D Textures & Shaders
 
-To register a custom Wavefront `.obj` bullet mesh (automatically bound to `import asset { <symbol> }`) or customize shading parameters (`coreScale`, `shellScale`, `styleMode`, `spinRate`):
+To register a custom Wavefront `.obj` bullet mesh (with optional `vt` UVs, automatically bound to `import asset { <symbol> }`), bind a 2D resource-pack texture, or register a custom resource-pack GLSL shader (compiled to SPIR-V by RenderPearl):
 
 ```java
 int roseId = Kiseki.registerMeshObj("rose_petal", objSourceString, true);
 // styleMode: 0 = standard, 1 = orb_glow, 2 = amulet, 3 = laser, 4 = rainbow_laser
 Kiseki.registerMeshMaterial(roseId, 0.55f, 1.35f, 0, 3.0f);
+
+// Bind a 2D PNG texture (`Sampler0`) using Kiseki's built-in textured shader:
+Kiseki.bindMeshTexture(roseId, Identifier.fromNamespaceAndPath("mymod", "textures/danmaku/rose.png"), false);
+
+// Or bind a custom resource-pack shader pair (`assets/mymod/shaders/core/my_bullet.{vsh,fsh}`):
+Kiseki.registerCustomShader(
+    roseId,
+    Identifier.fromNamespaceAndPath("mymod", "core/my_bullet"),
+    Identifier.fromNamespaceAndPath("mymod", "core/my_bullet"),
+    Identifier.fromNamespaceAndPath("mymod", "textures/danmaku/rose.png"), // or null
+    true // additive blending
+);
 ```
 
 ---

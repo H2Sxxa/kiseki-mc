@@ -807,6 +807,12 @@ pub fn native_register_mesh_obj(symbol: String, obj_source: String, directional:
     }
 }
 
+/// Associates `asset_id` with a JVM-registered custom textured/shader pass (`pass_id`).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_set_mesh_custom_pass(asset_id: i32, pass_id: i32) {
+    mesh3d::set_custom_pass(asset_id as i16, pass_id);
+}
+
 /// Registers custom visual material overrides for an `assetId` (and optionally binds a material symbol).
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_register_mesh_material(

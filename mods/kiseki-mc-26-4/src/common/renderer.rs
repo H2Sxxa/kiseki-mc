@@ -7,8 +7,10 @@
 
 use std::sync::{Mutex, OnceLock};
 
+use crate::common::commands::TypedHandleExt;
 use kiseki_mc_api::Vec3;
 use kiseki_mc_api::billboard::camera_from_basis;
+use kiseki_mc_api::events::JArrayList;
 use kiseki_mc_api::mesh3d::{FramePackerScratch, mesh_library_epoch, with_mesh_library};
 use mc_26_4_sys::com::mojang::blaze3d::pipeline::{
     RenderPipeline, RenderPipeline_Builder, RenderPipeline_Snippet,
@@ -24,24 +26,41 @@ use mc_26_4_sys::com::mojang::renderpearl::api::buffers::{
 use mc_26_4_sys::com::mojang::renderpearl::api::commands::{CommandEncoder, RenderPass};
 use mc_26_4_sys::com::mojang::renderpearl::api::device::GpuDevice;
 use mc_26_4_sys::com::mojang::renderpearl::api::pipeline::{
-    BlendFunction, ColorTargetState, CompareOp, CompiledRenderPipeline, DepthStencilState,
-    IndexType, PrimitiveTopology, RenderPassLayout_Subpass,
+    BindGroupLayout, BindGroupLayout_Builder, BlendFunction, ColorTargetState, CompareOp,
+    CompiledRenderPipeline, DepthStencilState, IndexType, PrimitiveTopology,
+    RenderPassLayout_Subpass, UniformType,
 };
+use mc_26_4_sys::com::mojang::renderpearl::api::textures::{GpuSampler, GpuTextureView};
 use mc_26_4_sys::java::nio::ByteBuffer as JvmByteBuffer;
 use mc_26_4_sys::java::util::function::Supplier;
+use mc_26_4_sys::net::minecraft::client::Minecraft;
 use mc_26_4_sys::net::minecraft::client::renderer::DynamicGpuData;
 use mc_26_4_sys::net::minecraft::client::renderer::pipeline::RenderPipelines;
 use mc_26_4_sys::net::minecraft::client::renderer::state::level::{
     CameraRenderState, LevelRenderState,
 };
+use mc_26_4_sys::net::minecraft::client::renderer::texture::TextureManager;
 use mc_26_4_sys::net::minecraft::resources::Identifier;
 use mc_26_4_sys::net::minecraft::world::phys::Vec3 as McVec3;
 use mc_26_4_sys::org::joml::{Matrix4f, Quaternionf};
 use mocha_jvm::jni::objects::{JByteBuffer, JObject, JValue};
 use mocha_jvm::{
-    Array, JvmObject, JvmStatic, NativeContext, clear_pending_exception_for_fallback, mocha_class,
-    mocha_class_impl, mocha_native,
+    Array, JvmObject, JvmStatic, NativeContext, clear_pending_exception_for_fallback, mocha_bind,
+    mocha_class, mocha_class_impl, mocha_native,
 };
+
+#[mocha_bind(interface = "net/minecraft/client/renderer/texture/TextureHandle")]
+pub trait JTextureHandle {
+    #[rename("textureView")]
+    fn texture_view(&self) -> GpuTextureView;
+    fn sampler(&self) -> GpuSampler;
+}
+
+#[mocha_bind("net/minecraft/client/renderer/texture/TextureManager")]
+pub trait JTextureManager {
+    #[rename("getTexture")]
+    fn get_texture(&self, id: Identifier) -> JTextureHandle;
+}
 
 static LAST_WORLD_TIME_SECS: Mutex<Option<f64>> = Mutex::new(None);
 static FRAME_SCRATCH: OnceLock<Mutex<FramePackerScratch>> = OnceLock::new();
@@ -259,6 +278,60 @@ pub fn native_bucket_first_instance(idx: i32) -> i32 {
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_count() -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .map(|s| s.frame.custom_buckets.len() as i32)
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_index_count(idx: i32) -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.frame.custom_buckets.get(idx as usize).map(|b| b.index_count as i32))
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_instance_count(idx: i32) -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.frame.custom_buckets.get(idx as usize).map(|b| b.instance_count as i32))
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_first_index(idx: i32) -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.frame.custom_buckets.get(idx as usize).map(|b| b.first_index as i32))
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_first_instance(idx: i32) -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.frame.custom_buckets.get(idx as usize).map(|b| b.first_instance as i32))
+        .unwrap_or(0)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_custom_bucket_pass_id(idx: i32) -> i32 {
+    FRAME_SCRATCH
+        .get()
+        .and_then(|l| l.lock().ok())
+        .and_then(|s| s.frame.custom_buckets.get(idx as usize).map(|b| b.pass_id))
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
 pub fn native_billboard_bytes_len() -> i32 {
     FRAME_SCRATCH
         .get()
@@ -291,6 +364,39 @@ pub fn native_copy_billboards(ctx: &mut NativeContext, dst: JvmByteBuffer) {
 // Pure JVM bytecode RenderPearl bridge (100% compile-time type-checked!)
 // ---------------------------------------------------------------------------
 
+/// Registered custom textured (`Sampler0`) or custom GLSL shader pass entry.
+#[mocha_class("dev/kiseki/mc/neoforge/KisekiCustomShaderEntry")]
+pub struct KisekiCustomShaderEntry {
+    pub vsh: Identifier,
+    pub fsh: Identifier,
+    pub texture: Identifier,
+    pub has_texture: bool,
+    pub additive: bool,
+    pub pipeline: RenderPipeline,
+    pub built: bool,
+}
+
+#[mocha_class_impl]
+impl KisekiCustomShaderEntry {
+    pub fn new(
+        vsh: Identifier,
+        fsh: Identifier,
+        texture: Identifier,
+        has_texture: bool,
+        additive: bool,
+    ) -> Self {
+        Self {
+            vsh,
+            fsh,
+            texture,
+            has_texture,
+            additive,
+            pipeline: JvmObject::null().cast::<RenderPipeline>(),
+            built: false,
+        }
+    }
+}
+
 #[mocha_class("dev/kiseki/mc/neoforge/KisekiRenderBridge")]
 pub struct KisekiRenderBridge;
 
@@ -301,10 +407,73 @@ impl KisekiRenderBridge {
     pub const MESH_SHELL: JvmStatic<RenderPipeline> = JvmStatic::new();
     pub const MESH_BLOOM: JvmStatic<RenderPipeline> = JvmStatic::new();
     pub const BILLBOARD: JvmStatic<RenderPipeline> = JvmStatic::new();
+    pub const MESH_VFMT: JvmStatic<VertexFormat> = JvmStatic::new();
+    pub const INST_VFMT: JvmStatic<VertexFormat> = JvmStatic::new();
+    pub const SAMPLER0_LAYOUT: JvmStatic<BindGroupLayout> = JvmStatic::new();
+    pub const CUSTOM_SHADERS: JvmStatic<JArrayList> = JvmStatic::new();
+    pub const CUSTOM_INIT: JvmStatic<bool> = JvmStatic::new();
     pub const STATIC_VBO: JvmStatic<GpuBuffer> = JvmStatic::new();
     pub const STATIC_VBO_SLICE: JvmStatic<GpuBufferSlice> = JvmStatic::new();
     pub const STATIC_IBO: JvmStatic<GpuBuffer> = JvmStatic::new();
     pub const UPLOADED_MESH_EPOCH: JvmStatic<i64> = JvmStatic::new();
+
+    /// Registers a custom textured/shader pass for `asset_id` and binds it in `mesh3d`.
+    pub fn register_custom_pass(
+        asset_id: i32,
+        vsh: Identifier,
+        fsh: Identifier,
+        texture: Identifier,
+        has_texture: bool,
+        additive: bool,
+    ) -> i32 {
+        if !Self::CUSTOM_INIT.get() {
+            let fresh: JArrayList = JArrayList::new();
+            Self::CUSTOM_SHADERS.set(fresh);
+            Self::CUSTOM_INIT.set(true);
+        }
+        let list: JArrayList = Self::CUSTOM_SHADERS.get();
+        let pass_id: i32 = JArrayList::size(list);
+        let entry: KisekiCustomShaderEntry =
+            KisekiCustomShaderEntry::new(vsh, fsh, texture, has_texture, additive);
+        let _a: bool = JArrayList::add(list, entry.cast::<JvmObject>());
+        kiseki_mc_api::native_set_mesh_custom_pass(asset_id, pass_id);
+        pass_id
+    }
+
+    fn build_custom_pipeline(entry: KisekiCustomShaderEntry, pass_id: i32) -> RenderPipeline {
+        let snippet: RenderPipeline_Snippet = RenderPipelines::MATRICES_FOG_SNIPPET();
+        let snippets: Array<RenderPipeline_Snippet> = Array::<RenderPipeline_Snippet>::new(1i32);
+        snippets[0i32] = snippet;
+        let b: RenderPipeline_Builder = RenderPipeline::builder(snippets);
+        let _b0: RenderPipeline_Builder = RenderPipeline_Builder::withLocation_1(
+            b,
+            Identifier::fromNamespaceAndPath("kiseki", "pipeline/custom_shader"),
+        );
+        let _b1: RenderPipeline_Builder = RenderPipeline_Builder::withVertexShader_1(b, entry.vsh);
+        let _b2: RenderPipeline_Builder = RenderPipeline_Builder::withFragmentShader_1(b, entry.fsh);
+        let _b3: RenderPipeline_Builder =
+            RenderPipeline_Builder::withVertexBinding(b, 0i32, Self::MESH_VFMT.get());
+        let _b4: RenderPipeline_Builder =
+            RenderPipeline_Builder::withVertexBinding(b, 1i32, Self::INST_VFMT.get());
+        let _b5: RenderPipeline_Builder =
+            RenderPipeline_Builder::withPrimitiveTopology(b, PrimitiveTopology::TRIANGLES());
+        let _b6: RenderPipeline_Builder = RenderPipeline_Builder::withCull(b, false);
+        let mut blend: BlendFunction = BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA();
+        if entry.additive {
+            blend = BlendFunction::ADDITIVE();
+        }
+        let ct: ColorTargetState = ColorTargetState::new(blend);
+        let _b7: RenderPipeline_Builder = RenderPipeline_Builder::withColorTargetState_1(b, ct);
+        let ds: DepthStencilState =
+            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), false);
+        let _b8: RenderPipeline_Builder = RenderPipeline_Builder::withDepthStencilState(b, ds);
+        if entry.has_texture {
+            let _b9: RenderPipeline_Builder =
+                RenderPipeline_Builder::withBindGroupLayout(b, Self::SAMPLER0_LAYOUT.get());
+        }
+        let _unused_id: i32 = pass_id;
+        RenderPipeline_Builder::build(b)
+    }
 
     fn build_instanced_pipeline(
         loc_path: String,
@@ -402,6 +571,8 @@ impl KisekiRenderBridge {
             VertexFormat_Builder::addAttribute(mesh_fb, "LocalPos", GpuFormat::RGB32_FLOAT());
         let _m1: VertexFormat_Builder =
             VertexFormat_Builder::addAttribute(mesh_fb, "LocalNormal", GpuFormat::RGB32_FLOAT());
+        let _m2: VertexFormat_Builder =
+            VertexFormat_Builder::addAttribute(mesh_fb, "UV0", GpuFormat::RG32_FLOAT());
         let mesh_vfmt: VertexFormat = VertexFormat_Builder::build(mesh_fb);
 
         let inst_fb: VertexFormat_Builder = VertexFormat::builder(1i32);
@@ -440,7 +611,17 @@ impl KisekiRenderBridge {
             BlendFunction::ADDITIVE(),
         );
         let bb_p: RenderPipeline = Self::build_billboard_pipeline();
+        let bgl_b: BindGroupLayout_Builder = BindGroupLayout::builder();
+        let _bgl0: BindGroupLayout_Builder = BindGroupLayout_Builder::withUniform(
+            bgl_b,
+            "Sampler0",
+            UniformType::COMBINED_IMAGE_SAMPLER(),
+        );
+        let sampler0_layout: BindGroupLayout = BindGroupLayout_Builder::build(bgl_b);
 
+        Self::MESH_VFMT.set(mesh_vfmt);
+        Self::INST_VFMT.set(inst_vfmt);
+        Self::SAMPLER0_LAYOUT.set(sampler0_layout);
         Self::MESH_CORE.set(core_p);
         Self::MESH_SHELL.set(shell_p);
         Self::MESH_BLOOM.set(bloom_p);
@@ -528,31 +709,79 @@ impl KisekiRenderBridge {
             GpuBufferSlice_MappedView::close(view);
 
             let buckets: i32 = crate::common::renderer::native_bucket_count();
-            Self::submit_instanced_pass(
-                pass,
-                subpass,
-                Self::MESH_CORE.get(),
-                transform_slice,
-                inst_slice,
-                buckets,
-            );
-            Self::submit_instanced_pass(
-                pass,
-                subpass,
-                Self::MESH_SHELL.get(),
-                transform_slice,
-                inst_slice,
-                buckets,
-            );
-            // Pass 3: Wide soft additive volumetric bloom aura (reuses the same instance buffer!)
-            Self::submit_instanced_pass(
-                pass,
-                subpass,
-                Self::MESH_BLOOM.get(),
-                transform_slice,
-                inst_slice,
-                buckets,
-            );
+            if buckets > 0i32 {
+                Self::submit_instanced_pass(
+                    pass,
+                    subpass,
+                    Self::MESH_CORE.get(),
+                    transform_slice,
+                    inst_slice,
+                    buckets,
+                );
+                Self::submit_instanced_pass(
+                    pass,
+                    subpass,
+                    Self::MESH_SHELL.get(),
+                    transform_slice,
+                    inst_slice,
+                    buckets,
+                );
+                // Pass 3: Wide soft additive volumetric bloom aura (reuses the same instance buffer!)
+                Self::submit_instanced_pass(
+                    pass,
+                    subpass,
+                    Self::MESH_BLOOM.get(),
+                    transform_slice,
+                    inst_slice,
+                    buckets,
+                );
+            }
+
+            // Custom textured (`Sampler0`) or custom GLSL shader buckets:
+            let custom_buckets: i32 = crate::common::renderer::native_custom_bucket_count();
+            if custom_buckets > 0i32 && Self::CUSTOM_INIT.get() {
+                let list: JArrayList = Self::CUSTOM_SHADERS.get();
+                let mc: Minecraft = Minecraft::getInstance();
+                let tm: TextureManager = Minecraft::getTextureManager(mc);
+                let jtm: JTextureManager = tm.cast::<JTextureManager>();
+                let mut ci: i32 = 0i32;
+                while ci < custom_buckets {
+                    let pass_id: i32 = crate::common::renderer::native_custom_bucket_pass_id(ci);
+                    if pass_id >= 0i32 && pass_id < JArrayList::size(list) {
+                        let entry: KisekiCustomShaderEntry =
+                            JArrayList::get(list, pass_id).cast::<KisekiCustomShaderEntry>();
+                        if !entry.built {
+                            entry.pipeline = Self::build_custom_pipeline(entry, pass_id);
+                            entry.built = true;
+                        }
+                        let compiled: CompiledRenderPipeline =
+                            RenderSystem::getCompiledPipeline(entry.pipeline, subpass);
+                        RenderPass::setPipeline(pass, compiled);
+                        RenderSystem::bindDefaultUniforms(pass);
+                        RenderPass::setUniform_3(pass, "DynamicTransforms", transform_slice);
+                        if entry.has_texture {
+                            let handle: JTextureHandle =
+                                JTextureManager::get_texture(jtm, entry.texture);
+                            let tview: GpuTextureView = JTextureHandle::texture_view(handle);
+                            let tsamp: GpuSampler = JTextureHandle::sampler(handle);
+                            RenderPass::setUniform_1(pass, "Sampler0", tview, tsamp);
+                        }
+                        RenderPass::setVertexBuffer(pass, 0i32, Self::STATIC_VBO_SLICE.get());
+                        RenderPass::setVertexBuffer(pass, 1i32, inst_slice);
+                        RenderPass::setIndexBuffer(pass, Self::STATIC_IBO.get(), IndexType::INT());
+                        let idx_cnt: i32 =
+                            crate::common::renderer::native_custom_bucket_index_count(ci);
+                        let inst_cnt: i32 =
+                            crate::common::renderer::native_custom_bucket_instance_count(ci);
+                        let first_idx: i32 =
+                            crate::common::renderer::native_custom_bucket_first_index(ci);
+                        let first_inst: i32 =
+                            crate::common::renderer::native_custom_bucket_first_instance(ci);
+                        RenderPass::drawIndexed(pass, idx_cnt, inst_cnt, first_idx, 0i32, first_inst);
+                    }
+                    ci = ci + 1i32;
+                }
+            }
         }
 
         if bb_bytes > 0i32 {

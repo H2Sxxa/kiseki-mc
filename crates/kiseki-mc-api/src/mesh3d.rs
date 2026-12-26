@@ -22,8 +22,8 @@ use crate::billboard::{
     BYTES_PER_BILLBOARD, MAX_TRANSIENT_BILLBOARDS, VERTICES_PER_BILLBOARD, write_instance_billboard,
 };
 
-/// Byte size of one static mesh vertex (`pos: [f32; 3]` + `normal: [f32; 3]` = `24` bytes).
-pub const STATIC_VERTEX_BYTES: usize = 24;
+/// Byte size of one static mesh vertex (`pos: [f32; 3]` + `normal: [f32; 3]` + `uv: [f32; 2]` = `32` bytes).
+pub const STATIC_VERTEX_BYTES: usize = 32;
 
 /// Byte size of one per-instance bullet record (`16 + 16 + 4 + 12 = 48` bytes).
 pub const INSTANCE_BYTES: usize = 48;
@@ -109,6 +109,8 @@ pub struct DynamicMeshLibrary {
     pub next_custom_atlas_id: i16,
     /// Optional per-`atlas_id` material overrides (`core_scale`, `shell_scale`, `style`, `spin_rate`).
     pub custom_materials: HashMap<i16, CustomMaterialSpec>,
+    /// Optional per-`atlas_id` custom textured/shader pass index into JVM `KisekiRenderBridge::CUSTOM_SHADERS`.
+    pub custom_pass_by_atlas: HashMap<i16, i32>,
 }
 
 static MESH_LIB: OnceLock<Mutex<DynamicMeshLibrary>> = OnceLock::new();
@@ -140,11 +142,14 @@ pub fn register_custom_mesh_obj(obj_source: &str, directional: bool) -> Result<i
         .map_err(|_| "mesh library lock poisoned".to_string())?;
     let base_vertex = lib.vertex_count;
     let first_index = (lib.index_bytes.len() / 4) as u32;
-    for v in &verts {
+    for (v, uv) in &verts {
         for c in v.pos {
             lib.vertex_bytes.extend_from_slice(&c.to_le_bytes());
         }
         for c in v.normal {
+            lib.vertex_bytes.extend_from_slice(&c.to_le_bytes());
+        }
+        for c in *uv {
             lib.vertex_bytes.extend_from_slice(&c.to_le_bytes());
         }
     }
@@ -172,6 +177,17 @@ pub fn set_custom_material(atlas_id: i16, spec: CustomMaterialSpec) {
     }
 }
 
+/// Associates `atlas_id` with a JVM-registered custom textured/shader pass (`pass_id >= 0`).
+pub fn set_custom_pass(atlas_id: i16, pass_id: i32) {
+    if let Ok(mut lib) = mesh_library_lock().lock() {
+        if pass_id >= 0 {
+            lib.custom_pass_by_atlas.insert(atlas_id, pass_id);
+        } else {
+            lib.custom_pass_by_atlas.remove(&atlas_id);
+        }
+    }
+}
+
 /// Converts an integer style mode (`0=standard, 1=orb_glow, 2=amulet, 3=laser, 4=rainbow_laser`)
 /// into the shader's `style` float encoding.
 pub const fn style_mode_to_float(mode: i32) -> f32 {
@@ -193,13 +209,25 @@ pub struct MeshDrawBucket {
     pub instance_count: u32,
 }
 
+/// Draw slice of contiguous instances for a custom textured/shader pass.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CustomMeshDrawBucket {
+    pub first_index: u32,
+    pub index_count: u32,
+    pub first_instance: u32,
+    pub instance_count: u32,
+    pub pass_id: i32,
+}
+
 /// Packed CPU frame ready for a single contiguous `memcpy` into RenderPearl `TransientMemory`.
 #[derive(Default)]
 pub struct PackedInstancedFrame {
-    /// Contiguous `48 B/instance` bytes ordered by [`MeshKind`] bucket.
+    /// Contiguous `48 B/instance` bytes ordered by standard mesh buckets, then custom pass buckets.
     pub instance_bytes: Vec<u8>,
-    /// Non-empty `drawIndexed` buckets (at most [`MeshKind::COUNT`]).
+    /// Non-empty `drawIndexed` buckets for the built-in 3-pass Core/Shell/Bloom pipeline.
     pub buckets: Vec<MeshDrawBucket>,
+    /// Non-empty `drawIndexed` buckets for custom textured (`Sampler0`) or custom GLSL shader passes.
+    pub custom_buckets: Vec<CustomMeshDrawBucket>,
     /// Total 3D instances in `instance_bytes`.
     pub total_instances: usize,
     /// Distant LOD billboard bytes (`DefaultVertexFormat.PARTICLE`, `28 B/vertex`).
@@ -212,6 +240,7 @@ pub struct PackedInstancedFrame {
 #[derive(Default)]
 pub struct FramePackerScratch {
     per_slot: Vec<Vec<[u8; INSTANCE_BYTES]>>,
+    per_custom: HashMap<(usize, i32), Vec<[u8; INSTANCE_BYTES]>>,
     /// Single unified `ExportInstanceAbi` buffer for BOTH Tier-B GPU & Tier-A dynamic casts!
     evaluated_instances: Vec<ExportInstanceAbi>,
     pub frame: PackedInstancedFrame,
@@ -236,9 +265,13 @@ impl FramePackerScratch {
         for bucket in &mut self.per_slot {
             bucket.clear();
         }
+        for bucket in self.per_custom.values_mut() {
+            bucket.clear();
+        }
         self.evaluated_instances.clear();
         self.frame.instance_bytes.clear();
         self.frame.buckets.clear();
+        self.frame.custom_buckets.clear();
         self.frame.total_instances = 0;
         self.frame.billboard_bytes.clear();
         self.frame.billboard_vertices = 0;
@@ -418,7 +451,14 @@ impl FramePackerScratch {
                     )
                 };
 
-                self.per_slot[slot_idx].push(rec);
+                if let Some(&pass_id) = lib.custom_pass_by_atlas.get(&atlas_id) {
+                    self.per_custom
+                        .entry((slot_idx, pass_id))
+                        .or_default()
+                        .push(rec);
+                } else {
+                    self.per_slot[slot_idx].push(rec);
+                }
                 total_inst += 1;
                 continue;
             }
@@ -455,6 +495,24 @@ impl FramePackerScratch {
                 index_count: range.index_count,
                 first_instance: cursor,
                 instance_count: count,
+            });
+            for rec in records {
+                self.frame.instance_bytes.extend_from_slice(rec);
+            }
+            cursor += count;
+        }
+        for (&(slot_idx, pass_id), records) in &self.per_custom {
+            if records.is_empty() {
+                continue;
+            }
+            let count = records.len() as u32;
+            let range = lib.ranges[slot_idx];
+            self.frame.custom_buckets.push(CustomMeshDrawBucket {
+                first_index: range.first_index,
+                index_count: range.index_count,
+                first_instance: cursor,
+                instance_count: count,
+                pass_id,
             });
             for rec in records {
                 self.frame.instance_bytes.extend_from_slice(rec);
@@ -565,6 +623,9 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         for c in v.normal {
             vertex_bytes.extend_from_slice(&c.to_le_bytes());
         }
+        let uv = spherical_uv(v.pos);
+        vertex_bytes.extend_from_slice(&uv[0].to_le_bytes());
+        vertex_bytes.extend_from_slice(&uv[1].to_le_bytes());
     }
     let mut index_bytes = Vec::with_capacity(indices.len() * 4);
     for &i in &indices {
@@ -580,14 +641,27 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         custom_atlas_map: HashMap::new(),
         next_custom_atlas_id: 16,
         custom_materials: HashMap::new(),
+        custom_pass_by_atlas: HashMap::new(),
     }
 }
 
-/// Minimal zero-dependency Wavefront `.obj` parser supporting `v`, `vn`, and convex `f` faces.
-fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), String> {
+#[inline]
+fn spherical_uv(pos: [f32; 3]) -> [f32; 2] {
+    let len = (pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]).sqrt();
+    if len <= 1e-6 {
+        return [0.5, 0.5];
+    }
+    let u = pos[0].atan2(pos[2]) / std::f32::consts::TAU + 0.5;
+    let v = 0.5 - (pos[1] / len).clamp(-1.0, 1.0).asin() / std::f32::consts::PI;
+    [u, v]
+}
+
+/// Minimal zero-dependency Wavefront `.obj` parser supporting `v`, `vt`, `vn`, and convex `f` faces.
+fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<(StaticVert, [f32; 2])>, Vec<u32>), String> {
     let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut uvs: Vec<[f32; 2]> = Vec::new();
     let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut verts: Vec<StaticVert> = Vec::new();
+    let mut verts: Vec<(StaticVert, [f32; 2])> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
 
     for line in obj_source.lines() {
@@ -606,6 +680,12 @@ fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), Strin
                 let z: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
                 positions.push([x, y, z]);
             }
+            "vt" => {
+                let u: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                let v: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                // Flip V to match top-left PNG image origin in Minecraft resource packs.
+                uvs.push([u, 1.0 - v]);
+            }
             "vn" => {
                 let x: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
                 let y: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1.0);
@@ -613,7 +693,7 @@ fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), Strin
                 normals.push(normalize3([x, y, z]));
             }
             "f" => {
-                let mut face: Vec<([f32; 3], Option<[f32; 3]>)> = Vec::new();
+                let mut face: Vec<([f32; 3], Option<[f32; 2]>, Option<[f32; 3]>)> = Vec::new();
                 for tok in parts {
                     let mut segs = tok.split('/');
                     let Some(vi_str) = segs.next() else {
@@ -630,7 +710,14 @@ fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), Strin
                     let Some(&p) = positions.get(vi) else {
                         continue;
                     };
-                    let _vt = segs.next();
+                    let vt = segs.next().and_then(|s| s.parse::<isize>().ok()).and_then(|t| {
+                        let ti = if t < 0 {
+                            (uvs.len() as isize + t) as usize
+                        } else {
+                            (t - 1) as usize
+                        };
+                        uvs.get(ti).copied()
+                    });
                     let vn = segs.next().and_then(|s| s.parse::<isize>().ok()).and_then(|n| {
                         let ni = if n < 0 {
                             (normals.len() as isize + n) as usize
@@ -639,15 +726,15 @@ fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), Strin
                         };
                         normals.get(ni).copied()
                     });
-                    face.push((p, vn));
+                    face.push((p, vt, vn));
                 }
                 if face.len() < 3 {
                     continue;
                 }
                 for k in 1..(face.len() - 1) {
-                    let (p0, n0) = face[0];
-                    let (p1, n1) = face[k];
-                    let (p2, n2) = face[k + 1];
+                    let (p0, t0, n0) = face[0];
+                    let (p1, t1, n1) = face[k];
+                    let (p2, t2, n2) = face[k + 1];
                     let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
                     let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
                     let flat = normalize3([
@@ -656,9 +743,9 @@ fn parse_obj_mesh(obj_source: &str) -> Result<(Vec<StaticVert>, Vec<u32>), Strin
                         e1[0] * e2[1] - e1[1] * e2[0],
                     ]);
                     let base = verts.len() as u32;
-                    verts.push(StaticVert { pos: p0, normal: n0.unwrap_or(flat) });
-                    verts.push(StaticVert { pos: p1, normal: n1.unwrap_or(flat) });
-                    verts.push(StaticVert { pos: p2, normal: n2.unwrap_or(flat) });
+                    verts.push((StaticVert { pos: p0, normal: n0.unwrap_or(flat) }, t0.unwrap_or_else(|| spherical_uv(p0))));
+                    verts.push((StaticVert { pos: p1, normal: n1.unwrap_or(flat) }, t1.unwrap_or_else(|| spherical_uv(p1))));
+                    verts.push((StaticVert { pos: p2, normal: n2.unwrap_or(flat) }, t2.unwrap_or_else(|| spherical_uv(p2))));
                     indices.push(base);
                     indices.push(base + 1);
                     indices.push(base + 2);
