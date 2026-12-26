@@ -2,6 +2,7 @@
 
 pub mod arguments;
 pub mod execution;
+pub mod suggestions;
 
 #[derive(Debug, Clone, Copy)]
 pub struct CommandSourceStack_NamesProvider(pub ::mocha_jvm::JvmObject);

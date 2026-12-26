@@ -719,6 +719,32 @@ impl ::mocha_jvm::JvmClass for OutgoingChatMessage {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct PlayerChatMessage(pub ::mocha_jvm::JvmObject);
+
+impl PlayerChatMessage {
+    pub const CLASS_NAME: &'static str = "net/minecraft/network/chat/PlayerChatMessage";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/network/chat/PlayerChatMessage;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for PlayerChatMessage {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for PlayerChatMessage {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct RemoteChatSession(pub ::mocha_jvm::JvmObject);
 
 impl RemoteChatSession {

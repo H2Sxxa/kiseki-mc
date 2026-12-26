@@ -3,6 +3,160 @@
 pub mod loot;
 
 #[derive(Debug, Clone, Copy)]
+pub struct LevelResource(pub ::mocha_jvm::JvmObject);
+
+impl LevelResource {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/storage/LevelResource";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/storage/LevelResource;";
+    /// JVM field `PLAYER_ADVANCEMENTS_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn PLAYER_ADVANCEMENTS_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `PLAYER_STATS_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn PLAYER_STATS_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `PLAYER_DATA_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn PLAYER_DATA_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `PLAYER_OLD_DATA_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn PLAYER_OLD_DATA_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `LEVEL_DATA_FILE: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn LEVEL_DATA_FILE() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `OLD_LEVEL_DATA_FILE: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn OLD_LEVEL_DATA_FILE() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `ICON_FILE: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn ICON_FILE() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `LOCK_FILE: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn LOCK_FILE() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `GENERATED_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn GENERATED_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `DATAPACK_DIR: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn DATAPACK_DIR() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `MAP_RESOURCE_FILE: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn MAP_RESOURCE_FILE() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `DATA: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn DATA() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM field `ROOT: Lnet/minecraft/world/level/storage/LevelResource;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn ROOT() -> LevelResource { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM constructor `<init>(Ljava/lang/String;)V`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn new(id: ::std::string::String) -> Self { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `toString()Ljava/lang/String;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn toString(this: Self) -> ::std::string::String { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `hashCode()I`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn hashCode(this: Self) -> i32 { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `equals(Ljava/lang/Object;)Z`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn equals(this: Self, o: ::mocha_jvm::JvmObject) -> bool { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    /// JVM method `id()Ljava/lang/String;`.
+    #[inline]
+    #[allow(unused_variables)]
+    pub fn id(this: Self) -> ::std::string::String { ::core::unreachable!("call inside #[mocha_fn] / #[mocha_class]") }
+    ::mocha_jvm::if_pack! {
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_PLAYER_ADVANCEMENTS_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "PLAYER_ADVANCEMENTS_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_PLAYER_STATS_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "PLAYER_STATS_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_PLAYER_DATA_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "PLAYER_DATA_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_PLAYER_OLD_DATA_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "PLAYER_OLD_DATA_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_LEVEL_DATA_FILE(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "LEVEL_DATA_FILE", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_OLD_LEVEL_DATA_FILE(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "OLD_LEVEL_DATA_FILE", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_ICON_FILE(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "ICON_FILE", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_LOCK_FILE(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "LOCK_FILE", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_GENERATED_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "GENERATED_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_DATAPACK_DIR(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "DATAPACK_DIR", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_MAP_RESOURCE_FILE(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "MAP_RESOURCE_FILE", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_DATA(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "DATA", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_ROOT(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.get_static("net/minecraft/world/level/storage/LevelResource", "ROOT", "Lnet/minecraft/world/level/storage/LevelResource;"); ::mocha_jvm::__private::JavaValueKind::Object }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_ctor_descriptor() -> ::std::string::String { ::std::string::String::from("(Ljava/lang/String;)V") }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_toString(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("net/minecraft/world/level/storage/LevelResource", "toString", "()Ljava/lang/String;"); ::mocha_jvm::__private::JavaValueKind::String }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_hashCode(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("net/minecraft/world/level/storage/LevelResource", "hashCode", "()I"); ::mocha_jvm::__private::JavaValueKind::Int }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_equals(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("net/minecraft/world/level/storage/LevelResource", "equals", "(Ljava/lang/Object;)Z"); ::mocha_jvm::__private::JavaValueKind::Int }
+        #[doc(hidden)]
+        #[inline]
+        pub fn __mocha_emit_id(code: &mut ::mocha_jvm::mocha_bytecode::CodeBuilder) -> ::mocha_jvm::__private::JavaValueKind { code.invoke_virtual("net/minecraft/world/level/storage/LevelResource", "id", "()Ljava/lang/String;"); ::mocha_jvm::__private::JavaValueKind::String }
+    }
+}
+
+unsafe impl ::mocha_jvm::JvmType for LevelResource {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for LevelResource {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct CommandStorage(pub ::mocha_jvm::JvmObject);
 
 impl CommandStorage {
@@ -81,32 +235,6 @@ impl ::mocha_jvm::JvmClass for LevelData_RespawnData {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct LevelResource(pub ::mocha_jvm::JvmObject);
-
-impl LevelResource {
-    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/storage/LevelResource";
-    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/storage/LevelResource;";
-}
-
-unsafe impl ::mocha_jvm::JvmType for LevelResource {
-    type Raw = ::mocha_jvm::__private::jobject;
-    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
-    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
-
-    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
-        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
-    }
-
-    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
-        self.0.into_jvm(ctx)
-    }
-}
-
-impl ::mocha_jvm::JvmClass for LevelResource {
-    const CLASS_NAME: &'static str = Self::CLASS_NAME;
-}
-
-#[derive(Debug, Clone, Copy)]
 pub struct LevelStorageSource(pub ::mocha_jvm::JvmObject);
 
 impl LevelStorageSource {
@@ -155,6 +283,32 @@ unsafe impl ::mocha_jvm::JvmType for LevelStorageSource_LevelStorageAccess {
 }
 
 impl ::mocha_jvm::JvmClass for LevelStorageSource_LevelStorageAccess {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PlayerDataStorage(pub ::mocha_jvm::JvmObject);
+
+impl PlayerDataStorage {
+    pub const CLASS_NAME: &'static str = "net/minecraft/world/level/storage/PlayerDataStorage";
+    pub const DESCRIPTOR: &'static str = "Lnet/minecraft/world/level/storage/PlayerDataStorage;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for PlayerDataStorage {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for PlayerDataStorage {
     const CLASS_NAME: &'static str = Self::CLASS_NAME;
 }
 

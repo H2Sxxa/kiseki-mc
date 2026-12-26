@@ -19,6 +19,7 @@ use mc_26_4_sys::java::util::List as JList;
 use mc_26_4_sys::java::util::function::Predicate;
 use mc_26_4_sys::net::minecraft::core::{BlockPos, BlockPos_MutableBlockPos};
 use mc_26_4_sys::net::minecraft::resources::ResourceKey;
+use mc_26_4_sys::net::minecraft::server::MinecraftServer;
 use mc_26_4_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
 use mc_26_4_sys::net::minecraft::world::damagesource::{DamageSource, DamageSources};
 use mc_26_4_sys::net::minecraft::world::entity::{Entity, LivingEntity};
@@ -212,7 +213,9 @@ impl KisekiCombatTick {
     /// runs entity/graze/wall queries, and dispatches all `KisekiEvents`.
     /// Returns the resolved `dim_id` so the caller can broadcast queued `SyncPacket`s.
     pub fn on_server_level_tick_core(level: ServerLevel, base_level: Level) -> i32 {
-        KisekiResourceLoader::ensure_synced(ServerLevel::getServer(level));
+        let server: MinecraftServer = ServerLevel::getServer(level);
+        KisekiResourceLoader::ensure_synced(server);
+        crate::common::commands::KisekiCliReply::flush_watch_notifications(server);
         let dim_id: i32 = Self::level_dim_id(base_level);
 
         // 0. If collidable casts are active in this dimension, pre-sync unsynced voxel sections
@@ -316,6 +319,7 @@ impl KisekiCombatTick {
                 let gev: KisekiGrazeEvent = KisekiGrazeEvent::new(
                     cast_id,
                     pname,
+                    kiseki_mc_api::native_event_shot_name(idx),
                     mc_level,
                     caster,
                     player,
@@ -339,6 +343,7 @@ impl KisekiCombatTick {
                 let wev: KisekiBulletWallHitEvent = KisekiBulletWallHitEvent::new(
                     cast_id,
                     pname,
+                    kiseki_mc_api::native_event_shot_name(idx),
                     mc_level,
                     caster,
                     unit_id,
@@ -346,6 +351,9 @@ impl KisekiCombatTick {
                     kiseki_mc_api::native_event_coord(idx, 0i32),
                     kiseki_mc_api::native_event_coord(idx, 1i32),
                     kiseki_mc_api::native_event_coord(idx, 2i32),
+                    kiseki_mc_api::native_event_velocity(idx, 0i32),
+                    kiseki_mc_api::native_event_velocity(idx, 1i32),
+                    kiseki_mc_api::native_event_velocity(idx, 2i32),
                     kiseki_mc_api::native_event_flag(idx),
                 );
                 KisekiEvents::dispatch_bullet_wall_hit(wev);
@@ -379,6 +387,7 @@ impl KisekiCombatTick {
                 let hev: KisekiBulletHitEvent = KisekiBulletHitEvent::new(
                     cast_id,
                     pname,
+                    kiseki_mc_api::native_event_shot_name(idx),
                     mc_level,
                     caster,
                     target_living.cast::<McLivingEntity>(),
@@ -388,6 +397,9 @@ impl KisekiCombatTick {
                     hx,
                     hy,
                     hz,
+                    kiseki_mc_api::native_event_velocity(idx, 0i32),
+                    kiseki_mc_api::native_event_velocity(idx, 1i32),
+                    kiseki_mc_api::native_event_velocity(idx, 2i32),
                     hit_dmg,
                     despawn_default,
                 );

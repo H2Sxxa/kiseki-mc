@@ -26,3 +26,29 @@ impl ::mocha_jvm::JvmClass for ObjectArrayList {
     const CLASS_NAME: &'static str = Self::CLASS_NAME;
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ReferenceSet(pub ::mocha_jvm::JvmObject);
+
+impl ReferenceSet {
+    pub const CLASS_NAME: &'static str = "it/unimi/dsi/fastutil/objects/ReferenceSet";
+    pub const DESCRIPTOR: &'static str = "Lit/unimi/dsi/fastutil/objects/ReferenceSet;";
+}
+
+unsafe impl ::mocha_jvm::JvmType for ReferenceSet {
+    type Raw = ::mocha_jvm::__private::jobject;
+    const DESCRIPTOR: &'static str = Self::DESCRIPTOR;
+    const JAVA_VALUE_KIND: ::mocha_jvm::__private::JavaValueKind = ::mocha_jvm::__private::JavaValueKind::Object;
+
+    unsafe fn from_jvm(ctx: &mut ::mocha_jvm::NativeContext, raw: Self::Raw) -> ::core::result::Result<Self, ::mocha_jvm::NativeError> {
+        ::core::result::Result::Ok(Self(unsafe { ::mocha_jvm::JvmObject::from_jvm(ctx, raw)? }))
+    }
+
+    fn into_jvm(self, ctx: &mut ::mocha_jvm::NativeContext) -> ::core::result::Result<Self::Raw, ::mocha_jvm::NativeError> {
+        self.0.into_jvm(ctx)
+    }
+}
+
+impl ::mocha_jvm::JvmClass for ReferenceSet {
+    const CLASS_NAME: &'static str = Self::CLASS_NAME;
+}
+

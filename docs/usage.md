@@ -264,9 +264,9 @@ Kiseki.registerCustomShader(
 | Event | Getters / Fields | Mutable Controls |
 | :--- | :--- | :--- |
 | `KisekiSpellCastEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `ox/oy/oz`, `yaw_deg`, `pitch_deg`, `caster_entity_id` | `setCancelled(bool)` |
-| `KisekiBulletHitEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `getTarget()` (`LivingEntity`), `cast_id`, `unit_id`, `hit_x/y/z` | `setDamage(float)`, `setDespawnBullet(bool)`, `setCancelled(bool)` |
-| `KisekiGrazeEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `getPlayer()`, `cast_id`, `unit_id`, `graze_x/y/z` | *(read-only, deduplicated per bullet & player)* |
-| `KisekiBulletWallHitEvent` | `getPatternName()`, `getLevel()`, `getCaster()`, `cast_id`, `unit_id`, `hit_x/y/z` | `setDespawnBullet(bool)`, `setCancelled(bool)` |
+| `KisekiBulletHitEvent` | `getPatternName()`, `getShotName()`, `getLevel()`, `getCaster()`, `getTarget()` (`LivingEntity`), `getCastId()`, `getUnitId()`, `getHitX/Y/Z()`, `getVelocityX/Y/Z()` | `setDamage(float)`, `setDespawnBullet(bool)`, `setCancelled(bool)` |
+| `KisekiGrazeEvent` | `getPatternName()`, `getShotName()`, `getLevel()`, `getCaster()`, `getPlayer()`, `getCastId()`, `getUnitId()`, `getGrazeX/Y/Z()` | *(read-only, deduplicated per bullet & player)* |
+| `KisekiBulletWallHitEvent` | `getPatternName()`, `getShotName()`, `getLevel()`, `getCaster()`, `getCastId()`, `getUnitId()`, `getHitX/Y/Z()`, `getVelocityX/Y/Z()` | `setDespawnBullet(bool)`, `setCancelled(bool)` |
 | `KisekiSpellEndEvent` | `getPatternName()`, `getLevel()`, `cast_id`, `cancelled` | *(read-only)* |
 
 ---
@@ -276,8 +276,8 @@ Kiseki.registerCustomShader(
 `.dmk` patterns follow standard Minecraft data-pack conventions and reload automatically on `/reload` (or `/kiseki reload`):
 
 1. Place a file at `data/mymod/kiseki/patterns/my_attack.dmk` inside your mod resources or a world data pack.
-2. Run `/reload` (or `/kiseki reload`) in-game.
-3. Test with `/kiseki cast mymod:my_attack`, or inspect bindings with `/kiseki info mymod:my_attack`.
+2. Run `/kiseki watch on` for automatic OS-native hot-reload on save, or run `/kiseki reload` (or vanilla `/reload`).
+3. Preview visually with `/kiseki preview mymod:my_attack`, inspect bindings with `/kiseki info mymod:my_attack`, or tune runtime settings with `/kiseki config`.
 4. To attach Java callbacks or cast a data-pack pattern from code, use `Kiseki.lookup("mymod:my_attack")`:
 
 ```java

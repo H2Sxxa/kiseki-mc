@@ -264,9 +264,9 @@ Kiseki.registerCustomShader(
 | 事件类 | 读取方法 / 字段 | 可修改控制 |
 | :--- | :--- | :--- |
 | `KisekiSpellCastEvent` | `getPatternName()`、`getLevel()`、`getCaster()`、`ox/oy/oz`、`yaw_deg`、`pitch_deg`、`caster_entity_id` | `setCancelled(bool)` |
-| `KisekiBulletHitEvent` | `getPatternName()`、`getLevel()`、`getCaster()`、`getTarget()`（`LivingEntity`）、`cast_id`、`unit_id`、`hit_x/y/z` | `setDamage(float)`、`setDespawnBullet(bool)`、`setCancelled(bool)` |
-| `KisekiGrazeEvent` | `getPatternName()`、`getLevel()`、`getCaster()`、`getPlayer()`、`cast_id`、`unit_id`、`graze_x/y/z` | *（只读，按弹幕与玩家自动去重）* |
-| `KisekiBulletWallHitEvent` | `getPatternName()`、`getLevel()`、`getCaster()`、`cast_id`、`unit_id`、`hit_x/y/z` | `setDespawnBullet(bool)`、`setCancelled(bool)` |
+| `KisekiBulletHitEvent` | `getPatternName()`、`getShotName()`、`getLevel()`、`getCaster()`、`getTarget()`（`LivingEntity`）、`getCastId()`、`getUnitId()`、`getHitX/Y/Z()`、`getVelocityX/Y/Z()` | `setDamage(float)`、`setDespawnBullet(bool)`、`setCancelled(bool)` |
+| `KisekiGrazeEvent` | `getPatternName()`、`getShotName()`、`getLevel()`、`getCaster()`、`getPlayer()`、`getCastId()`、`getUnitId()`、`getGrazeX/Y/Z()` | *（只读，按弹幕与玩家自动去重）* |
+| `KisekiBulletWallHitEvent` | `getPatternName()`、`getShotName()`、`getLevel()`、`getCaster()`、`getCastId()`、`getUnitId()`、`getHitX/Y/Z()`、`getVelocityX/Y/Z()` | `setDespawnBullet(bool)`、`setCancelled(bool)` |
 | `KisekiSpellEndEvent` | `getPatternName()`、`getLevel()`、`cast_id`、`cancelled` | *（只读）* |
 
 ---
@@ -276,8 +276,8 @@ Kiseki.registerCustomShader(
 `.dmk` 弹幕遵循标准 Minecraft 数据包路径约定，随 `/reload`（或 `/kiseki reload`）自动重载：
 
 1. 将文件放入模组资源或存档数据包的 `data/mymod/kiseki/patterns/my_attack.dmk`；
-2. 游戏内执行 `/reload`（或 `/kiseki reload`）；
-3. 使用 `/kiseki cast mymod:my_attack` 测试，或 `/kiseki info mymod:my_attack` 查看绑定需求与注释；
+2. 游戏内执行 `/kiseki watch on` 开启系统原生文件监听自动热重载，或手动执行 `/kiseki reload`（及原版 `/reload`）；
+3. 使用 `/kiseki preview mymod:my_attack` 进行无害沙盒预览，`/kiseki info mymod:my_attack` 检查绑定契约，或用 `/kiseki config` 查看与调整运行时配置；
 4. 如需在 Java 中为数据包弹幕附加回调或调用，使用 `Kiseki.lookup("mymod:my_attack")`：
 
 ```java

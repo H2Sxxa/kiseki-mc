@@ -110,38 +110,39 @@ fn binding_kind_label(kind: BindingKind) -> &'static str {
 
 fn binding_how_to_hint(kind: &str, symbol: &str) -> String {
     match kind {
-        "asset" => format!("register via KisekiApi.registerAsset(\"{symbol}\", atlasId)"),
-        "anchor" => format!("bind entity/pos via CastBindings.anchorEntity(\"{symbol}\", entity)"),
-        "material" => format!("bind via CastBindings.material(\"{symbol}\", matId)"),
-        "param" => format!("pass scalar via CastBindings.param(\"{symbol}\", value)"),
-        "tag" => format!("builtin: player/caster/hostile; custom via CastBindings.tag(\"{symbol}\")"),
+        "asset" => format!("KisekiPattern.bindAsset(\"{symbol}\", id) or Kiseki.registerMeshObj(\"{symbol}\", ...)"),
+        "anchor" => format!("KisekiPattern.bindAnchor(\"{symbol}\") + Kiseki.attachAnchor(...)"),
+        "material" => format!("KisekiPattern.bindMaterial(\"{symbol}\", id)"),
+        "param" => format!("KisekiPattern.bindParam(\"{symbol}\", value)"),
+        "tag" => format!("builtin: living/player/caster/hostile; custom: KisekiPattern.bindTag(\"{symbol}\", pred)"),
         _ => String::new(),
     }
 }
 
-/// Formats a complete, self-describing 5-category binding & execution summary for `/kiseki info`.
+/// Formats a compact, CLI-styled binding & contract summary for `/kiseki info <pattern>`.
 pub fn format_spell_info(
     name: &str,
     asset: &SpellAsset,
     bindings: &HostBindings,
     docs: &BTreeMap<(String, String), String>,
 ) -> String {
-    let tier = if asset.is_dynamic {
-        "Tier-A Dynamic (triggers/color_cycle/anchor)"
-    } else {
-        "Tier-B GPU-Driven (zero-SimWorld)"
-    };
+    let mode = if asset.is_dynamic { "dynamic" } else { "static" };
+    let pose = format!("{:?}", asset.pose).to_ascii_lowercase();
     let check = asset.check_bindings(bindings);
-    let status = if check.is_ok() { "READY" } else { "MISSING BINDS" };
+    let badge = if check.is_ok() {
+        "\u{00a7}a\u{2714} READY"
+    } else {
+        "\u{00a7}c\u{2716} MISSING"
+    };
 
     let mut lines = Vec::new();
     lines.push(format!(
-        "[Kiseki] Spell '{name}' | {status} | {tier} | instances={}",
+        "\u{00a7}b\u{2726} {name} \u{00a7}8\u{2502} {badge} \u{00a7}8\u{2502} \u{00a7}7{mode} \u{00b7} pose={pose} \u{00b7} {} units",
         asset.instance_count
     ));
 
     if asset.manifest.bindings.is_empty() && asset.manifest.required_tags.is_empty() {
-        lines.push("  bindings: none (self-contained)".to_string());
+        lines.push("\u{00a7}7  bindings: none (self-contained)".to_string());
         return lines.join("\n");
     }
 
@@ -149,33 +150,33 @@ pub fn format_spell_info(
         let k = binding_kind_label(entry.kind);
         let resolved = bindings.resolve(entry.kind, &entry.symbol).is_some();
         let state = if resolved {
-            "OK".to_string()
+            "\u{00a7}a\u{2714} ok".to_string()
         } else if !entry.required {
             match entry.default_value {
-                Some(def) => format!("DEFAULT({def})"),
-                None => "OPTIONAL".to_string(),
+                Some(def) => format!("\u{00a7}e\u{25cb} default({def})"),
+                None => "\u{00a7}e\u{25cb} optional".to_string(),
             }
         } else {
-            format!("MISSING -> {}", binding_how_to_hint(k, &entry.symbol))
+            format!("\u{00a7}c\u{2716} missing \u{00a7}7-> {}", binding_how_to_hint(k, &entry.symbol))
         };
         let doc = docs
             .get(&(k.to_string(), entry.symbol.clone()))
-            .map(|d| format!(" | {d}"))
+            .map(|d| format!(" \u{00a7}8\u{2502} \u{00a7}7{d}"))
             .unwrap_or_default();
-        lines.push(format!("  - {k}:{} [{}]{}", entry.symbol, state, doc));
+        lines.push(format!("\u{00a7}7  {k}:\u{00a7}f{} {state}{doc}", entry.symbol));
     }
 
     for tag in &asset.manifest.required_tags {
         let state = if bindings.supports_tag(tag) {
-            "OK (builtin)".to_string()
+            "\u{00a7}a\u{2714} ok".to_string()
         } else {
-            format!("MISSING -> {}", binding_how_to_hint("tag", tag))
+            format!("\u{00a7}c\u{2716} missing \u{00a7}7-> {}", binding_how_to_hint("tag", tag))
         };
         let doc = docs
             .get(&("tag".to_string(), tag.clone()))
-            .map(|d| format!(" | {d}"))
+            .map(|d| format!(" \u{00a7}8\u{2502} \u{00a7}7{d}"))
             .unwrap_or_default();
-        lines.push(format!("  - tag:{} [{}]{}", tag, state, doc));
+        lines.push(format!("\u{00a7}7  tag:\u{00a7}f{tag} {state}{doc}"));
     }
 
     lines.join("\n")

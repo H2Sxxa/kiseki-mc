@@ -11,3 +11,4 @@ all = "warn"
 [dependencies]
 kiseki-mc-core = { path = "../kiseki-mc-core" }
 mocha-jvm.workspace = true
+notify = "8"

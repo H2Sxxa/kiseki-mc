@@ -124,6 +124,7 @@ impl KisekiSpellCastEvent {
 pub struct KisekiBulletHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub shot_name: String,
     pub level: McServerLevel,
     pub caster: McEntity,
     pub target: McLivingEntity,
@@ -133,6 +134,9 @@ pub struct KisekiBulletHitEvent {
     pub hit_x: f64,
     pub hit_y: f64,
     pub hit_z: f64,
+    pub vel_x: f64,
+    pub vel_y: f64,
+    pub vel_z: f64,
     pub damage: f32,
     pub despawn_bullet: bool,
     pub cancelled: bool,
@@ -144,6 +148,7 @@ impl KisekiBulletHitEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        shot_name: String,
         level: McServerLevel,
         caster: McEntity,
         target: McLivingEntity,
@@ -153,12 +158,16 @@ impl KisekiBulletHitEvent {
         hit_x: f64,
         hit_y: f64,
         hit_z: f64,
+        vel_x: f64,
+        vel_y: f64,
+        vel_z: f64,
         damage: f32,
         despawn_bullet: bool,
     ) -> Self {
         Self {
             cast_id,
             pattern_name,
+            shot_name,
             level,
             caster,
             target,
@@ -168,15 +177,63 @@ impl KisekiBulletHitEvent {
             hit_x,
             hit_y,
             hit_z,
+            vel_x,
+            vel_y,
+            vel_z,
             damage,
             despawn_bullet,
             cancelled: false,
         }
     }
 
+    #[rename("getCastId")]
+    pub fn get_cast_id(&self) -> i64 {
+        self.cast_id
+    }
+
+    #[rename("getUnitId")]
+    pub fn get_unit_id(&self) -> i32 {
+        self.unit_id
+    }
+
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getShotName")]
+    pub fn get_shot_name(self) -> String {
+        self.shot_name
+    }
+
+    #[rename("getHitX")]
+    pub fn get_hit_x(&self) -> f64 {
+        self.hit_x
+    }
+
+    #[rename("getHitY")]
+    pub fn get_hit_y(&self) -> f64 {
+        self.hit_y
+    }
+
+    #[rename("getHitZ")]
+    pub fn get_hit_z(&self) -> f64 {
+        self.hit_z
+    }
+
+    #[rename("getVelocityX")]
+    pub fn get_velocity_x(&self) -> f64 {
+        self.vel_x
+    }
+
+    #[rename("getVelocityY")]
+    pub fn get_velocity_y(&self) -> f64 {
+        self.vel_y
+    }
+
+    #[rename("getVelocityZ")]
+    pub fn get_velocity_z(&self) -> f64 {
+        self.vel_z
     }
 
     #[rename("getLevel")]
@@ -230,6 +287,7 @@ impl KisekiBulletHitEvent {
 pub struct KisekiGrazeEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub shot_name: String,
     pub level: McServerLevel,
     pub caster: McEntity,
     pub player: McEntity,
@@ -247,6 +305,7 @@ impl KisekiGrazeEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        shot_name: String,
         level: McServerLevel,
         caster: McEntity,
         player: McEntity,
@@ -260,6 +319,7 @@ impl KisekiGrazeEvent {
         Self {
             cast_id,
             pattern_name,
+            shot_name,
             level,
             caster,
             player,
@@ -272,9 +332,39 @@ impl KisekiGrazeEvent {
         }
     }
 
+    #[rename("getCastId")]
+    pub fn get_cast_id(&self) -> i64 {
+        self.cast_id
+    }
+
+    #[rename("getUnitId")]
+    pub fn get_unit_id(&self) -> i32 {
+        self.unit_id
+    }
+
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getShotName")]
+    pub fn get_shot_name(self) -> String {
+        self.shot_name
+    }
+
+    #[rename("getGrazeX")]
+    pub fn get_graze_x(&self) -> f64 {
+        self.graze_x
+    }
+
+    #[rename("getGrazeY")]
+    pub fn get_graze_y(&self) -> f64 {
+        self.graze_y
+    }
+
+    #[rename("getGrazeZ")]
+    pub fn get_graze_z(&self) -> f64 {
+        self.graze_z
     }
 
     #[rename("getLevel")]
@@ -298,6 +388,7 @@ impl KisekiGrazeEvent {
 pub struct KisekiBulletWallHitEvent {
     pub cast_id: i64,
     pub pattern_name: String,
+    pub shot_name: String,
     pub level: McServerLevel,
     pub caster: McEntity,
     pub unit_id: i32,
@@ -305,6 +396,9 @@ pub struct KisekiBulletWallHitEvent {
     pub hit_x: f64,
     pub hit_y: f64,
     pub hit_z: f64,
+    pub vel_x: f64,
+    pub vel_y: f64,
+    pub vel_z: f64,
     pub despawn_bullet: bool,
     pub cancelled: bool,
 }
@@ -315,6 +409,7 @@ impl KisekiBulletWallHitEvent {
     pub fn new(
         cast_id: i64,
         pattern_name: String,
+        shot_name: String,
         level: McServerLevel,
         caster: McEntity,
         unit_id: i32,
@@ -322,11 +417,15 @@ impl KisekiBulletWallHitEvent {
         hit_x: f64,
         hit_y: f64,
         hit_z: f64,
+        vel_x: f64,
+        vel_y: f64,
+        vel_z: f64,
         despawn_bullet: bool,
     ) -> Self {
         Self {
             cast_id,
             pattern_name,
+            shot_name,
             level,
             caster,
             unit_id,
@@ -334,14 +433,62 @@ impl KisekiBulletWallHitEvent {
             hit_x,
             hit_y,
             hit_z,
+            vel_x,
+            vel_y,
+            vel_z,
             despawn_bullet,
             cancelled: false,
         }
     }
 
+    #[rename("getCastId")]
+    pub fn get_cast_id(&self) -> i64 {
+        self.cast_id
+    }
+
+    #[rename("getUnitId")]
+    pub fn get_unit_id(&self) -> i32 {
+        self.unit_id
+    }
+
     #[rename("getPatternName")]
     pub fn get_pattern_name(self) -> String {
         self.pattern_name
+    }
+
+    #[rename("getShotName")]
+    pub fn get_shot_name(self) -> String {
+        self.shot_name
+    }
+
+    #[rename("getHitX")]
+    pub fn get_hit_x(&self) -> f64 {
+        self.hit_x
+    }
+
+    #[rename("getHitY")]
+    pub fn get_hit_y(&self) -> f64 {
+        self.hit_y
+    }
+
+    #[rename("getHitZ")]
+    pub fn get_hit_z(&self) -> f64 {
+        self.hit_z
+    }
+
+    #[rename("getVelocityX")]
+    pub fn get_velocity_x(&self) -> f64 {
+        self.vel_x
+    }
+
+    #[rename("getVelocityY")]
+    pub fn get_velocity_y(&self) -> f64 {
+        self.vel_y
+    }
+
+    #[rename("getVelocityZ")]
+    pub fn get_velocity_z(&self) -> f64 {
+        self.vel_z
     }
 
     #[rename("getLevel")]

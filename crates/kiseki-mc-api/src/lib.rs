@@ -12,6 +12,7 @@ pub mod events;
 pub mod mesh3d;
 pub mod spells;
 pub mod version;
+pub mod watcher;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
@@ -27,7 +28,7 @@ use mocha_jvm::{NativeContext, mocha_class, mocha_class_impl, mocha_native, moch
 
 static SERVER: OnceLock<Mutex<ServerScheduler>> = OnceLock::new();
 static CLIENT: OnceLock<Mutex<ClientScheduler>> = OnceLock::new();
-static MOD_CONFIG: OnceLock<config::KisekiModConfig> = OnceLock::new();
+static MOD_CONFIG: OnceLock<Mutex<config::KisekiModConfig>> = OnceLock::new();
 static DIMENSION_IDS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
 static OUTBOUND_PACKETS: OnceLock<Mutex<HashMap<u32, VecDeque<Vec<u8>>>>> = OnceLock::new();
 static SYNCED_VOXEL_SECTIONS: OnceLock<Mutex<HashSet<(u32, i32, i32, i32)>>> = OnceLock::new();
@@ -57,13 +58,18 @@ pub(crate) fn extra_tag_snapshots() -> &'static Mutex<Vec<EntitySnapshot>> {
     EXTRA_TAG_SNAPSHOTS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-fn rebuild_and_apply_host_bindings() {
+fn effective_host_bindings() -> kiseki_mc_core::HostBindings {
     let mut bindings = spells::studio_host_bindings();
     if let Ok(extra) = extra_host_bindings().lock() {
         for (kind, sym, val) in extra.iter() {
             bindings = bindings.bind(*kind, sym.clone(), *val);
         }
     }
+    bindings
+}
+
+fn rebuild_and_apply_host_bindings() {
+    let bindings = effective_host_bindings();
     if let Some(lock) = server_scheduler()
         && let Ok(mut server) = lock.lock()
     {
@@ -136,8 +142,102 @@ fn combat_scratch() -> &'static Mutex<CombatTickScratch> {
     COMBAT_SCRATCH.get_or_init(|| Mutex::new(CombatTickScratch::default()))
 }
 
-fn mod_config() -> config::KisekiModConfig {
-    *MOD_CONFIG.get_or_init(|| config::load_or_create_config(&config::default_config_path()))
+/// Returns the current runtime configuration loaded from `config/kiseki.toml`.
+pub fn mod_config() -> config::KisekiModConfig {
+    MOD_CONFIG
+        .get_or_init(|| Mutex::new(config::load_or_create_config(&config::default_config_path())))
+        .lock()
+        .map(|g| *g)
+        .unwrap_or_default()
+}
+
+/// Reloads `config/kiseki.toml` from disk and applies live settings immediately.
+pub fn reload_runtime_config() -> config::KisekiModConfig {
+    let loaded = config::load_or_create_config(&config::default_config_path());
+    if let Ok(mut g) = MOD_CONFIG
+        .get_or_init(|| Mutex::new(loaded))
+        .lock()
+    {
+        *g = loaded;
+    }
+    KisekiSharedState::set_enabled(loaded.enabled);
+    loaded
+}
+
+/// Validates, updates, applies, and persists a single key in `config/kiseki.toml`.
+pub fn set_runtime_config_key(key: &str, value: &str) -> Result<String, String> {
+    let lock = MOD_CONFIG
+        .get_or_init(|| Mutex::new(config::load_or_create_config(&config::default_config_path())));
+    let mut cfg = lock.lock().map_err(|_| "config lock poisoned".to_string())?;
+    let normalized = config::set_config_key(&mut cfg, key, value)?;
+    config::save_config(&config::default_config_path(), *cfg)?;
+    KisekiSharedState::set_enabled(cfg.enabled);
+    Ok(normalized)
+}
+
+/// Formats a compact CLI overview for `/kiseki info` (no arguments).
+pub fn format_cli_overview() -> String {
+    let ver = version::detected_version()
+        .map(|v| v.raw.as_str())
+        .unwrap_or("unknown");
+    let casts = KisekiSharedState::server_active_casts();
+    let gpu_segs = KisekiSharedState::client_gpu_segments();
+    let watch_badge = if watcher::is_watching() {
+        "\u{00a7}aON"
+    } else {
+        "\u{00a7}7OFF"
+    };
+    let mut list = spells::list_named_spells();
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+    let names = if list.is_empty() {
+        "\u{00a7}7(none)".to_string()
+    } else {
+        list.iter()
+            .map(|(n, c)| format!("\u{00a7}f{n}\u{00a7}7({c})"))
+            .collect::<Vec<_>>()
+            .join("\u{00a7}8, ")
+    };
+    format!(
+        "\u{00a7}b\u{2726} kiseki \u{00a7}7v0.1.0 (MC {ver}) \u{00a7}8\u{2502} \u{00a7}7watch {watch_badge}\n\
+         \u{00a7}7  active \u{00a7}f{casts} cast(s) \u{00a7}8\u{00b7} \u{00a7}e{gpu_segs} \u{00a7}7gpu segs\n\
+         \u{00a7}7  patterns ({}): {names}",
+        list.len()
+    )
+}
+
+/// Returns a sorted snapshot of registered pattern names for Brigadier Tab completion.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_pattern_name_count() -> i32 {
+    spells::list_named_spells().len() as i32
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_pattern_name_at(index: i32) -> String {
+    let mut list = spells::list_named_spells();
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+    list.get(index as usize)
+        .map(|(n, _)| n.clone())
+        .unwrap_or_default()
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_config_key_count() -> i32 {
+    config::CONFIG_KEYS.len() as i32
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_config_key_at(index: i32) -> String {
+    config::CONFIG_KEYS
+        .get(index as usize)
+        .copied()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Polls one pending OS-native watcher notification message (`""` if none).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_watch_poll_message() -> String {
+    watcher::pop_watch_message().unwrap_or_default()
 }
 
 fn server_scheduler() -> Option<&'static Mutex<ServerScheduler>> {
@@ -296,25 +396,25 @@ pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId
     Ok((id, count))
 }
 
-/// Formats complete 5-category binding & execution diagnostics for `/kiseki info <name>`.
-pub fn spell_info_summary(name: &str) -> String {
+/// Formats complete binding & execution diagnostics for `/kiseki info <name>`.
+pub fn spell_info_summary(name: &str) -> Result<String, String> {
     let Some(spell_id) = spells::lookup_named_spell(name) else {
-        return format!(
-            "[Kiseki] Spell '{name}' not found (use /kiseki list to see registered spells)."
-        );
+        return Err(format!(
+            "pattern '{name}' not found (run /kiseki info to list loaded patterns)"
+        ));
     };
     let Some(lock) = server_scheduler() else {
-        return "[Kiseki] Server scheduler unavailable.".to_string();
+        return Err("server scheduler unavailable".to_string());
     };
     let Ok(server) = lock.lock() else {
-        return "[Kiseki] Server scheduler lock poisoned.".to_string();
+        return Err("server scheduler lock poisoned".to_string());
     };
     let Ok(asset) = server.spells().get(spell_id) else {
-        return format!("[Kiseki] Spell '{name}' metadata unavailable.");
+        return Err(format!("pattern '{name}' metadata unavailable"));
     };
     let docs = spells::lookup_spell_binding_docs(name);
-    let bindings = spells::studio_host_bindings();
-    spells::format_spell_info(name, asset, &bindings, &docs)
+    let bindings = effective_host_bindings();
+    Ok(spells::format_spell_info(name, asset, &bindings, &docs))
 }
 
 /// Registers a `.dmk` pattern loaded from a Minecraft data pack (`data/<ns>/kiseki/patterns/<stem>.dmk`).
@@ -1017,6 +1117,43 @@ pub fn native_event_flag(i: i32) -> bool {
             })
         })
         .unwrap_or(false)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_shot_name(i: i32) -> String {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| match ev {
+                SimEvent::CastEnded { .. } => String::new(),
+                SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.shot_name.clone(),
+                SimEvent::WallHit(w) => w.shot_name.clone(),
+            })
+        })
+        .unwrap_or_default()
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_event_velocity(i: i32, axis: i32) -> f64 {
+    combat_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| {
+            s.events.get(i as usize).map(|ev| {
+                let vel = match ev {
+                    SimEvent::CastEnded { .. } => Vec3::ZERO,
+                    SimEvent::BulletHit(h) | SimEvent::Graze(h) => h.velocity,
+                    SimEvent::WallHit(w) => w.velocity,
+                };
+                match axis {
+                    0 => vel.x,
+                    1 => vel.y,
+                    _ => vel.z,
+                }
+            })
+        })
+        .unwrap_or(0.0)
 }
 
 const SYNC_BATCH_MAGIC: &[u8; 4] = b"KSKB";

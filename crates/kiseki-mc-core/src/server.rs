@@ -85,18 +85,22 @@ impl ServerConfig {
 }
 
 /// Authoritative per-cast hit result tagged with its originating [`CastId`].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CastEntityHit {
     /// Cast that produced this hit.
     pub cast_id: CastId,
     /// Optional MC entity ID of the caster (`-1` if none).
     pub caster_entity_id: i32,
+    /// Source `.dmk` `shot <name>` identifier (`""` if unnamed).
+    pub shot_name: String,
+    /// Analytical world-space velocity vector of the bullet at `t_hit` (blocks/sec).
+    pub velocity: Vec3,
     /// Underlying continuous-time contact.
     pub contact: EntityContact,
 }
 
 /// Authoritative per-cast voxel terrain impact event.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CastWallHit {
     /// Cast that produced this wall impact.
     pub cast_id: CastId,
@@ -104,6 +108,10 @@ pub struct CastWallHit {
     pub caster_entity_id: i32,
     /// Local unit index within the cast.
     pub unit_id: u32,
+    /// Source `.dmk` `shot <name>` identifier (`""` if unnamed).
+    pub shot_name: String,
+    /// Analytical world-space velocity vector of the bullet at `t_hit` (blocks/sec).
+    pub velocity: Vec3,
     /// Global simulation timestamp of the wall contact.
     pub t_hit: SimTime,
     /// World-space contact position on the voxel surface.
@@ -111,7 +119,7 @@ pub struct CastWallHit {
 }
 
 /// Unified server-side simulation event emitted during tick advancement and combat queries.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SimEvent {
     /// An active cast naturally expired or was cancelled.
     CastEnded {
@@ -598,10 +606,18 @@ impl ServerScheduler {
                     .barrier
                     .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
                 {
+                    let shot_name = world.unit_shot_name(hit.unit).to_string();
+                    let velocity = world
+                        .eval_velocity_at(hit.unit, hit.t_hit)
+                        .ok()
+                        .flatten()
+                        .unwrap_or(Vec3::ZERO);
                     hit.t_hit += cast.t_origin;
                     all_hits.push(CastEntityHit {
                         cast_id: cast.cast_id,
                         caster_entity_id: cast.caster_entity_id,
+                        shot_name,
+                        velocity,
                         contact: hit,
                     });
                 }
@@ -759,10 +775,18 @@ impl ServerScheduler {
                         .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
                     {
                         hit_pairs.insert((hit.unit.0, hit.entity_id));
+                        let shot_name = world.unit_shot_name(hit.unit).to_string();
+                        let velocity = world
+                            .eval_velocity_at(hit.unit, hit.t_hit)
+                            .ok()
+                            .flatten()
+                            .unwrap_or(Vec3::ZERO);
                         hit.t_hit += cast.t_origin;
                         all_hits.push(CastEntityHit {
                             cast_id: cast.cast_id,
                             caster_entity_id: cast.caster_entity_id,
+                            shot_name,
+                            velocity,
                             contact: hit,
                         });
                     }
@@ -782,10 +806,18 @@ impl ServerScheduler {
                         .is_alive(world, &dim.env, g.unit, g.t_hit, &advancement)?
                     {
                         cast.grazed_pairs.insert(pair);
+                        let shot_name = world.unit_shot_name(g.unit).to_string();
+                        let velocity = world
+                            .eval_velocity_at(g.unit, g.t_hit)
+                            .ok()
+                            .flatten()
+                            .unwrap_or(Vec3::ZERO);
                         g.t_hit += cast.t_origin;
                         all_grazes.push(CastEntityHit {
                             cast_id: cast.cast_id,
                             caster_entity_id: cast.caster_entity_id,
+                            shot_name,
+                            velocity,
                             contact: g,
                         });
                     }
@@ -861,10 +893,18 @@ impl ServerScheduler {
                     && contact.t_hit <= local_end
                 {
                     cast.wall_hit_units.insert(uid);
+                    let shot_name = world.unit_shot_name(unit).to_string();
+                    let velocity = world
+                        .eval_velocity_at(unit, contact.t_hit)
+                        .ok()
+                        .flatten()
+                        .unwrap_or(Vec3::ZERO);
                     wall_hits.push(CastWallHit {
                         cast_id: cast.cast_id,
                         caster_entity_id: cast.caster_entity_id,
                         unit_id: uid,
+                        shot_name,
+                        velocity,
                         t_hit: contact.t_hit + cast.t_origin,
                         position: contact.position,
                     });
