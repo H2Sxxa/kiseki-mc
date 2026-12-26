@@ -563,8 +563,9 @@ dependencies = [
 
 [[package]]
 name = "ristretto_classfile"
-version = "0.36.0"
-source = "git+https://github.com/theseus-rs/ristretto?rev=bbdaa31e1c0761cb10c019d67e80d3484429f4e0#bbdaa31e1c0761cb10c019d67e80d3484429f4e0"
+version = "0.37.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "453f1302d3c6f458a50b4c0c2129d26b55be0875185a1865bc22f76536593610"
 dependencies = [
  "ahash",
  "bitflags",
