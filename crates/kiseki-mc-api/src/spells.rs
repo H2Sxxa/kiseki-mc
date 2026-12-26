@@ -27,6 +27,24 @@ pub const STUDIO_ATLAS_BINDINGS: &[(&str, f64)] = &[
 /// Built-in Minecraft entity tags sampled automatically by `kiseki-mc`.
 pub const MC_BUILTIN_TAGS: &[&str] = &["living", "player", "caster", "hostile"];
 
+/// Deterministically maps any `import asset { <symbol> }` name to a stable `atlas_id`:
+/// - Built-in Studio assets map to `0..=13`.
+/// - Custom resource-pack / mod assets hash deterministically via FNV-1a into `1024..=30000`
+///   so dedicated servers and clients agree on the exact ID without sharing resource packs.
+pub fn deterministic_asset_id(symbol: &str) -> i16 {
+    for &(name, id) in STUDIO_ATLAS_BINDINGS {
+        if name == symbol {
+            return id as i16;
+        }
+    }
+    let mut hash: u32 = 0x811c_9dc5;
+    for b in symbol.as_bytes() {
+        hash ^= u32::from(*b);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    1024 + (hash % 28_977) as i16
+}
+
 /// Returns [`HostBindings`] populated with all 14 Kiseki Studio procedural asset atlas IDs
 /// and Minecraft's built-in entity tags (`player`, `caster`, `hostile`).
 pub fn studio_host_bindings() -> HostBindings {

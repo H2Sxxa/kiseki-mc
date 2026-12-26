@@ -134,8 +134,12 @@ pub fn with_mesh_library<R>(f: impl FnOnce(&DynamicMeshLibrary) -> R) -> Option<
 }
 
 /// Parses a Wavefront `.obj` string (`v`, `vn`, `f` with triangles/quads/n-gons) and registers it
-/// as a hardware-instanced 3D bullet mesh, returning its allocated `atlas_id >= 16`.
-pub fn register_custom_mesh_obj(obj_source: &str, directional: bool) -> Result<i16, String> {
+/// at an explicit `atlas_id` (used by deterministic File-as-Asset resource-pack loading).
+pub fn register_custom_mesh_obj_at(
+    atlas_id: i16,
+    obj_source: &str,
+    directional: bool,
+) -> Result<i16, String> {
     let (verts, indices) = parse_obj_mesh(obj_source)?;
     let mut lib = mesh_library_lock()
         .lock()
@@ -163,11 +167,33 @@ pub fn register_custom_mesh_obj(obj_source: &str, directional: bool) -> Result<i
         first_index,
         index_count: indices.len() as u32,
     });
-    let atlas_id = lib.next_custom_atlas_id;
-    lib.next_custom_atlas_id = lib.next_custom_atlas_id.saturating_add(1);
     lib.custom_atlas_map.insert(atlas_id, (slot, directional));
     lib.epoch = lib.epoch.saturating_add(1);
     Ok(atlas_id)
+}
+
+/// Ensures `atlas_id` has a mesh entry (defaulting to a built-in [`MeshKind`] when no custom
+/// `.obj` was registered for it, e.g. for texture-only `*.png` resource-pack assets).
+pub fn bind_builtin_mesh_if_missing(atlas_id: i16, kind: MeshKind, directional: bool) {
+    if let Ok(mut lib) = mesh_library_lock().lock() {
+        lib.custom_atlas_map
+            .entry(atlas_id)
+            .or_insert((kind as usize, directional));
+    }
+}
+
+/// Parses a Wavefront `.obj` string (`v`, `vn`, `f` with triangles/quads/n-gons) and registers it
+/// as a hardware-instanced 3D bullet mesh, returning its allocated `atlas_id >= 16`.
+pub fn register_custom_mesh_obj(obj_source: &str, directional: bool) -> Result<i16, String> {
+    let atlas_id = {
+        let mut lib = mesh_library_lock()
+            .lock()
+            .map_err(|_| "mesh library lock poisoned".to_string())?;
+        let id = lib.next_custom_atlas_id;
+        lib.next_custom_atlas_id = lib.next_custom_atlas_id.saturating_add(1);
+        id
+    };
+    register_custom_mesh_obj_at(atlas_id, obj_source, directional)
 }
 
 /// Registers or overrides the visual material parameters for `atlas_id`.
@@ -344,8 +370,11 @@ impl FramePackerScratch {
             } else if dist_sq < lod_dist_sq {
                 if let Some(&(custom_slot, directional)) = lib.custom_atlas_map.get(&atlas_id) {
                     Some((custom_slot, directional))
+                } else if let Some(kind) = MeshKind::from_atlas(atlas_id) {
+                    Some((kind as usize, kind != MeshKind::Sphere))
                 } else {
-                    MeshKind::from_atlas(atlas_id).map(|k| (k as usize, k != MeshKind::Sphere))
+                    // Safe fallback to Sphere (`orb`) when a client lacks the custom resource pack.
+                    Some((MeshKind::Sphere as usize, false))
                 }
             } else {
                 None

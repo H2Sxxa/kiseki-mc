@@ -371,7 +371,7 @@ pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId
     let id = spells::lookup_named_spell(name)
         .unwrap_or_else(|| spells::upsert_named_spell_id(name, 0, docs.clone()));
 
-    let count = {
+    let (count, asset_symbols) = {
         let Some(lock) = server_scheduler() else {
             return Err("server scheduler unavailable".to_string());
         };
@@ -382,8 +382,25 @@ pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId
             .spells_mut()
             .register_dmk(id, dmk_source)
             .map_err(|e| e.to_string())?;
-        asset.instance_count
+        let syms: Vec<String> = asset
+            .manifest
+            .bindings
+            .iter()
+            .filter(|e| e.kind == BindingKind::Asset)
+            .map(|e| e.symbol.clone())
+            .collect();
+        (asset.instance_count, syms)
     };
+
+    // Auto-bind any custom `import asset { <sym> }` symbols deterministically so server & client
+    // agree on the same `asset_id` without requiring Java boilerplate or server resource packs.
+    let current_bindings = effective_host_bindings();
+    for sym in asset_symbols {
+        if current_bindings.resolve(BindingKind::Asset, &sym).is_none() {
+            let det_id = spells::deterministic_asset_id(&sym);
+            native_bind_host_symbol(0, sym, f64::from(det_id));
+        }
+    }
 
     if let Ok(mut client) = client_scheduler().lock() {
         client
@@ -454,6 +471,54 @@ pub fn native_register_mesh_obj_bytes(symbol: String, bytes: Vec<u8>, directiona
         return -1;
     };
     native_register_mesh_obj(symbol, source, directional)
+}
+
+/// Extracts the logical asset symbol stem from a resource-pack path (`kiseki/assets/<stem>.<ext>`).
+fn resource_pack_asset_stem<'a>(path: &'a str, suffix: &str) -> Option<&'a str> {
+    let rel = path.strip_prefix("kiseki/assets/").unwrap_or(path);
+    let stem = rel
+        .strip_suffix(suffix)
+        .or_else(|| rel.strip_suffix(&suffix.to_ascii_uppercase()))?;
+    let leaf = stem.rsplit('/').next().unwrap_or(stem);
+    (!leaf.is_empty()).then_some(leaf)
+}
+
+/// Registers a File-as-Asset `.obj` mesh from `assets/<ns>/kiseki/assets/<stem>.obj` at its
+/// deterministic `asset_id`, returning the bound `asset_id` (`-1` on error).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_resource_pack_obj(path: String, bytes: Vec<u8>) -> i32 {
+    let Some(stem) = resource_pack_asset_stem(&path, ".obj") else {
+        return -1;
+    };
+    let Ok(source) = String::from_utf8(bytes) else {
+        eprintln!("[kiseki-mc] invalid UTF-8 in resource pack OBJ '{path}'");
+        return -1;
+    };
+    let atlas_id = spells::deterministic_asset_id(stem);
+    match mesh3d::register_custom_mesh_obj_at(atlas_id, &source, true) {
+        Ok(id) => {
+            native_bind_host_symbol(0, stem.to_string(), f64::from(id));
+            i32::from(id)
+        }
+        Err(err) => {
+            eprintln!("[kiseki-mc] resource pack OBJ '{path}' error: {err}");
+            -1
+        }
+    }
+}
+
+/// Prepares the deterministic `asset_id` slot for a File-as-Asset `.png` texture from
+/// `assets/<ns>/kiseki/assets/<stem>.png` (defaulting to a 3D Sphere mesh when no matching `.obj`
+/// was loaded), returning the bound `asset_id` (`-1` if path is invalid).
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_bind_resource_pack_texture_slot(path: String) -> i32 {
+    let Some(stem) = resource_pack_asset_stem(&path, ".png") else {
+        return -1;
+    };
+    let atlas_id = spells::deterministic_asset_id(stem);
+    mesh3d::bind_builtin_mesh_if_missing(atlas_id, mesh3d::MeshKind::Sphere, false);
+    native_bind_host_symbol(0, stem.to_string(), f64::from(atlas_id));
+    i32::from(atlas_id)
 }
 
 /// Converts Minecraft entity look angles (`mc_yaw_deg` = `yRot`, `mc_pitch_deg` = `xRot`)

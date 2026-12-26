@@ -100,6 +100,40 @@ impl KisekiDmkSelector {
     }
 }
 
+/// Selector matching `*.obj` files under `assets/<namespace>/kiseki/assets/`.
+#[mocha_class("dev/kiseki/mc/common/KisekiObjSelector", implements = [JResourceSelector])]
+pub struct KisekiObjSelector;
+
+#[mocha_class_impl]
+impl KisekiObjSelector {
+    pub fn new() -> Self {
+        Self
+    }
+
+    #[rename("isIncluded")]
+    pub fn is_included(&self, id: Identifier) -> bool {
+        let path: String = Identifier::getPath(id);
+        JStringOps::ends_with(path.cast::<JStringOps>(), ".obj")
+    }
+}
+
+/// Selector matching `*.png` files under `assets/<namespace>/kiseki/assets/`.
+#[mocha_class("dev/kiseki/mc/common/KisekiPngSelector", implements = [JResourceSelector])]
+pub struct KisekiPngSelector;
+
+#[mocha_class_impl]
+impl KisekiPngSelector {
+    pub fn new() -> Self {
+        Self
+    }
+
+    #[rename("isIncluded")]
+    pub fn is_included(&self, id: Identifier) -> bool {
+        let path: String = Identifier::getPath(id);
+        JStringOps::ends_with(path.cast::<JStringOps>(), ".png")
+    }
+}
+
 /// Loader-agnostic Minecraft data-pack & resource-pack loader (`dev.kiseki.mc.common.KisekiResourceLoader`).
 #[mocha_class("dev/kiseki/mc/common/KisekiResourceLoader")]
 pub struct KisekiResourceLoader;
@@ -107,8 +141,69 @@ pub struct KisekiResourceLoader;
 #[mocha_class_impl]
 impl KisekiResourceLoader {
     pub const LAST_RM_IDENTITY: JvmStatic<i32> = JvmStatic::new();
+    pub const LAST_CLIENT_RM_IDENTITY: JvmStatic<i32> = JvmStatic::new();
     pub const SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
     pub const SELECTOR_INIT: JvmStatic<bool> = JvmStatic::new();
+    pub const OBJ_SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
+    pub const PNG_SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
+    pub const ASSET_SELECTORS_INIT: JvmStatic<bool> = JvmStatic::new();
+
+    fn ensure_asset_selectors() {
+        if !Self::ASSET_SELECTORS_INIT.get() {
+            let obj: KisekiObjSelector = KisekiObjSelector::new();
+            let png: KisekiPngSelector = KisekiPngSelector::new();
+            Self::OBJ_SELECTOR.set(obj.cast::<JResourceSelector>());
+            Self::PNG_SELECTOR.set(png.cast::<JResourceSelector>());
+            Self::ASSET_SELECTORS_INIT.set(true);
+        }
+    }
+
+    /// Synchronizes File-as-Asset visual resources from `assets/<ns>/kiseki/assets/*.{obj,png}`
+    /// whenever the client `ResourceManager` changes (startup and `F3+T` resource reload).
+    pub fn ensure_client_assets_synced() {
+        let mc: Minecraft = Minecraft::getInstance();
+        let rm: ResourceManager = Minecraft::getResourceManager(mc);
+        let id_hash: i32 = JSystem::identity_hash_code(rm.cast::<JvmObject>());
+        if id_hash == Self::LAST_CLIENT_RM_IDENTITY.get() {
+            return;
+        }
+        Self::LAST_CLIENT_RM_IDENTITY.set(id_hash);
+        Self::ensure_asset_selectors();
+        let jrm: JResourceManager = rm.cast::<JResourceManager>();
+
+        // Pass 1: register `.obj` 3D meshes first so same-stem `.png` textures attach to them.
+        let obj_map: JMap =
+            JResourceManager::list_resources(jrm, "kiseki/assets", Self::OBJ_SELECTOR.get());
+        let obj_iter: JIterator = JSet::iterator(JMap::entry_set(obj_map));
+        while JIterator::has_next(obj_iter) {
+            let entry: JMapEntry = JIterator::next(obj_iter).cast::<JMapEntry>();
+            let id: Identifier = JMapEntry::get_key(entry).cast::<Identifier>();
+            let res: JResource = JMapEntry::get_value(entry).cast::<JResource>();
+            let stream: JInputStream = JResource::open(res);
+            let bytes: Array<i8> = JInputStream::read_all_bytes(stream);
+            JInputStream::close(stream);
+            let path: String = Identifier::getPath(id);
+            let _slot: i32 = kiseki_mc_api::native_register_resource_pack_obj(path, bytes);
+        }
+
+        // Pass 2: bind `.png` textures (attaching to matching `.obj` or defaulting to 3D Sphere).
+        let png_map: JMap =
+            JResourceManager::list_resources(jrm, "kiseki/assets", Self::PNG_SELECTOR.get());
+        let png_iter: JIterator = JSet::iterator(JMap::entry_set(png_map));
+        let vsh: Identifier = Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
+        let fsh: Identifier = Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
+        while JIterator::has_next(png_iter) {
+            let entry: JMapEntry = JIterator::next(png_iter).cast::<JMapEntry>();
+            let id: Identifier = JMapEntry::get_key(entry).cast::<Identifier>();
+            let path: String = Identifier::getPath(id);
+            let asset_id: i32 = kiseki_mc_api::native_bind_resource_pack_texture_slot(path);
+            if asset_id >= 0i32 {
+                let _pass: i32 = crate::common::renderer::KisekiRenderBridge::register_custom_pass(
+                    asset_id, vsh, fsh, id, true, false,
+                );
+            }
+        }
+    }
 
     fn selector() -> JResourceSelector {
         if !Self::SELECTOR_INIT.get() {

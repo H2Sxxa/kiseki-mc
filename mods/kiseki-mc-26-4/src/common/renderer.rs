@@ -667,6 +667,7 @@ impl KisekiRenderBridge {
         pass: RenderPass,
         mv_mat: Matrix4f,
     ) {
+        crate::common::resources::KisekiResourceLoader::ensure_client_assets_synced();
         let cam: CameraRenderState = LevelRenderState::cameraRenderState(level_state);
         let pos: McVec3 = CameraRenderState::pos(cam);
         let orient: Quaternionf = CameraRenderState::orientation(cam);
