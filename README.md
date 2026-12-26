@@ -48,57 +48,45 @@ Drop any `.dmk` spell card into `config/kiseki/spells/` and run `/kiseki reload`
 
 ## Java Modder Quick Start
 
-### 1. Listen to Gameplay Events (`dev.kiseki.api.event.KisekiEvents`)
+> For the complete authoring, custom binding (`bindAsset`/`bindParam`/`bindTag`), and event reference, see **[docs/usage.md](docs/usage.md)**.
 
-All 5 events are loader-agnostic and use standard `java.util.function.Consumer`:
+### 1. Define, Bind & Cast a Pattern (`dev.kiseki.api.Kiseki`)
+
+Everything for a weapon, familiar, or boss attack lives in one fluent declaration:
+
+```java
+import dev.kiseki.api.Kiseki;
+import dev.kiseki.api.KisekiPattern;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+
+public static final KisekiPattern FROST_BOLT = Kiseki.pattern("mymod:frost_bolt", dmkSource)
+    .damage(6.0f)
+    .bindTag("undead", e -> e.getType().is(EntityTypeTags.UNDEAD))
+    .onHit(ev -> {
+        if (ev.getTarget() != null) {
+            ev.getTarget().addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+        }
+    })
+    .onWallHit(ev -> spawnWallSpark(ev.getLevel(), ev.hit_x, ev.hit_y, ev.hit_z))
+    .register();
+
+// Inside Item.use() or Mob AI — automatically uses dimension, eye pos, yaw/pitch & caster exclusion:
+FROST_BOLT.cast(player);
+```
+
+### 2. Global Event Bus (`dev.kiseki.api.event.KisekiEvents`)
+
+For cross-cutting listeners (shields, graze scoreboards, anti-danmaku barriers), subscribe globally using standard `Consumer` lambdas — all events expose strongly-typed `getLevel()`, `getCaster()`, `getTarget()`, `getPlayer()`, and `getPatternName()`:
 
 ```java
 import dev.kiseki.api.event.KisekiEvents;
 
-public final class MySpellMod {
-    public static void init() {
-        // 1. Cancel or inspect casts before they spawn
-        KisekiEvents.onSpellCast(ev -> {
-            if (isSafeZone(ev.ox, ev.oy, ev.oz)) {
-                ev.setCancelled(true);
-            }
-        });
-
-        // 2. Customize damage, cancel friendly hits, or override bullet despawn
-        KisekiEvents.onBulletHit(ev -> {
-            if (ev.targetEntityId == myBossId) {
-                ev.setDamage(ev.getDamage() * 0.5f);
-            }
-        });
-
-        // 3. Reward players on deduplicated graze (fires once per bullet per player)
-        KisekiEvents.onGraze(ev -> {
-            awardGrazeScore(ev.playerEntityId);
-        });
-
-        // 4. React to solid terrain impacts (sparks, sounds, or prevent despawn)
-        KisekiEvents.onBulletWallHit(ev -> {
-            spawnWallSpark(ev.hit_x, ev.hit_y, ev.hit_z);
-        });
-
-        // 5. Trigger follow-up phases when a spell naturally finishes
-        KisekiEvents.onSpellEnd(ev -> {
-            onSpellFinished(ev.cast_id);
-        });
-    }
-}
-```
-
-### 2. Register & Cast Spells from Java (`dev.kiseki.api.KisekiApi`)
-
-```java
-import dev.kiseki.api.KisekiApi;
-
-// Register a custom .dmk spell at runtime (or drop it in config/kiseki/spells/)
-KisekiApi.registerSpell("my_mod:lotus", dmkSourceString);
-
-// Cast in the world
-long castId = KisekiApi.castNamed("my_mod:lotus", x, y, z, 256.0f, true);
+KisekiEvents.onSpellCast(ev -> { if (isSafeZone(ev.ox, ev.oy, ev.oz)) ev.setCancelled(true); });
+KisekiEvents.onBulletHit(ev -> { if (ev.getTarget() == myBoss) ev.setDamage(ev.getDamage() * 0.5f); });
+KisekiEvents.onGraze(ev -> awardGrazeScore(ev.getPlayer()));
+KisekiEvents.onBulletWallHit(ev -> spawnWallSpark(ev.getLevel(), ev.hit_x, ev.hit_y, ev.hit_z));
+KisekiEvents.onSpellEnd(ev -> onPatternFinished(ev.getPatternName(), ev.cast_id));
 ```
 
 ---

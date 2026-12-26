@@ -48,55 +48,45 @@
 
 ## Java Modder 快速接入
 
-### 1. 监听玩法事件（`dev.kiseki.api.event.KisekiEvents`）
+> 完整的 `.dmk` 语法、自定义绑定（`bindAsset`/`bindParam`/`bindTag`）与事件参考见 **[docs/usage.zh.md](docs/usage.zh.md)**。
+
+### 1. 一体化声明、绑定与施放（`dev.kiseki.api.Kiseki`）
+
+武器、子机子弹或 Boss 符卡的 `.dmk` 源码、伤害、自定义绑定和专属事件回调可以聚合在一处：
+
+```java
+import dev.kiseki.api.Kiseki;
+import dev.kiseki.api.KisekiPattern;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+
+public static final KisekiPattern FROST_BOLT = Kiseki.pattern("mymod:frost_bolt", dmkSource)
+    .damage(6.0f)
+    .bindTag("undead", e -> e.getType().is(EntityTypeTags.UNDEAD))
+    .onHit(ev -> {
+        if (ev.getTarget() != null) {
+            ev.getTarget().addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1));
+        }
+    })
+    .onWallHit(ev -> spawnWallSpark(ev.getLevel(), ev.hit_x, ev.hit_y, ev.hit_z))
+    .register();
+
+// 在 Item.use() 或怪物 AI 里一行发射（自动取维度、眼睛坐标、视线朝向与施法者自伤豁免）：
+FROST_BOLT.cast(player);
+```
+
+### 2. 全局事件总线（`dev.kiseki.api.event.KisekiEvents`）
+
+护盾、擦弹计分、反弹幕结界等跨模组逻辑可直接订阅全局总线；所有事件均暴露强类型 `getLevel()`、`getCaster()`、`getTarget()`、`getPlayer()` 与 `getPatternName()`：
 
 ```java
 import dev.kiseki.api.event.KisekiEvents;
 
-public final class MySpellMod {
-    public static void init() {
-        // 1. 施法前拦截或检查
-        KisekiEvents.onSpellCast(ev -> {
-            if (isSafeZone(ev.ox, ev.oy, ev.oz)) {
-                ev.setCancelled(true);
-            }
-        });
-
-        // 2. 自定义伤害、取消命中或覆盖消弹策略
-        KisekiEvents.onBulletHit(ev -> {
-            if (ev.targetEntityId == myBossId) {
-                ev.setDamage(ev.getDamage() * 0.5f);
-            }
-        });
-
-        // 3. 玩家擦弹回调（单发弹幕对同一玩家自动去重）
-        KisekiEvents.onGraze(ev -> {
-            awardGrazeScore(ev.playerEntityId);
-        });
-
-        // 4. 弹幕撞击实心方块回调（可加粒子/音效或取消消弹）
-        KisekiEvents.onBulletWallHit(ev -> {
-            spawnWallSpark(ev.hit_x, ev.hit_y, ev.hit_z);
-        });
-
-        // 5. 符卡自然结束回调
-        KisekiEvents.onSpellEnd(ev -> {
-            onSpellFinished(ev.cast_id);
-        });
-    }
-}
-```
-
-### 2. 通过 Java 代码注册与施法（`dev.kiseki.api.KisekiApi`）
-
-```java
-import dev.kiseki.api.KisekiApi;
-
-// 运行时注册自定义 .dmk 符卡（或直接放进 config/kiseki/spells/）
-KisekiApi.registerSpell("my_mod:lotus", dmkSourceString);
-
-// 在世界中施法
-long castId = KisekiApi.castNamed("my_mod:lotus", x, y, z, 256.0f, true);
+KisekiEvents.onSpellCast(ev -> { if (isSafeZone(ev.ox, ev.oy, ev.oz)) ev.setCancelled(true); });
+KisekiEvents.onBulletHit(ev -> { if (ev.getTarget() == myBoss) ev.setDamage(ev.getDamage() * 0.5f); });
+KisekiEvents.onGraze(ev -> awardGrazeScore(ev.getPlayer()));
+KisekiEvents.onBulletWallHit(ev -> spawnWallSpark(ev.getLevel(), ev.hit_x, ev.hit_y, ev.hit_z));
+KisekiEvents.onSpellEnd(ev -> onPatternFinished(ev.getPatternName(), ev.cast_id));
 ```
 
 ---
