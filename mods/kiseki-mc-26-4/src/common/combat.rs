@@ -151,61 +151,91 @@ impl KisekiCombatTick {
         let min_cz: i32 = (min_z as i32) >> 4i32;
         let max_cz: i32 = (max_z as i32) >> 4i32;
 
-        // Budget at most 4 newly discovered 16x16x16 sections per tick to keep tick time flat.
+        // Expand outward from the active bounds center (up to ±3 sections = ±48 blocks) so the
+        // cast origin's own chunk section and immediate walls are always synced on tick 1 instead
+        // of wasting ticks scanning distant corner air/bedrock sections.
+        let center_cx: i32 = (((min_x + max_x) * 0.5) as i32) >> 4i32;
+        let center_cy: i32 = (((min_y + max_y) * 0.5) as i32) >> 4i32;
+        let center_cz: i32 = (((min_z + max_z) * 0.5) as i32) >> 4i32;
+
         let mut scanned_sections: i32 = 0i32;
         let mpos: BlockPos_MutableBlockPos = BlockPos_MutableBlockPos::new();
         let bpos: BlockPos = mpos.cast::<BlockPos>();
 
-        let mut cx: i32 = min_cx;
-        while cx <= max_cx && scanned_sections < 4i32 {
-            let mut cy: i32 = min_cy;
-            while cy <= max_cy && scanned_sections < 4i32 {
-                let mut cz: i32 = min_cz;
-                while cz <= max_cz && scanned_sections < 4i32 {
-                    if kiseki_mc_api::native_claim_voxel_section(dim_id, cx, cy, cz) {
-                        scanned_sections = scanned_sections + 1i32;
-                        let bx0: i32 = cx << 4i32;
-                        let by0: i32 = cy << 4i32;
-                        let bz0: i32 = cz << 4i32;
-                        let mut dx: i32 = 0i32;
-                        while dx < 16i32 {
-                            let mut dy: i32 = 0i32;
-                            while dy < 16i32 {
-                                let mut dz: i32 = 0i32;
-                                while dz < 16i32 {
-                                    let wx: i32 = bx0 + dx;
-                                    let wy: i32 = by0 + dy;
-                                    let wz: i32 = bz0 + dz;
-                                    let _set: BlockPos_MutableBlockPos =
-                                        BlockPos_MutableBlockPos::set(mpos, wx, wy, wz);
-                                    let state: BlockState = Level::getBlockState(base_level, bpos);
-                                    let sb: BlockBehaviour_BlockStateBase =
-                                        state.cast::<BlockBehaviour_BlockStateBase>();
-                                    if !BlockBehaviour_BlockStateBase::isAir(sb) {
-                                        let shape: VoxelShape =
-                                            BlockBehaviour_BlockStateBase::getCollisionShape(
-                                                sb,
-                                                base_level.cast::<BlockGetter>(),
-                                                bpos,
-                                            );
-                                        if !JVoxelShape::is_empty(shape.cast::<JVoxelShape>()) {
-                                            kiseki_mc_api::stage_voxel_delta(
-                                                dim_id, wx, wy, wz, true,
-                                            );
+        let mut ring: i32 = 0i32;
+        while ring <= 3i32 && scanned_sections < 9i32 {
+            let mut ox: i32 = -ring;
+            while ox <= ring && scanned_sections < 9i32 {
+                let cx: i32 = center_cx + ox;
+                if cx >= min_cx && cx <= max_cx {
+                    let mut oy: i32 = -ring;
+                    while oy <= ring && scanned_sections < 9i32 {
+                        let cy: i32 = center_cy + oy;
+                        if cy >= min_cy && cy <= max_cy {
+                            let mut oz: i32 = -ring;
+                            while oz <= ring && scanned_sections < 9i32 {
+                                let cz: i32 = center_cz + oz;
+                                let on_shell: bool = ox == -ring
+                                    || ox == ring
+                                    || oy == -ring
+                                    || oy == ring
+                                    || oz == -ring
+                                    || oz == ring;
+                                if on_shell
+                                    && cz >= min_cz
+                                    && cz <= max_cz
+                                    && kiseki_mc_api::native_claim_voxel_section(dim_id, cx, cy, cz)
+                                {
+                                    scanned_sections = scanned_sections + 1i32;
+                                    let bx0: i32 = cx << 4i32;
+                                    let by0: i32 = cy << 4i32;
+                                    let bz0: i32 = cz << 4i32;
+                                    let mut dx: i32 = 0i32;
+                                    while dx < 16i32 {
+                                        let mut dy: i32 = 0i32;
+                                        while dy < 16i32 {
+                                            let mut dz: i32 = 0i32;
+                                            while dz < 16i32 {
+                                                let wx: i32 = bx0 + dx;
+                                                let wy: i32 = by0 + dy;
+                                                let wz: i32 = bz0 + dz;
+                                                let _set: BlockPos_MutableBlockPos =
+                                                    BlockPos_MutableBlockPos::set(mpos, wx, wy, wz);
+                                                let state: BlockState =
+                                                    Level::getBlockState(base_level, bpos);
+                                                let sb: BlockBehaviour_BlockStateBase =
+                                                    state.cast::<BlockBehaviour_BlockStateBase>();
+                                                if !BlockBehaviour_BlockStateBase::isAir(sb) {
+                                                    let shape: VoxelShape =
+                                                        BlockBehaviour_BlockStateBase::getCollisionShape(
+                                                            sb,
+                                                            base_level.cast::<BlockGetter>(),
+                                                            bpos,
+                                                        );
+                                                    if !JVoxelShape::is_empty(
+                                                        shape.cast::<JVoxelShape>(),
+                                                    ) {
+                                                        kiseki_mc_api::stage_voxel_delta(
+                                                            dim_id, wx, wy, wz, true,
+                                                        );
+                                                    }
+                                                }
+                                                dz = dz + 1i32;
+                                            }
+                                            dy = dy + 1i32;
                                         }
+                                        dx = dx + 1i32;
                                     }
-                                    dz = dz + 1i32;
                                 }
-                                dy = dy + 1i32;
+                                oz = oz + 1i32;
                             }
-                            dx = dx + 1i32;
                         }
+                        oy = oy + 1i32;
                     }
-                    cz = cz + 1i32;
                 }
-                cy = cy + 1i32;
+                ox = ox + 1i32;
             }
-            cx = cx + 1i32;
+            ring = ring + 1i32;
         }
     }
 
