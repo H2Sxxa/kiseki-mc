@@ -76,7 +76,8 @@ pub enum CastControlOp {
         /// Deterministic per-cast local `UnitId` raw indices.
         local_unit_ids: Vec<u32>,
     },
-    /// Updates a dynamic world-space anchor pose (analytically extrapolated via linear velocity).
+    /// Updates a dynamic world-space anchor pose (analytically extrapolated via linear velocity),
+    /// optionally including live orientation `(yaw_rad, pitch_rad)` filtered by the pattern's `pose:`.
     AnchorUpdate {
         /// Deterministic per-world `AnchorId` raw slot index.
         anchor_id: u32,
@@ -86,6 +87,8 @@ pub enum CastControlOp {
         position: Vec3,
         /// World-space anchor velocity in blocks per second.
         velocity: Vec3,
+        /// Optional live `(yaw_rad, pitch_rad)` orientation in Kiseki coordinates.
+        orientation: Option<[f32; 2]>,
     },
     /// Server-authoritative Copy-on-Time-Split transition (`on time`, `homing`, `enter`/`exit`,
     /// or `on wall_hit: reflect`) replicated deterministically to all subscribed clients.
@@ -336,12 +339,21 @@ fn encode_control_op(buf: &mut Vec<u8>, op: &CastControlOp) {
             t_sample,
             position,
             velocity,
+            orientation,
         } => {
             buf.push(OP_ANCHOR_UPDATE);
             buf.extend_from_slice(&anchor_id.to_le_bytes());
             buf.extend_from_slice(&t_sample.to_le_bytes());
             write_vec3(buf, *position);
             write_vec3(buf, *velocity);
+            match orientation {
+                Some([yaw, pitch]) => {
+                    buf.push(1);
+                    buf.extend_from_slice(&yaw.to_le_bytes());
+                    buf.extend_from_slice(&pitch.to_le_bytes());
+                }
+                None => buf.push(0),
+            }
         }
         CastControlOp::UnitTransition {
             unit_id,
@@ -529,12 +541,28 @@ fn decode_control_op(cursor: &mut ByteCursor<'_>) -> Result<CastControlOp, Bridg
                 local_unit_ids,
             })
         }
-        OP_ANCHOR_UPDATE => Ok(CastControlOp::AnchorUpdate {
-            anchor_id: cursor.read_u32()?,
-            t_sample: cursor.read_f64()?,
-            position: cursor.read_vec3()?,
-            velocity: cursor.read_vec3()?,
-        }),
+        OP_ANCHOR_UPDATE => {
+            let anchor_id = cursor.read_u32()?;
+            let t_sample = cursor.read_f64()?;
+            let position = cursor.read_vec3()?;
+            let velocity = cursor.read_vec3()?;
+            let orientation = match cursor.read_u8()? {
+                0 => None,
+                1 => Some([cursor.read_f32()?, cursor.read_f32()?]),
+                _ => {
+                    return Err(BridgeError::InvalidPacket {
+                        reason: "invalid AnchorUpdate orientation flag",
+                    });
+                }
+            };
+            Ok(CastControlOp::AnchorUpdate {
+                anchor_id,
+                t_sample,
+                position,
+                velocity,
+                orientation,
+            })
+        }
         OP_UNIT_TRANSITION => {
             let unit_id = cursor.read_u32()?;
             let t_split = cursor.read_f64()?;

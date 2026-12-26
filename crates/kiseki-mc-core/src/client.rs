@@ -153,18 +153,29 @@ impl ClientCast {
                     t_sample,
                     position,
                     velocity,
+                    orientation,
                 } => {
                     let local_t = (*t_sample - self.t_origin).max(0.0);
                     let aid = AnchorId(*anchor_id);
                     if world.ensure_anchor_slot(aid).is_ok() {
-                        let _ = world.update_anchor(
-                            aid,
-                            local_t,
-                            TrajectoryPrimitive::Linear {
-                                origin: *position,
-                                velocity: *velocity,
-                            },
-                        );
+                        let traj = TrajectoryPrimitive::Linear {
+                            origin: *position,
+                            velocity: *velocity,
+                        };
+                        match orientation {
+                            Some([yaw, pitch]) => {
+                                let _ = world.update_anchor_pose(
+                                    aid,
+                                    local_t,
+                                    traj,
+                                    f64::from(*yaw),
+                                    f64::from(*pitch),
+                                );
+                            }
+                            None => {
+                                let _ = world.update_anchor(aid, local_t, traj);
+                            }
+                        }
                     }
                 }
                 CastControlOp::UnitTransition {

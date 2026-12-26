@@ -1093,6 +1093,39 @@ impl ServerScheduler {
         position: Vec3,
         velocity: Vec3,
     ) -> Result<Option<SyncPacket>, BridgeError> {
+        self.update_anchor_inner(dim_id, cast_id, anchor_id, position, velocity, None)
+    }
+
+    /// Updates a dynamic world-space anchor pose including live orientation `(yaw_rad, pitch_rad)`.
+    pub fn update_anchor_pose(
+        &mut self,
+        dim_id: DimensionId,
+        cast_id: CastId,
+        anchor_id: u32,
+        position: Vec3,
+        velocity: Vec3,
+        yaw_rad: f32,
+        pitch_rad: f32,
+    ) -> Result<Option<SyncPacket>, BridgeError> {
+        self.update_anchor_inner(
+            dim_id,
+            cast_id,
+            anchor_id,
+            position,
+            velocity,
+            Some([yaw_rad, pitch_rad]),
+        )
+    }
+
+    fn update_anchor_inner(
+        &mut self,
+        dim_id: DimensionId,
+        cast_id: CastId,
+        anchor_id: u32,
+        position: Vec3,
+        velocity: Vec3,
+        orientation: Option<[f32; 2]>,
+    ) -> Result<Option<SyncPacket>, BridgeError> {
         let Some(dim) = self.dimensions.get_mut(&dim_id) else {
             return Ok(None);
         };
@@ -1105,6 +1138,7 @@ impl ServerScheduler {
             t_sample,
             position,
             velocity,
+            orientation,
         };
         cast.apply_control(op.clone())?;
         Ok(Some(SyncPacket::CastControl { cast_id, op }))
@@ -1197,18 +1231,23 @@ fn apply_control_to_world(
             t_sample,
             position,
             velocity,
+            orientation,
         } => {
             let local_t = (*t_sample - t_origin).max(0.0);
             let aid = AnchorId(*anchor_id);
             world.ensure_anchor_slot(aid)?;
-            world.update_anchor(
-                aid,
-                local_t,
-                TrajectoryPrimitive::Linear {
-                    origin: *position,
-                    velocity: *velocity,
-                },
-            )?;
+            let traj = TrajectoryPrimitive::Linear {
+                origin: *position,
+                velocity: *velocity,
+            };
+            match orientation {
+                Some([yaw, pitch]) => {
+                    world.update_anchor_pose(aid, local_t, traj, f64::from(*yaw), f64::from(*pitch))?;
+                }
+                None => {
+                    world.update_anchor(aid, local_t, traj)?;
+                }
+            }
         }
         CastControlOp::UnitTransition {
             unit_id,

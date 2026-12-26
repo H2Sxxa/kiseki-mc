@@ -116,7 +116,7 @@ impl KisekiAttachedAnchors {
                     b.active = false;
                 } else {
                     let vel: McVec3 = Entity::getDeltaMovement(ent);
-                    kiseki_mc_api::native_update_cast_anchor(
+                    kiseki_mc_api::native_update_cast_anchor_pose(
                         dim_id,
                         b.cast_id,
                         b.anchor_id,
@@ -126,6 +126,8 @@ impl KisekiAttachedAnchors {
                         McVec3::x(vel),
                         McVec3::y(vel),
                         McVec3::z(vel),
+                        Entity::getYRot(ent, 1.0f32),
+                        Entity::getXRot(ent, 1.0f32),
                     );
                 }
             }
@@ -511,7 +513,7 @@ impl Kiseki {
         let anchor_id: i32 = kiseki_mc_api::native_bind_anchor_slot(symbol);
         if anchor_id >= 0i32 && cast_id >= 0i64 {
             let vel: McVec3 = Entity::getDeltaMovement(entity);
-            kiseki_mc_api::native_update_cast_anchor(
+            kiseki_mc_api::native_update_cast_anchor_pose(
                 dim_id,
                 cast_id,
                 anchor_id,
@@ -521,6 +523,8 @@ impl Kiseki {
                 McVec3::x(vel),
                 McVec3::y(vel),
                 McVec3::z(vel),
+                Entity::getYRot(entity, 1.0f32),
+                Entity::getXRot(entity, 1.0f32),
             );
             KisekiAttachedAnchors::attach(dim_id, cast_id, anchor_id, entity);
         }

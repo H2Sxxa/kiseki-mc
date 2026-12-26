@@ -921,6 +921,52 @@ pub fn native_update_cast_anchor(
     }
 }
 
+/// Updates a dynamic world-space anchor pose including live Minecraft look angles `(mc_yaw_deg, mc_pitch_deg)`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+#[allow(clippy::too_many_arguments)]
+pub fn native_update_cast_anchor_pose(
+    dim_id: i32,
+    cast_id: i64,
+    anchor_id: i32,
+    x: f64,
+    y: f64,
+    z: f64,
+    vx: f64,
+    vy: f64,
+    vz: f64,
+    mc_yaw_deg: f32,
+    mc_pitch_deg: f32,
+) {
+    if cast_id < 0 || anchor_id < 0 {
+        return;
+    }
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let Some(lock) = server_scheduler() else {
+        return;
+    };
+    let (yaw_rad, pitch_rad) = mc_look_deg_to_kiseki_pose(mc_yaw_deg, mc_pitch_deg);
+    let pkt = {
+        let Ok(mut server) = lock.lock() else {
+            return;
+        };
+        server
+            .update_anchor_pose(
+                dim,
+                CastId(cast_id as u64),
+                anchor_id as u32,
+                Vec3::new(x, y, z),
+                Vec3::new(vx * 20.0, vy * 20.0, vz * 20.0),
+                yaw_rad,
+                pitch_rad,
+            )
+            .ok()
+            .flatten()
+    };
+    if let Some(p) = pkt {
+        enqueue_outbound_sync_packet(dim, &p);
+    }
+}
+
 /// Registers a Wavefront `.obj` 3D bullet mesh under `symbol`, binds `import asset { <symbol> }`,
 /// and returns the allocated `assetId` (`-1` on parse error).
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
