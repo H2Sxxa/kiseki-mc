@@ -609,7 +609,7 @@ pub fn cast_named_at_local_in_dim(
     let Some(lock) = server_scheduler() else {
         return Err("server scheduler unavailable".to_string());
     };
-    let (cast_id, packets, clock_pkt) = {
+    let (cast_id, reg_pkt, packets, clock_pkt) = {
         let Ok(mut server) = lock.lock() else {
             return Err("server scheduler lock poisoned".to_string());
         };
@@ -631,6 +631,7 @@ pub fn cast_named_at_local_in_dim(
                 ),
                 other => other.to_string(),
             })?;
+        let reg_pkt = server.spell_register_packet(spell_id).ok();
         let observer = PlayerObserver {
             player_id: PlayerId(1),
             position: Vec3::new(ox, oy, oz),
@@ -641,7 +642,7 @@ pub fn cast_named_at_local_in_dim(
             .map_err(|e| e.to_string())?;
         let clock_pkt = server.clock_sync_packet(dim).ok();
         KisekiSharedState::set_server_active_casts(server.active_cast_count(dim) as i32);
-        (cast_id, packets, clock_pkt)
+        (cast_id, reg_pkt, packets, clock_pkt)
     };
 
     if let Ok(mut names) = cast_pattern_names().lock() {
@@ -649,6 +650,9 @@ pub fn cast_named_at_local_in_dim(
     }
 
     if let Some(ref pkt) = clock_pkt {
+        enqueue_outbound_sync_packet(dim, pkt);
+    }
+    if let Some(ref pkt) = reg_pkt {
         enqueue_outbound_sync_packet(dim, pkt);
     }
     for out in &packets {

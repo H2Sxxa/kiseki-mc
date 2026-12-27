@@ -205,7 +205,9 @@ impl SpellRegistry {
         self.register_kir_with_source(id, kir_bytes, None)
     }
 
-    fn register_kir_with_source(
+    /// Validates `.kir` bytecode atomically and registers it under `id` with optional `.dmk`
+    /// source retained for parameterized casts (`import param`).
+    pub fn register_kir_with_source(
         &mut self,
         id: SpellId,
         kir_bytes: Vec<u8>,

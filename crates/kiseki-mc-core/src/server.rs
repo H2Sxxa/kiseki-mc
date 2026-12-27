@@ -301,6 +301,30 @@ impl ServerScheduler {
         &self.spells
     }
 
+    /// Builds a [`SyncPacket::RegisterSpell`] payload carrying `spell_id`'s `.kir` bytecode
+    /// (plus `.dmk` source if parameterized) and its resolved manifest host bindings.
+    pub fn spell_register_packet(&self, spell_id: SpellId) -> Result<SyncPacket, BridgeError> {
+        let asset = self.spells.get(spell_id)?;
+        let mut bindings = Vec::new();
+        for entry in &asset.manifest.bindings {
+            if let Some(val) = self.host_bindings.resolve(entry.kind, &entry.symbol) {
+                let kind_tag = match entry.kind {
+                    BindingKind::Asset => 0u8,
+                    BindingKind::Material => 1u8,
+                    BindingKind::Parameter => 2u8,
+                    BindingKind::Anchor => 3u8,
+                };
+                bindings.push((kind_tag, entry.symbol.clone(), val));
+            }
+        }
+        Ok(SyncPacket::RegisterSpell {
+            spell_id,
+            kir_bytes: asset.kir_bytes.to_vec(),
+            dmk_source: asset.dmk_source.as_deref().map(str::to_owned),
+            bindings,
+        })
+    }
+
     /// Ensures `dim_id` is initialized.
     pub fn ensure_dimension(&mut self, dim_id: DimensionId) {
         self.dimensions

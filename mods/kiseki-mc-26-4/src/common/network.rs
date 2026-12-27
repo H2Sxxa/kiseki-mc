@@ -53,7 +53,7 @@ impl KisekiSyncCodec {
 
     pub fn decode(&self, raw_buf: JvmObject) -> JvmObject {
         let buf: FriendlyByteBuf = raw_buf.cast::<FriendlyByteBuf>();
-        let bytes: Array<i8> = FriendlyByteBuf::readByteArray_2(buf, 262144i32);
+        let bytes: Array<i8> = FriendlyByteBuf::readByteArray_2(buf, 1048576i32);
         let payload: KisekiSyncPayload = KisekiSyncPayload::new(bytes);
         payload.cast::<JvmObject>()
     }

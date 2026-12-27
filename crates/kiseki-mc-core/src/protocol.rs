@@ -167,12 +167,25 @@ pub enum SyncPacket {
         /// Sparse control operation.
         op: CastControlOp,
     },
+    /// Replicates a server-loaded `.kir` spell definition (and its resolved host bindings) to
+    /// remote clients so they never need server datapacks installed locally.
+    RegisterSpell {
+        /// Stable server-assigned spell identifier referenced by subsequent `EnterCast` packets.
+        spell_id: SpellId,
+        /// Validated `.kir` bytecode payload.
+        kir_bytes: Vec<u8>,
+        /// Optional `.dmk` source retained when the pattern declares `import param` symbols.
+        dmk_source: Option<String>,
+        /// Resolved host bindings `(kind_tag, symbol, value)` (`0=Asset, 1=Material, 2=Parameter, 3=Anchor`).
+        bindings: Vec<(u8, String, f64)>,
+    },
 }
 
 const TAG_CLOCK_SYNC: u8 = 1;
 const TAG_ENTER_CAST: u8 = 2;
 const TAG_LEAVE_CAST: u8 = 3;
 const TAG_CAST_CONTROL: u8 = 4;
+const TAG_REGISTER_SPELL: u8 = 5;
 
 const OP_CANCEL_CAST: u8 = 1;
 const OP_CLEAR_VOLUME: u8 = 2;
@@ -237,6 +250,35 @@ impl SyncPacket {
                 buf.extend_from_slice(&cast_id.0.to_le_bytes());
                 encode_control_op(&mut buf, op);
             }
+            Self::RegisterSpell {
+                spell_id,
+                kir_bytes,
+                dmk_source,
+                bindings,
+            } => {
+                buf.push(TAG_REGISTER_SPELL);
+                buf.extend_from_slice(&spell_id.0.to_le_bytes());
+                buf.extend_from_slice(&(kir_bytes.len() as u32).to_le_bytes());
+                buf.extend_from_slice(kir_bytes);
+                match dmk_source {
+                    Some(src) => {
+                        let bytes = src.as_bytes();
+                        buf.push(1);
+                        buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+                        buf.extend_from_slice(bytes);
+                    }
+                    None => buf.push(0),
+                }
+                buf.extend_from_slice(&(bindings.len() as u32).to_le_bytes());
+                for (kind_tag, sym, val) in bindings {
+                    buf.push(*kind_tag);
+                    let sym_bytes = sym.as_bytes();
+                    let sym_len = sym_bytes.len().min(u16::MAX as usize) as u16;
+                    buf.extend_from_slice(&sym_len.to_le_bytes());
+                    buf.extend_from_slice(&sym_bytes[..sym_len as usize]);
+                    buf.extend_from_slice(&val.to_le_bytes());
+                }
+            }
         }
         buf
     }
@@ -284,6 +326,38 @@ impl SyncPacket {
                 cast_id: CastId(cursor.read_u64()?),
                 op: decode_control_op(&mut cursor)?,
             },
+            TAG_REGISTER_SPELL => {
+                let spell_id = SpellId(cursor.read_u32()?);
+                let kir_len = cursor.read_u32()? as usize;
+                let kir_bytes = cursor.read_bytes(kir_len)?;
+                let dmk_source = match cursor.read_u8()? {
+                    0 => None,
+                    1 => {
+                        let dmk_len = cursor.read_u32()? as usize;
+                        Some(cursor.read_utf8(dmk_len)?)
+                    }
+                    _ => {
+                        return Err(BridgeError::InvalidPacket {
+                            reason: "invalid RegisterSpell dmk_source flag",
+                        });
+                    }
+                };
+                let binding_count = cursor.read_u32()? as usize;
+                let mut bindings = Vec::with_capacity(binding_count.min(256));
+                for _ in 0..binding_count {
+                    let kind_tag = cursor.read_u8()?;
+                    let sym_len = cursor.read_u16()? as usize;
+                    let sym = cursor.read_utf8(sym_len)?;
+                    let val = cursor.read_f64()?;
+                    bindings.push((kind_tag, sym, val));
+                }
+                Self::RegisterSpell {
+                    spell_id,
+                    kir_bytes,
+                    dmk_source,
+                    bindings,
+                }
+            }
             _ => {
                 return Err(BridgeError::InvalidPacket {
                     reason: "unknown packet tag",
@@ -683,6 +757,17 @@ impl<'a> ByteCursor<'a> {
 
     fn read_u16(&mut self) -> Result<u16, BridgeError> {
         Ok(u16::from_le_bytes(self.take::<2>()?))
+    }
+
+    fn read_bytes(&mut self, len: usize) -> Result<Vec<u8>, BridgeError> {
+        if self.rest.len() < len {
+            return Err(BridgeError::InvalidPacket {
+                reason: "unexpected end of packet in bytes",
+            });
+        }
+        let (head, tail) = self.rest.split_at(len);
+        self.rest = tail;
+        Ok(head.to_vec())
     }
 
     fn read_utf8(&mut self, len: usize) -> Result<String, BridgeError> {

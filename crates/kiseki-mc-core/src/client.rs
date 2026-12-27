@@ -428,6 +428,28 @@ impl ClientScheduler {
                     cast.apply_control(&op);
                 }
             }
+            SyncPacket::RegisterSpell {
+                spell_id,
+                kir_bytes,
+                dmk_source,
+                bindings,
+            } => {
+                for (kind_tag, symbol, value) in bindings {
+                    let kind = match kind_tag {
+                        0 => BindingKind::Asset,
+                        1 => BindingKind::Material,
+                        2 => BindingKind::Parameter,
+                        3 => BindingKind::Anchor,
+                        _ => continue,
+                    };
+                    if value.is_finite() {
+                        let current = std::mem::take(&mut self.host_bindings);
+                        self.host_bindings = current.bind(kind, symbol, value);
+                    }
+                }
+                self.spells
+                    .register_kir_with_source(spell_id, kir_bytes, dmk_source.as_deref())?;
+            }
         }
         Ok(())
     }
