@@ -31,17 +31,17 @@ Instead of spawning Minecraft `Entity` objects and integrating positions per tic
 - **Built-in Entity Tags & Combat Policies**: Automatic sampling for `caster`, `target` (nearest non-ally living entity), `ally` (`Entity.isAlliedTo(caster)`), `living`, `player`, and `hostile`, plus per-shot `hit: despawn | pierce | none`.
 - **Universal NeoForge + Fabric 26.4+ JAR**: Packages both `META-INF/neoforge.mods.toml` and `fabric.mod.json` in a single JAR sharing the same Rust kernel, shaders, and native library. Fabric requires **Fabric API**.
 - **Multi-Dimension & Dedicated Server**: Each `ServerLevel` maintains an isolated simulation, voxel terrain snapshot, and `kiseki:sync` broadcast queue. Client rendering is isolated under `Dist.CLIENT` / `ClientModInitializer`.
-- **Loader-Agnostic Java API (`dev.kiseki.api.*`)**: Register patterns, bind custom tags/assets/anchors/parameters, and subscribe to gameplay events using standard Java lambdas without depending on NeoForge or Fabric APIs.
+- **Loader-Agnostic Java API (`dev.kiseki.api.*`)**: Register patterns, bind custom tags/assets/anchors/parameters, and subscribe to gameplay events using standard Java lambdas—emitted with full JVM `MethodParameters` and generic `Signature` metadata (`Consumer<KisekiBulletHitEvent>`, `Predicate<Entity>`) for seamless IDE autocompletion across NeoForge and Fabric.
 
 ---
 
-## Visual Authoring with Kiseki Studio
+## Visual Authoring & Example Packs
 
-For authoring and previewing `.dmk` patterns outside Minecraft, **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)** provides a standalone desktop & web editor with a 3D `wgpu` viewport, timeline scrubbing, `@texture` preview, `.dmk` LSP diagnostics/completions, and `.world` test scenes.
-
-- **Repository**: [https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) (`studio/`)
-- **Releases**: [https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
-- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio, save them under `data/<namespace>/kiseki/patterns/` in a mod or data pack, and run `/reload` (or `/kiseki reload` / `/kiseki watch on`) in-game.
+- **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)** ([Releases](https://github.com/H2Sxxa/kiseki/releases)): Standalone desktop & web 3D editor with live `wgpu` viewport, timeline scrubbing, `@texture` preview, `.dmk` LSP diagnostics/completions, and `.world` test scenes.
+- **[Example Spellcard Packs](examples/packs/README.md)**: Ready-to-use Minecraft 26.4+ data packs and resource packs under `examples/packs/`:
+  - `examples/packs/thkaguyamod/` — 36 Touhou spellcards + `magic_circle.quad.png` resource pack
+  - `examples/packs/gensokyo_ontology/` — 11 Touhou spellcards + `fake_lunar.png` resource pack
+- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio → save under `data/<namespace>/kiseki/patterns/` → run `/reload` (or `/kiseki reload` / `/kiseki watch on`) in-game.
 
 ---
 
@@ -135,6 +135,7 @@ max_gpu_segments = 1000000
 | `bindings/neoforge-26-4-sys` | NeoForge 26.4 loader bindings (`bindings/neoforge-26-4.toml`), used only by `src/loader/neoforge/` |
 | `bindings/fabric-26-4-sys` | Fabric Loader and Fabric API 26.4 bindings (`bindings/fabric-26-4.toml`), used only by `src/loader/fabric/` |
 | `mods/kiseki-mc-26-4` | Universal NeoForge + Fabric 26.4+ mod: shared `src/common/` (renderer, combat, voxel sync, resources, commands, payload, public API) and isolated `src/loader/{neoforge,fabric}/` entrypoints |
+| `examples/packs` | Reference data packs & resource packs (`thkaguyamod`, `gensokyo_ontology`) demonstrating `.dmk` authoring and File-as-Asset textures |
 
 ---
 

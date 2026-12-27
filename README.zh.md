@@ -31,17 +31,17 @@ Kiseki MC 不为每颗弹幕创建 Minecraft `Entity` 或逐 tick 积分位置�
 - **内置实体标签与碰撞策略**：自动采样 `caster`、`target`（最近非友方生物）、`ally`（`Entity.isAlliedTo(caster)`）、`living`、`player`、`hostile`，支持逐 `shot` 设置 `hit: despawn | pierce | none`。
 - **NeoForge + Fabric 26.4+ 通用 JAR**：同一 JAR 内置 `META-INF/neoforge.mods.toml` 与 `fabric.mod.json`，共享同一套 Rust 内核、着色器与原生库。Fabric 端需要安装 **Fabric API**。
 - **多维度与独立服务端支持**：每个 `ServerLevel` 维护独立的仿真世界、体素快照与 `kiseki:sync` 广播队列；客户端渲染隔离在 `Dist.CLIENT` / `ClientModInitializer`。
-- **加载器无关的 Java API（`dev.kiseki.api.*`）**：注册弹幕、绑定自定义标签/资源/锚点/参数及订阅玩法事件均使用标准 Java Lambda，不耦合 NeoForge 或 Fabric API。
+- **加载器无关的 Java API（`dev.kiseki.api.*`）**：注册弹幕、绑定自定义标签/资源/锚点/参数及订阅玩法事件均使用标准 Java Lambda；字节码内置完整 JVM `MethodParameters` 参数名与泛型 `Signature`（`Consumer<KisekiBulletHitEvent>`、`Predicate<Entity>`），在 IntelliJ IDEA / VS Code 中拥有原生级补全与类型推导。
 
 ---
 
-## 使用 Kiseki Studio 编写与预览 `.dmk`
+## 可视化编写与示例符卡包
 
-如需在游戏外可视化编写和调试 `.dmk` 弹幕，可使用配套桌面/网页工具 **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)**，提供 3D `wgpu` 预览视口、时间轴拖动、`@texture` 贴图预览、`.dmk` LSP 补全与报错检查以及 `.world` 场景测试。
-
-- **仓库地址**：[https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki)（`studio/`）
-- **发布下载**：[https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
-- **常见流程**：在 Kiseki Studio 中编辑并预览 `.dmk` → 保存至模组或数据包的 `data/<namespace>/kiseki/patterns/` → 游戏内执行 `/reload`（或 `/kiseki reload` / `/kiseki watch on`）。
+- **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)**（[下载 Releases](https://github.com/H2Sxxa/kiseki/releases)）：配套桌面/网页 3D 编辑器，提供 `wgpu` 实时视口、时间轴拖动、`@texture` 贴图预览、`.dmk` LSP 补全/诊断与 `.world` 场景测试。
+- **[示例符卡包](examples/packs/README.md)**：`examples/packs/` 下提供开箱即用的 Minecraft 26.4+ 参考数据包与资源包：
+  - `examples/packs/thkaguyamod/` — 36 个东方符卡 + `magic_circle.quad.png` 资源包
+  - `examples/packs/gensokyo_ontology/` — 11 个东方符卡 + `fake_lunar.png` 资源包
+- **常见流程**：在 Kiseki Studio 中编辑并预览 `.dmk` → 保存至 `data/<namespace>/kiseki/patterns/` → 游戏内执行 `/reload`（或 `/kiseki reload` / `/kiseki watch on`）。
 
 ---
 
@@ -135,6 +135,7 @@ max_gpu_segments = 1000000
 | `bindings/neoforge-26-4-sys` | NeoForge 26.4 加载器绑定（`bindings/neoforge-26-4.toml`），仅 `src/loader/neoforge/` 使用 |
 | `bindings/fabric-26-4-sys` | Fabric Loader 与 Fabric API 26.4 绑定（`bindings/fabric-26-4.toml`），仅 `src/loader/fabric/` 使用 |
 | `mods/kiseki-mc-26-4` | NeoForge + Fabric 26.4+ 通用模组：共享 `src/common/`（渲染、战斗、体素同步、资源、命令、Payload、公共 API）及隔离的 `src/loader/{neoforge,fabric}/` 入口 |
+| `examples/packs` | 参考数据包与资源包（`thkaguyamod`、`gensokyo_ontology`），展示 `.dmk` 编写与 File-as-Asset 自定义贴图用法 |
 
 ---
 
