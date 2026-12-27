@@ -1,0 +1,82 @@
+// 「レッドマジック」 (Red Magic)
+// Ported from THSC_RedMagic.java (Remilia Scarlet)
+// Multi-layer rotating purple big orbs (2 orthogonal x 3 tilted rings) trailing delayed crimson sparks.
+
+import asset { orb_glow, orb }
+
+shot red_spark {
+    trajectory: linear(0.3)
+    sdf: sphere(0.20)
+    scale: 0.85
+    lifetime: 7.5
+    color: hsv(0.0, 0.92, 1.0)
+    emissive: 2.4
+    asset: orb_glow
+    on time(1.50) {
+        set_speed: 5.5
+        emissive: 3.0
+    }
+}
+
+emitter red_magic_trail {
+    repeat 2 ring(radius: 0.12, phase: 90.0): red_spark
+}
+
+shot purple_orb_ccw {
+    trajectory: linear(14.0)
+    sdf: sphere(0.45)
+    scale: 1.4
+    lifetime: 1.55
+    color: hsv(285.0, 0.88, 1.0)
+    emissive: 2.7
+    asset: orb
+    on time(0.05) {
+        angular_velocity: -100.0
+        speed_scale: 0.65
+    }
+    on time(1.00) {
+        angular_velocity: 0.0
+    }
+    on time(0.25): burst(red_magic_trail)
+    on time(0.50): burst(red_magic_trail)
+    on time(0.75): burst(red_magic_trail)
+    on time(1.00): burst(red_magic_trail)
+    on time(1.25): burst(red_magic_trail)
+    on time(1.50): burst(red_magic_trail)
+}
+
+shot purple_orb_cw : purple_orb_ccw {
+    on time(0.05) {
+        angular_velocity: 100.0
+        speed_scale: 0.65
+    }
+    on time(1.00) {
+        angular_velocity: 0.0
+    }
+}
+
+emitter red_magic_ring_ccw {
+    repeat 6 ring(radius: 0.7, phase: 0.0): purple_orb_ccw
+}
+
+emitter red_magic_ring_cw {
+    repeat 6 ring(radius: 0.7, phase: 0.0): purple_orb_cw
+}
+
+pattern red_magic {
+    pose: look
+
+    // Wave 1 (time = 5 -> 0.25s): 3 pitch layers x 2 orthogonal orientations, CCW
+    for i in 0..3 {
+        let p = i * 60.0
+        emit red_magic_ring_ccw(at: 0.25, yaw: 0.0, pitch: p)
+        emit red_magic_ring_ccw(at: 0.25, yaw: 90.0, pitch: 90.0 + p)
+    }
+
+    // Wave 2 (time = 75 -> 3.75s): 3 pitch layers x 2 orthogonal orientations, CW
+    for i in 0..3 {
+        let p = i * 60.0
+        emit red_magic_ring_cw(at: 3.75, yaw: 0.0, pitch: p)
+        emit red_magic_ring_cw(at: 3.75, yaw: 90.0, pitch: 90.0 + p)
+    }
+}

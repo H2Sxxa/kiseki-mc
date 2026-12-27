@@ -1,0 +1,29 @@
+// 「莫比乌斯环世界」 — Mobius Ring World (SC_MobiusRingWorld / MobiusRingEntity)
+// Exact 1:1 MC tick constants: every 1 tick (0.05s), radius 6.0 antipodal emitters, yaw step 4.5 deg/tick (90 deg/s),
+// 7 rainbow shots fanned in pitch, speed 0.6/tick (12.0/s)
+import asset { orb }
+
+shot rainbow_orb(hue) {
+    trajectory: linear(12.0)
+    sdf: sphere(0.19)
+    lifetime: 4.0
+    color: hsv(hue, 0.90, 1.0)
+    emissive: 2.5
+    asset: orb
+}
+
+pattern mobius_ring_world {
+    pose: horizontal
+    for w in 0..140 {
+        let t = w * 0.05
+        let phi = w * 4.5
+        let ox = 6.0 * cos_deg(phi)
+        let oz = 6.0 * sin_deg(phi)
+        for i in 0..7 {
+            let hue = i * 50.0
+            let pitch = -75.0 + i * 25.0
+            emit rainbow_orb(hue: hue, at: t, origin: (ox, 1.5, oz), yaw: phi + i * 4.5, pitch: pitch)
+            emit rainbow_orb(hue: hue, at: t, origin: (-ox, 1.5, -oz), yaw: phi + 180.0 + i * 4.5, pitch: -pitch)
+        }
+    }
+}

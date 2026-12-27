@@ -1,0 +1,95 @@
+// Firefly Sign "Meteor on Earth" (THSC_MeteorOnEarth)
+// Wriggle Nightbug — arcing green meteor orbs shedding hovering aqua/lime rice trails that accelerate outward.
+
+import asset { orb_glow, rice }
+
+shot trail_rice_aqua {
+    trajectory: linear(0.6)
+    sdf: sphere(0.16)
+    lifetime: 3.4
+    color: hsv(178.0, 0.85, 1.0)
+    emissive: 2.3
+    asset: rice
+    on time(1.35) {
+        set_speed: 10.0
+        color: hsv(155.0, 0.82, 1.0)
+        emissive: 2.8
+    }
+}
+
+shot trail_rice_lime : trail_rice_aqua {
+    color: hsv(112.0, 0.82, 1.0)
+    on time(1.35) {
+        set_speed: 9.2
+        color: hsv(86.0, 0.88, 1.0)
+        emissive: 2.9
+    }
+}
+
+emitter meteor_trail_drop {
+    repeat 3 ring(radius: 0.15, phase: 0.0): alt(trail_rice_aqua, trail_rice_lime)
+}
+
+shot meteor_orb_cw {
+    trajectory: arc(radius: 4.5, omega: 40.0, vy: 0.4)
+    sdf: sphere(0.32)
+    lifetime: 3.0
+    color: hsv(118.0, 0.90, 1.0)
+    emissive: 3.0
+    asset: orb_glow
+    on time(0.30): burst(meteor_trail_drop)
+    on time(0.65): burst(meteor_trail_drop)
+    on time(1.00): burst(meteor_trail_drop)
+    on time(1.35): burst(meteor_trail_drop)
+    on time(1.70): burst(meteor_trail_drop)
+    on time(2.05): burst(meteor_trail_drop)
+    on time(2.40): burst(meteor_trail_drop)
+}
+
+shot meteor_orb_ccw {
+    trajectory: arc(radius: 4.5, omega: -40.0, vy: -0.4)
+    sdf: sphere(0.32)
+    lifetime: 3.0
+    color: hsv(132.0, 0.88, 1.0)
+    emissive: 3.0
+    asset: orb_glow
+    on time(0.30): burst(meteor_trail_drop)
+    on time(0.65): burst(meteor_trail_drop)
+    on time(1.00): burst(meteor_trail_drop)
+    on time(1.35): burst(meteor_trail_drop)
+    on time(1.70): burst(meteor_trail_drop)
+    on time(2.05): burst(meteor_trail_drop)
+    on time(2.40): burst(meteor_trail_drop)
+}
+
+emitter meteor_ring_cw_inner {
+    repeat 6 ring(radius: 0.5, phase: 0.0, tilt: 28.0): meteor_orb_cw
+}
+
+emitter meteor_ring_cw_outer {
+    repeat 6 ring(radius: 0.5, phase: 30.0, tilt: -45.0): meteor_orb_cw
+}
+
+emitter meteor_ring_ccw_inner {
+    repeat 6 ring(radius: 0.5, phase: 15.0, tilt: -28.0): meteor_orb_ccw
+}
+
+emitter meteor_ring_ccw_outer {
+    repeat 6 ring(radius: 0.5, phase: 45.0, tilt: 45.0): meteor_orb_ccw
+}
+
+pattern meteor_on_earth {
+    pose: look
+
+    phase first_meteor_wave {
+        // time == 5 ticks -> 0.25s
+        emit meteor_ring_cw_inner(at: 0.25)
+        emit meteor_ring_cw_outer(at: 0.25)
+    }
+
+    phase second_meteor_wave {
+        // time == 65 ticks -> 3.25s
+        emit meteor_ring_ccw_inner(at: 3.25)
+        emit meteor_ring_ccw_outer(at: 3.25)
+    }
+}

@@ -1,0 +1,95 @@
+// Thunder Arrow "Gagouji Cyclone" (THSC_GagoujiCyclone)
+// Soga no Tojiko — zig-zagging lightning arrow rings, thunder orb rings, and delayed homing crimson arrows.
+
+import asset { arrow, orb_glow }
+import tag { target }
+
+shot thunder_arrow_zigzag {
+    trajectory: accel(vel: (18.0, 0.0, 0.0), acc: (-18.0, 0.0, 0.0))
+    sdf: sphere(0.18)
+    lifetime: 2.6
+    color: hsv(52.0, 0.92, 1.0)
+    emissive: 2.6
+    asset: arrow
+    on time(0.05) {
+        turn(45.0)
+    }
+    on time(0.45) {
+        turn(-90.0)
+        set_speed: 18.0
+        emissive: 3.0
+    }
+    on time(0.95) {
+        turn(90.0)
+        set_speed: 18.0
+        emissive: 3.0
+    }
+    on time(1.45) {
+        turn(-90.0)
+        set_speed: 18.0
+        emissive: 3.0
+    }
+}
+
+shot thunder_circle_orb {
+    trajectory: accel(vel: (18.0, 0.0, 0.0), acc: (-14.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    lifetime: 4.5
+    color: hsv(48.0, 0.88, 1.0)
+    emissive: 2.4
+    asset: orb_glow
+    on time(0.95) {
+        set_speed: 6.0
+    }
+}
+
+shot thunder_homing_arrow {
+    trajectory: accel(vel: (14.0, 0.0, 0.0), acc: (-12.0, 0.0, 0.0))
+    sdf: sphere(0.18)
+    lifetime: 4.2
+    color: hsv(6.0, 0.90, 1.0)
+    emissive: 2.6
+    asset: arrow
+    on time(0.85) {
+        homing(target, 10.5)
+        color: hsv(42.0, 0.95, 1.0)
+        emissive: 3.2
+    }
+}
+
+emitter cyclone_arrows_cw {
+    repeat 9 ring(radius: 1.0, phase: 0.0): thunder_arrow_zigzag
+}
+
+emitter cyclone_arrows_ccw {
+    repeat 9 ring(radius: 1.0, phase: 20.0): thunder_arrow_zigzag
+}
+
+emitter thunder_pulse_rings {
+    repeat 16 ring(radius: 1.0, phase: 0.0, tilt: 22.0): thunder_circle_orb
+    repeat 8 ring(radius: 1.0, phase: 11.25, tilt: -22.0): thunder_circle_orb
+}
+
+emitter homing_lightning_triad {
+    repeat 3 fan(spread: 24.0, radius: 1.0): thunder_homing_arrow
+}
+
+pattern gagouji_cyclone {
+    pose: look
+
+    phase cyclone_cw {
+        // time 0..40 ticks (0.0s..2.0s)
+        emit cyclone_arrows_cw(at: 0.0, repeat: 10, every: 0.20, phase_step: 4.0)
+    }
+
+    phase cyclone_ccw {
+        // time 60..100 ticks (3.0s..5.0s)
+        emit cyclone_arrows_ccw(at: 3.0, repeat: 10, every: 0.20, phase_step: -4.0)
+    }
+
+    phase thunder_rings_and_homing {
+        // Every 20 ticks (1.0s)
+        emit thunder_pulse_rings(at: 0.0, repeat: 6, every: 1.0, phase_step: 12.0)
+        emit homing_lightning_triad(at: 1.5, repeat: 6, every: 0.50, phase_step: 15.0)
+    }
+}

@@ -1,0 +1,90 @@
+// Marisa Kirisame — Love Sign "Master Spark" (THSC_MasterSpark)
+// Mini-Hakkero charge (0.05s..1.50s), massive piercing rainbow beam (1.50s..4.95s),
+// and 7-way rotating rainbow star barrage accelerating forward along the beam.
+
+import asset { beam_rainbow, star_5, energy_ring, sparkle_4 }
+
+let BEAM_LEN = 44.0
+
+shot hakkero_sigil {
+    trajectory: linear(1.5)
+    sdf: sphere(0.20)
+    lifetime: 1.40
+    color: hsva(52.0, 0.88, 1.0, 0.90)
+    emissive: 2.8
+    asset: energy_ring
+    hit: none
+}
+
+shot charge_spark {
+    trajectory: spline([(2.2, 1.1, 1.2), (0.9, 0.4, -0.6), (0.15, 0.0, 0.0)], duration: 1.35)
+    sdf: sphere(0.16)
+    lifetime: 1.35
+    color: hsv(48.0, 0.65, 1.0)
+    emissive: 2.8
+    asset: sparkle_4
+    hit: none
+}
+
+shot spark_main_beam {
+    trajectory: static()
+    sdf: beam(length: BEAM_LEN, radius: 2.1)
+    lifetime: 5.05
+    envelope: (telegraph: 1.45, expand: 0.16, collapse: 0.35)
+    color: rgb(255, 250, 242)
+    emissive: 3.6
+    asset: beam_rainbow
+    hit: pierce
+}
+
+shot spark_shock_ring {
+    trajectory: linear(22.0)
+    sdf: ring(2.4)
+    lifetime: 1.80
+    color: hsva(192.0, 0.72, 1.0, 0.82)
+    emissive: 2.4
+    asset: energy_ring
+    hit: none
+}
+
+shot spark_star(hue, vy, vz, ax) {
+    trajectory: accel(vel: (4.0, vy, vz), acc: (ax, 0.0, 0.0))
+    sdf: sphere(0.32)
+    scale: 1.15
+    lifetime: 2.75
+    color: hsv(hue, 0.90, 1.0)
+    emissive: 2.6
+    asset: star_5
+}
+
+emitter hakkero_charge {
+    repeat 15 star(points: 5, outer: 1.8, inner: 0.75, tilt: 90.0): hakkero_sigil
+    repeat 10 ring(radius: 0.0, phase: 18.0): charge_spark
+}
+
+pattern master_spark {
+    pose: look
+
+    phase charge {
+        emit hakkero_charge(at: 0.05)
+        emit spark_main_beam(at: 0.05)
+    }
+
+    phase spark_barrage {
+        emit spark_shock_ring(at: 1.50, repeat: 10, every: 0.34)
+
+        for w in 0..35 {
+            let tick = 30.0 + w * 2.0
+            let t = tick * 0.05
+            let base_ang = tick * 6.0
+            let hue = ((tick % 7.0) * 51.42857) % 360.0
+            let g_rate = 13.6 + 12.0 * sin_deg(base_ang)
+            for i in 0..7 {
+                let a = base_ang + i * (360.0 / 7.0)
+                let vy = 4.0 * sin_deg(a)
+                let vz = 4.0 * cos_deg(a)
+                emit spark_star(hue, vy, vz, g_rate, at: t, origin: (0.4, 0.35 * sin_deg(a), 0.35 * cos_deg(a)))
+            }
+        }
+    }
+}

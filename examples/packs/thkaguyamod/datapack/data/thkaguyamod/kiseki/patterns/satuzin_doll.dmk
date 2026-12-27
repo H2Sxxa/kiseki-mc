@@ -1,0 +1,112 @@
+// Sakuya Izayoi — Maid Secret Skill "Killing Doll" (THSC_SatuzinDoll)
+// Blue knife spheres (0.25s..0.75s) and twin red knife rings (0.80s, 1.00s) freeze
+// when Private Square stops time at 1.80s, then re-launch as green knives homing on the player.
+
+// @texture magic_circle assets/thkaguyamod/kiseki/assets/magic_circle.quad.png quad
+import asset { knife, magic_circle }
+import tag { target }
+
+shot time_stop_circle {
+    trajectory: linear((0.0, 0.001, 0.0))
+    sdf: sphere(3.4)
+    scale: 0.30
+    scale_rate: 2.2
+    spin: 65.0
+    lifetime: 2.6
+    color: hsva(205.0, 0.72, 1.0, 0.88)
+    emissive: 2.0
+    asset: magic_circle
+    hit: none
+    on time(0.45) {
+        scale_rate: 0.0
+    }
+}
+
+shot blue_knife(stop_t, relaunch_t, spd) {
+    trajectory: linear(8.0)
+    sdf: sphere(0.20)
+    scale: 1.10
+    lifetime: 5.2
+    color: hsv(218.0, 0.90, 1.0)
+    emissive: 2.3
+    asset: knife
+    on time(stop_t) {
+        speed_scale: 0.0
+        emissive: 2.9
+    }
+    on time(relaunch_t) {
+        color: hsv(132.0, 0.90, 1.0)
+        emissive: 2.8
+        homing(target, spd)
+    }
+}
+
+shot red_knife(stop_t, relaunch_t, spd) {
+    trajectory: linear(8.0)
+    sdf: sphere(0.20)
+    scale: 1.15
+    lifetime: 5.0
+    color: hsv(354.0, 0.92, 1.0)
+    emissive: 2.5
+    asset: knife
+    on time(stop_t) {
+        speed_scale: 0.0
+        emissive: 3.0
+    }
+    on time(relaunch_t) {
+        color: hsv(132.0, 0.90, 1.0)
+        emissive: 2.8
+        homing(target, spd)
+    }
+}
+
+emitter blue_sphere_a {
+    repeat 24 sphere(radius: 1.0): blue_knife(1.55, 2.30, 12.0)
+}
+
+emitter blue_sphere_b {
+    repeat 24 sphere(radius: 1.0): blue_knife(1.45, 2.50, 13.5)
+}
+
+emitter blue_sphere_c {
+    repeat 24 sphere(radius: 1.0): blue_knife(1.35, 2.70, 14.5)
+}
+
+emitter blue_sphere_d {
+    repeat 24 sphere(radius: 1.0): blue_knife(1.25, 2.90, 13.0)
+}
+
+emitter blue_sphere_e {
+    repeat 24 sphere(radius: 1.0): blue_knife(1.15, 3.10, 15.0)
+}
+
+emitter red_ring_a {
+    repeat 9 ring(radius: 1.0, tilt: 90.0): red_knife(1.00, 2.15, 14.0)
+}
+
+emitter red_ring_b {
+    repeat 9 ring(radius: 1.0, tilt: 90.0): red_knife(0.80, 2.35, 15.0)
+}
+
+pattern satuzin_doll {
+    pose: look
+
+    phase blue_knives {
+        emit blue_sphere_a(at: 0.25, phase: 30.0)
+        emit blue_sphere_b(at: 0.35, phase: 42.0)
+        emit blue_sphere_c(at: 0.45, phase: 54.0)
+        emit blue_sphere_d(at: 0.55, phase: 66.0)
+        emit blue_sphere_e(at: 0.65, phase: 78.0)
+    }
+
+    phase red_knives {
+        emit red_ring_a(at: 0.80, yaw: 0.0)
+        emit red_ring_a(at: 0.80, yaw: 5.0)
+        emit red_ring_b(at: 1.00, yaw: 0.0)
+        emit red_ring_b(at: 1.00, yaw: 5.0)
+    }
+
+    phase private_square {
+        emit time_stop_circle(at: 1.80, origin: (0.0, -0.8, 0.0))
+    }
+}

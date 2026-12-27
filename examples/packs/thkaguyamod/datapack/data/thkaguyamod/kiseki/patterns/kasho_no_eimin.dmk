@@ -1,0 +1,98 @@
+// Yuyuko Saigyouji — Death Butterfly "Eternal Sleep in Dreamland" (THSC_Kasho_no_Eimin)
+// 15 waves (every 0.30s from 0.15s to 4.35s) of dual counter-curving 15-way butterfly rings
+// alternating purple and golden-yellow (every 3rd wave).
+
+import asset { butterfly }
+import param { seed = 0.0 }
+
+shot butterfly_cw(hue) {
+    trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (4.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    scale: 1.15
+    lifetime: 3.5
+    color: hsv(hue, 0.85, 1.0)
+    emissive: 2.3
+    asset: butterfly
+    on time(0.35) {
+        turn(12.0)
+    }
+    on time(0.70) {
+        turn(12.0)
+    }
+    on time(1.05) {
+        turn(12.0)
+    }
+    on time(1.40) {
+        turn(12.0)
+        accel: (0.0, 0.0, 0.0)
+        set_speed: 14.0
+    }
+}
+
+shot butterfly_ccw(hue) {
+    trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (4.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    scale: 1.15
+    lifetime: 3.5
+    color: hsv(hue, 0.85, 1.0)
+    emissive: 2.3
+    asset: butterfly
+    on time(0.35) {
+        turn(-12.0)
+    }
+    on time(0.70) {
+        turn(-12.0)
+    }
+    on time(1.05) {
+        turn(-12.0)
+    }
+    on time(1.40) {
+        turn(-12.0)
+        accel: (0.0, 0.0, 0.0)
+        set_speed: 14.0
+    }
+}
+
+emitter ring_purple_cw {
+    repeat 15 ring(radius: 0.8, tilt: 90.0): butterfly_cw(286.0)
+}
+
+emitter ring_purple_ccw {
+    repeat 15 ring(radius: 0.8, tilt: 90.0): butterfly_ccw(286.0)
+}
+
+emitter ring_yellow_cw {
+    repeat 15 ring(radius: 0.8, tilt: 90.0): butterfly_cw(52.0)
+}
+
+emitter ring_yellow_ccw {
+    repeat 15 ring(radius: 0.8, tilt: 90.0): butterfly_ccw(52.0)
+}
+
+pattern kasho_no_eimin {
+    pose: look
+
+    phase butterfly_waltz {
+        // 15 waves every 0.30s (ticks 3, 9, 15, ..., 87):
+        // every 3rd wave (ticks 9, 27, 45, 63, 81) is golden yellow; others are purple.
+        for g in 0..5 {
+            let w0 = g * 3
+            let t0 = 0.15 + w0 * 0.30
+            let p0 = hash01(w0, seed) * 360.0
+            emit ring_purple_cw(at: t0, phase: p0)
+            emit ring_purple_ccw(at: t0, phase: p0)
+
+            let w1 = g * 3 + 1
+            let t1 = 0.15 + w1 * 0.30
+            let p1 = hash01(w1, seed) * 360.0
+            emit ring_yellow_cw(at: t1, phase: p1)
+            emit ring_yellow_ccw(at: t1, phase: p1)
+
+            let w2 = g * 3 + 2
+            let t2 = 0.15 + w2 * 0.30
+            let p2 = hash01(w2, seed) * 360.0
+            emit ring_purple_cw(at: t2, phase: p2)
+            emit ring_purple_ccw(at: t2, phase: p2)
+        }
+    }
+}

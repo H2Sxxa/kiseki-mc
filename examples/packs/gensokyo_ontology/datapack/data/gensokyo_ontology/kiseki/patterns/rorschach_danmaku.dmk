@@ -1,0 +1,52 @@
+// 无意识「弹幕的墨迹测验」 — Rorschach in Danmaku (SC_RorshachDanmaku / RorschachDanmakuEntity)
+// Ported from RorschachDanmakuEntity: mirror-symmetric tilted rings in blue (±45°), green (±18°), and magenta (±75°)
+// that hold in formation before bursting outward simultaneously.
+import asset { orb }
+
+shot inkblot(hue, burst_spd) {
+    trajectory: linear(origin: (0.0, 2.0, 0.0), vel: (0.4, 0.0, 0.0))
+    sdf: sphere(0.22)
+    lifetime: 5.8
+    color: hsv(hue, 0.88, 1.0)
+    emissive: 2.5
+    asset: orb
+    on time(1.8) {
+        set_speed: burst_spd
+    }
+}
+
+emitter blue_wing_pos {
+    repeat 28 ring(radius: 4.5, phase: 0.0, tilt: 45.0): inkblot(215.0, 8.8)
+}
+
+emitter blue_wing_neg {
+    repeat 28 ring(radius: 4.5, phase: 0.0, tilt: -45.0): inkblot(215.0, 8.8)
+}
+
+emitter green_wing_pos {
+    repeat 28 ring(radius: 6.8, phase: 0.0, tilt: 18.0): inkblot(135.0, 9.2)
+}
+
+emitter green_wing_neg {
+    repeat 28 ring(radius: 6.8, phase: 0.0, tilt: -18.0): inkblot(135.0, 9.2)
+}
+
+emitter magenta_wing_pos {
+    repeat 24 ring(radius: 3.2, phase: 0.0, tilt: 75.0): inkblot(310.0, 8.2)
+}
+
+emitter magenta_wing_neg {
+    repeat 24 ring(radius: 3.2, phase: 0.0, tilt: -75.0): inkblot(310.0, 8.2)
+}
+
+pattern rorschach_danmaku {
+    pose: horizontal
+    phase inkblot_fold {
+        emit blue_wing_pos(at: 0.0, repeat: 4, every: 1.6, phase_step: 15.0)
+        emit blue_wing_neg(at: 0.0, repeat: 4, every: 1.6, phase_step: -15.0)
+        emit green_wing_pos(at: 0.35, repeat: 4, every: 1.6, phase_step: 15.0)
+        emit green_wing_neg(at: 0.35, repeat: 4, every: 1.6, phase_step: -15.0)
+        emit magenta_wing_pos(at: 0.7, repeat: 4, every: 1.6, phase_step: 22.5)
+        emit magenta_wing_neg(at: 0.7, repeat: 4, every: 1.6, phase_step: -22.5)
+    }
+}

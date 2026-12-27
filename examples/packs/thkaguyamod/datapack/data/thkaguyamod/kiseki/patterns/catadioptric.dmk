@@ -1,0 +1,103 @@
+// 禁弾「カタディオプトリック」 (Taboo "Catadioptric")
+// Ported from THSC_Catadioptric.java + THSC_ScarletShoot.java (Flandre Scarlet)
+// 3 waves (back 180, left 90, right -90) x 5 bouncing scarlet clusters (big + medium + small).
+
+import asset { orb_glow, orb }
+import param { seed = 0.0 }
+
+shot catadi_big {
+    trajectory: linear(12.0)
+    sdf: sphere(0.42)
+    scale: 1.35
+    lifetime: 6.0
+    color: hsv(215.0, 0.86, 1.0)
+    emissive: 2.7
+    asset: orb_glow
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+shot catadi_med(spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.24)
+    scale: 0.9
+    lifetime: 6.0
+    color: hsv(215.0, 0.84, 1.0)
+    emissive: 2.3
+    asset: orb_glow
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+shot catadi_small(spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.14)
+    scale: 0.6
+    lifetime: 6.0
+    color: hsv(210.0, 0.80, 1.0)
+    emissive: 2.0
+    asset: orb
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+pattern catadioptric {
+    pose: look
+
+    // Wave 1 (time = 1 -> 0.05s): backward fan (base = 180 deg, 5 clusters spaced 22.5 deg)
+    for c in 0..5 {
+        let base_yaw = 135.0 + c * 22.5
+        emit catadi_big(at: 0.05, yaw: base_yaw)
+        for m in 0..11 {
+            let k = c * 40.0 + m + 1.0
+            let spd = (0.5 + hash01(seed + k, 13.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 29.0) * 15.0
+            let dpitch = hash(seed + k, 41.0) * 15.0
+            emit catadi_med(spd, at: 0.05, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+        for s in 0..22 {
+            let k = c * 40.0 + s + 15.0
+            let spd = (0.2 + hash01(seed + k, 53.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 67.0) * 30.0
+            let dpitch = hash(seed + k, 79.0) * 30.0
+            emit catadi_small(spd, at: 0.05, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+    }
+
+    // Wave 2 (time = 26 -> 1.30s): left fan (base = 90 deg)
+    for c in 0..5 {
+        let base_yaw = 45.0 + c * 22.5
+        emit catadi_big(at: 1.30, yaw: base_yaw)
+        for m in 0..11 {
+            let k = 200.0 + c * 40.0 + m + 1.0
+            let spd = (0.5 + hash01(seed + k, 13.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 29.0) * 15.0
+            let dpitch = hash(seed + k, 41.0) * 15.0
+            emit catadi_med(spd, at: 1.30, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+        for s in 0..22 {
+            let k = 200.0 + c * 40.0 + s + 15.0
+            let spd = (0.2 + hash01(seed + k, 53.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 67.0) * 30.0
+            let dpitch = hash(seed + k, 79.0) * 30.0
+            emit catadi_small(spd, at: 1.30, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+    }
+
+    // Wave 3 (time = 51 -> 2.55s): right fan (base = -90 deg)
+    for c in 0..5 {
+        let base_yaw = -135.0 + c * 22.5
+        emit catadi_big(at: 2.55, yaw: base_yaw)
+        for m in 0..11 {
+            let k = 400.0 + c * 40.0 + m + 1.0
+            let spd = (0.5 + hash01(seed + k, 13.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 29.0) * 15.0
+            let dpitch = hash(seed + k, 41.0) * 15.0
+            emit catadi_med(spd, at: 2.55, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+        for s in 0..22 {
+            let k = 400.0 + c * 40.0 + s + 15.0
+            let spd = (0.2 + hash01(seed + k, 53.0) * 0.3) * 12.0
+            let dyaw = hash(seed + k, 67.0) * 30.0
+            let dpitch = hash(seed + k, 79.0) * 30.0
+            emit catadi_small(spd, at: 2.55, yaw: base_yaw + dyaw, pitch: dpitch)
+        }
+    }
+}

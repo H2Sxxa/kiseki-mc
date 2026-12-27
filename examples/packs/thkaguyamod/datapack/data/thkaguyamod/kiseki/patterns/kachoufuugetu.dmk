@@ -1,0 +1,116 @@
+// Fantasy "Flower, Bird, Wind, Moon" (THSC_Kachoufuugetu)
+// Yuuka Kazami — 5-fold flower-frame beam lasers and counter-rotating blooming petal rings.
+
+import asset { beam_laser, orb_glow, star_5, butterfly }
+
+let ORB_SPD = 8.0
+let PETAL_SPD = 6.2
+
+shot flower_frame_laser {
+    trajectory: linear(4.2)
+    sdf: beam(length: 2.4, radius: 0.22, centered: true)
+    lifetime: 4.0
+    envelope: (expand: 0.12, collapse: 0.25)
+    color: hsv(352.0, 0.88, 1.0)
+    emissive: 2.9
+    asset: beam_laser
+    hit: pierce
+    on time(0.8) {
+        speed_scale: 0.55
+    }
+}
+
+shot flower_mother_orb {
+    trajectory: accel(vel: (ORB_SPD, 0.0, 0.0), acc: (-2.0, 0.0, 0.0))
+    sdf: sphere(0.36)
+    lifetime: 4.0
+    color: hsv(356.0, 0.90, 1.0)
+    emissive: 2.7
+    asset: orb_glow
+    on time(0.5): burst(flower_frame_burst)
+}
+
+shot petal_yellow {
+    trajectory: accel(vel: (ORB_SPD, 0.0, 0.0), acc: (-1.5, 0.0, 0.0))
+    sdf: sphere(0.24)
+    lifetime: 4.0
+    color: hsv(50.0, 0.88, 1.0)
+    emissive: 2.3
+    asset: orb_glow
+}
+
+shot petal_pink {
+    trajectory: linear(PETAL_SPD)
+    sdf: sphere(0.22)
+    lifetime: 3.4
+    color: hsv(330.0, 0.78, 1.0)
+    emissive: 2.4
+    asset: butterfly
+}
+
+shot petal_emerald {
+    trajectory: linear(PETAL_SPD * 0.88)
+    sdf: sphere(0.20)
+    lifetime: 3.4
+    color: hsv(135.0, 0.76, 1.0)
+    emissive: 2.2
+    asset: star_5
+}
+
+emitter flower_frame_burst {
+    repeat 5 ring(radius: 0.2, phase: 0.0): flower_frame_laser
+}
+
+emitter flower_mother_ring {
+    repeat 5 ring(radius: 2.0, phase: 0.0): flower_mother_orb
+}
+
+emitter petal_ring_cw {
+    repeat 5 ring(radius: 2.0, phase: 0.0): petal_yellow
+}
+
+emitter petal_ring_ccw {
+    repeat 5 ring(radius: 2.0, phase: 36.0): petal_yellow
+}
+
+emitter blooming_garden {
+    repeat 15 ring(radius: 1.4, phase: 0.0, tilt: 18.0): alt(petal_pink, petal_emerald, petal_yellow)
+}
+
+pattern kachoufuugetu {
+    pose: look
+
+    phase first_bloom {
+        for w in 0..4 {
+            let at_t = w * 0.5
+            let ang = w * 30.0
+            let pt = sin_deg(w * 100.0) * 32.0
+            emit flower_mother_ring(at: at_t, phase: ang, pitch: pt)
+        }
+        for s in 0..10 {
+            let at_t = s * 0.15 + 0.10
+            let ang = s * 9.0
+            let pt = sin_deg(s * 30.0) * 38.0
+            emit petal_ring_cw(at: at_t, phase: ang, pitch: pt)
+            emit petal_ring_ccw(at: at_t, phase: -ang, pitch: -pt)
+        }
+        emit blooming_garden(at: 0.4, repeat: 4, every: 0.45, phase_step: 12.0)
+    }
+
+    phase reverse_bloom {
+        for w in 0..4 {
+            let at_t = 2.0 + w * 0.5
+            let ang = -w * 30.0
+            let pt = sin_deg((w + 4) * 100.0) * 32.0
+            emit flower_mother_ring(at: at_t, phase: ang, pitch: pt)
+        }
+        for s in 0..10 {
+            let at_t = 2.0 + s * 0.15 + 0.10
+            let ang = -s * 9.0
+            let pt = sin_deg((s + 10) * 30.0) * 38.0
+            emit petal_ring_cw(at: at_t, phase: ang, pitch: pt)
+            emit petal_ring_ccw(at: at_t, phase: -ang, pitch: -pt)
+        }
+        emit blooming_garden(at: 2.2, repeat: 4, every: 0.45, phase_step: -12.0)
+    }
+}

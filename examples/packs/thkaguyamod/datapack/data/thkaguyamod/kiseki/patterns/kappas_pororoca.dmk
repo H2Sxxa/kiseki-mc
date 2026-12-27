@@ -1,0 +1,87 @@
+// Nitori Kawashiro — Water Sign "Kappa's Pororoca" (THSC_KappaPororoca)
+// 13 waves (every 0.50s from 0.50s to 6.50s) launch dual parabolic blue water orbs
+// left and right under gravity (-12.0 b/s^2) with bouncing physics, splitting via
+// on time: burst(...) into cascades of parabolic water droplets.
+// @world floor
+
+import asset { orb_glow, orb }
+
+shot water_droplet_fwd {
+    trajectory: accel(vel: (12.0, 3.6, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.22)
+    scale: 0.90
+    lifetime: 4.5
+    color: hsv(204.0, 0.85, 1.0)
+    emissive: 2.3
+    asset: orb
+    on wall_hit: reflect(restitution: 0.85, max_bounces: 1)
+}
+
+shot water_droplet_high : water_droplet_fwd {
+    trajectory: accel(vel: (10.5, 5.2, 0.0), acc: (0.0, -12.0, 0.0))
+    color: hsv(194.0, 0.78, 1.0)
+}
+
+emitter water_splash_left {
+    repeat 7 fan(spread: 36.0, radius: 0.2, phase: -90.0): alt(water_droplet_fwd, water_droplet_high)
+}
+
+emitter water_splash_right {
+    repeat 7 fan(spread: 36.0, radius: 0.2, phase: 90.0): alt(water_droplet_fwd, water_droplet_high)
+}
+
+shot pororoca_bouncer {
+    trajectory: accel(vel: (3.0, 5.2, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.40)
+    scale: 1.45
+    lifetime: 3.0
+    color: hsv(212.0, 0.92, 1.0)
+    emissive: 2.8
+    asset: orb_glow
+    on wall_hit: reflect(restitution: 0.90, max_bounces: 4)
+}
+
+shot pororoca_splitter_left {
+    trajectory: accel(vel: (3.0, 5.2, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.36)
+    scale: 1.30
+    lifetime: 1.6
+    color: hsv(208.0, 0.88, 1.0)
+    emissive: 2.7
+    asset: orb_glow
+    on time(0.55): burst(water_splash_left)
+}
+
+shot pororoca_splitter_right {
+    trajectory: accel(vel: (3.0, 5.2, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.36)
+    scale: 1.30
+    lifetime: 1.6
+    color: hsv(208.0, 0.88, 1.0)
+    emissive: 2.7
+    asset: orb_glow
+    on time(0.55): burst(water_splash_right)
+}
+
+shot pororoca_crest_left : pororoca_splitter_left {
+    trajectory: accel(vel: (3.6, 6.2, 0.0), acc: (0.0, -12.0, 0.0))
+    on time(0.95): burst(water_splash_left)
+}
+
+shot pororoca_crest_right : pororoca_splitter_right {
+    trajectory: accel(vel: (3.6, 6.2, 0.0), acc: (0.0, -12.0, 0.0))
+    on time(0.95): burst(water_splash_right)
+}
+
+pattern kappas_pororoca {
+    pose: horizontal
+
+    phase tidal_bore {
+        emit pororoca_bouncer(at: 0.50, repeat: 13, every: 0.50, yaw: 90.0)
+        emit pororoca_bouncer(at: 0.50, repeat: 13, every: 0.50, yaw: -90.0)
+        emit pororoca_splitter_left(at: 0.50, repeat: 13, every: 0.50, yaw: 90.0)
+        emit pororoca_splitter_right(at: 0.50, repeat: 13, every: 0.50, yaw: -90.0)
+        emit pororoca_crest_left(at: 0.70, repeat: 12, every: 0.50, yaw: 90.0)
+        emit pororoca_crest_right(at: 0.70, repeat: 12, every: 0.50, yaw: -90.0)
+    }
+}

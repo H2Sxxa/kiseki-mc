@@ -1,0 +1,53 @@
+// Illusion Sign "Eternal Meek" (THSC_EternalMeek)
+// Sakuya Izayoi — high-speed pseudo-random blue/white knife spray in a 50-degree cone.
+
+import asset { knife }
+import param { seed = 0.0 }
+
+let KNIFE_SPEED = 30.0
+let CONE_YAW = 50.0
+let CONE_PITCH = 32.0
+
+shot meek_knife_blue {
+    trajectory: linear(KNIFE_SPEED)
+    sdf: sphere(0.15)
+    lifetime: 3.0
+    color: hsv(215.0, 0.85, 1.0)
+    emissive: 2.3
+    asset: knife
+}
+
+shot meek_knife_cyan : meek_knife_blue {
+    trajectory: linear(KNIFE_SPEED * 0.94)
+    color: hsv(198.0, 0.72, 1.0)
+    emissive: 2.5
+}
+
+shot meek_knife_white : meek_knife_blue {
+    trajectory: linear(KNIFE_SPEED * 1.06)
+    color: rgb(235, 246, 255)
+    emissive: 2.8
+    asset: knife
+}
+
+pattern eternal_meek {
+    pose: look
+
+    phase spray {
+        // 40 ticks (0.0s..2.0s), 3 pseudo-random knives per tick = 120 knives
+        for t in 0..40 {
+            let at_t = t * 0.05
+            let y0 = hash(t * 17.0 + 1.0, seed) * CONE_YAW
+            let p0 = hash(t * 31.0 + 7.0, seed + 11.0) * CONE_PITCH
+            emit meek_knife_blue(at: at_t, origin: (0.7, 0.0, 0.0), yaw: y0, pitch: p0)
+
+            let y1 = hash(t * 19.0 + 3.0, seed + 23.0) * CONE_YAW
+            let p1 = hash(t * 37.0 + 13.0, seed + 37.0) * CONE_PITCH
+            emit meek_knife_cyan(at: at_t, origin: (0.7, 0.0, 0.0), yaw: y1, pitch: p1)
+
+            let y2 = hash(t * 23.0 + 5.0, seed + 47.0) * CONE_YAW
+            let p2 = hash(t * 41.0 + 19.0, seed + 59.0) * CONE_PITCH
+            emit meek_knife_white(at: at_t, origin: (0.7, 0.0, 0.0), yaw: y2, pitch: p2)
+        }
+    }
+}

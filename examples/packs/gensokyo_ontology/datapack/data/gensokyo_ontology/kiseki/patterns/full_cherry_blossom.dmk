@@ -1,0 +1,62 @@
+// 莉莉白一非 — Full Cherry Blossom (SC_FullCherryBlossom)
+import asset { rice, orb_glow }
+
+let SAKURA_PINK = rgb(255, 165, 210)
+let SAKURA_WHITE = rgb(255, 240, 248)
+let SAKURA_DEEP = rgb(255, 95, 160)
+
+shot petal_cw {
+    trajectory: linear(origin: (0.0, 0.4, 0.0), vel: (7.5, 0.25, 0.0))
+    sdf: sphere(0.18)
+    lifetime: 4.5
+    color: SAKURA_PINK
+    emissive: 2.2
+    asset: rice
+    on time(0.75) {
+        turn(yaw: 18.0)
+        set_speed: 6.2
+    }
+}
+
+shot petal_ccw {
+    trajectory: linear(origin: (0.0, 0.4, 0.0), vel: (7.5, 0.25, 0.0))
+    sdf: sphere(0.18)
+    lifetime: 4.5
+    color: SAKURA_WHITE
+    emissive: 2.3
+    asset: rice
+    on time(0.75) {
+        turn(yaw: -18.0)
+        set_speed: 6.2
+    }
+}
+
+shot blossom_core {
+    trajectory: accel(origin: (0.0, 0.8, 0.0), vel: (5.2, 1.4, 0.0), acc: (0.0, -0.45, 0.0))
+    sdf: sphere(0.28)
+    lifetime: 4.0
+    color: SAKURA_DEEP
+    emissive: 2.6
+    asset: orb_glow
+}
+
+emitter sakura_ring_a {
+    repeat 24 ring(radius: 0.8, phase: 0.0, tilt: 14.0): alt(petal_cw, petal_ccw)
+}
+
+emitter sakura_ring_b {
+    repeat 24 ring(radius: 0.8, phase: 7.5, tilt: -14.0): alt(petal_ccw, petal_cw)
+}
+
+emitter blossom_crown {
+    repeat 12 ring(radius: 1.2, phase: 0.0): blossom_core
+}
+
+pattern full_cherry_blossom {
+    pose: horizontal
+    phase bloom {
+        emit sakura_ring_a(at: 0.0, repeat: 10, every: 0.55, phase_step: 11.0)
+        emit sakura_ring_b(at: 0.27, repeat: 10, every: 0.55, phase_step: -11.0)
+        emit blossom_crown(at: 0.4, repeat: 6, every: 0.95, phase_step: 15.0)
+    }
+}

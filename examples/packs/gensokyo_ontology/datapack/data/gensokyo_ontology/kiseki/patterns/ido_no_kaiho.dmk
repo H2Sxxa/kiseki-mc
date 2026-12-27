@@ -1,0 +1,48 @@
+// 本能「本我的解放」 — Release of the Id (SC_IdoNoKaiho / IdonokaihoEntity)
+// Ported from IdonokaihoEntity: dual 6-way counter-rotating pink heart spirals with tangential curve turn.
+import asset { heart }
+
+let KOISHI_PINK = rgb(255, 110, 185)
+let KOISHI_ROSE = rgb(255, 160, 215)
+
+shot id_heart_cw {
+    trajectory: linear(origin: (0.0, 0.6, 0.0), vel: (8.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    lifetime: 4.8
+    color: KOISHI_PINK
+    emissive: 2.5
+    asset: heart
+    on time(0.65) {
+        turn(yaw: 26.0)
+        set_speed: 7.2
+    }
+}
+
+shot id_heart_ccw {
+    trajectory: linear(origin: (0.0, 0.6, 0.0), vel: (8.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    lifetime: 4.8
+    color: KOISHI_ROSE
+    emissive: 2.5
+    asset: heart
+    on time(0.65) {
+        turn(yaw: -26.0)
+        set_speed: 7.2
+    }
+}
+
+emitter id_spiral_cw {
+    repeat 6 ring(radius: 0.6, phase: 0.0): id_heart_cw
+}
+
+emitter id_spiral_ccw {
+    repeat 6 ring(radius: 0.6, phase: 30.0): id_heart_ccw
+}
+
+pattern ido_no_kaiho {
+    pose: horizontal
+    phase release {
+        emit id_spiral_cw(at: 0.0, repeat: 28, every: 0.22, phase_step: 9.0)
+        emit id_spiral_ccw(at: 0.11, repeat: 28, every: 0.22, phase_step: -9.0)
+    }
+}

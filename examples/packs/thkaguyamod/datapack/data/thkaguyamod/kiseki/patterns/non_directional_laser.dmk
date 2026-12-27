@@ -1,0 +1,81 @@
+// Love Sign "Non-Directional Laser" (THSC_NonDirectionalLaser)
+// Marisa Kirisame — two waves of 5-way rotating radial rainbow lasers with star/orb accompaniment.
+
+import asset { beam_laser, star_5, orb_glow, energy_ring }
+
+let LASER_LEN = 20.8
+let LASER_RAD = 0.35
+let ORBIT_RAD = 1.5
+let OMEGA_CW = -80.0
+let OMEGA_CCW = 80.0
+
+shot nd_laser(hue, omega) {
+    trajectory: arc(radius: ORBIT_RAD, omega: omega)
+    sdf: beam(length: LASER_LEN, radius: LASER_RAD)
+    lifetime: 3.25
+    envelope: (telegraph: 1.25, expand: 0.14, collapse: 0.26)
+    color: hsv(hue, 0.88, 1.0)
+    emissive: 3.1
+    asset: beam_laser
+    hit: pierce
+}
+
+shot nd_charge_ring {
+    trajectory: linear(3.0)
+    sdf: ring(1.8)
+    lifetime: 1.25
+    color: hsva(50.0, 0.82, 1.0, 0.85)
+    emissive: 2.2
+    asset: energy_ring
+    hit: none
+}
+
+shot nd_star(hue, spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.24)
+    lifetime: 2.8
+    color: hsv(hue, 0.86, 1.0)
+    emissive: 2.4
+    asset: star_5
+}
+
+shot nd_orb(hue, spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.20)
+    lifetime: 3.0
+    color: hsv(hue, 0.78, 1.0)
+    emissive: 2.2
+    asset: orb_glow
+}
+
+emitter marisa_star_ring_cw {
+    repeat 15 ring(radius: 1.2, phase: 0.0): alt(nd_star(0.0, 9.0), nd_star(220.0, 9.0), nd_star(120.0, 9.0), nd_star(55.0, 9.0), nd_star(285.0, 9.0))
+}
+
+emitter marisa_orb_ring_ccw {
+    repeat 15 ring(radius: 1.2, phase: 12.0): alt(nd_orb(30.0, 7.5), nd_orb(185.0, 7.5), nd_orb(315.0, 7.5))
+}
+
+pattern non_directional_laser {
+    pose: horizontal
+
+    phase sweep_cw {
+        emit nd_charge_ring(at: 0.15)
+        for i in 0..5 {
+            let hue = mod(i * 68.0, 360.0)
+            let ang = i * 72.0
+            emit nd_laser(hue, OMEGA_CW, at: 0.15, yaw: ang)
+        }
+        emit marisa_star_ring_cw(at: 1.40, repeat: 6, every: 0.30, phase_step: -18.0)
+    }
+
+    phase sweep_ccw {
+        emit nd_charge_ring(at: 3.15)
+        for i in 0..5 {
+            let hue = mod(i * 68.0, 360.0)
+            let ang = i * 72.0
+            emit nd_laser(hue, OMEGA_CCW, at: 3.15, yaw: ang)
+        }
+        emit marisa_orb_ring_ccw(at: 4.40, repeat: 6, every: 0.30, phase_step: 18.0)
+    }
+}

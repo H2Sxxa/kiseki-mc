@@ -1,0 +1,69 @@
+// 妖怪退治「妖力スポイラー」 (Youkai Extermination "Power Spoiler")
+// Ported from THSC_YouryokuSpoiler.java (Sanae Kochiya)
+// Dual counter-rotating 7-way scale spirals + pentagram sigil that decelerate and whip back.
+
+import asset { scale, star_5 }
+
+shot spoiler_scale(hue) {
+    trajectory: linear(14.0)
+    sdf: sphere(0.20)
+    scale: 0.85
+    lifetime: 3.5
+    color: hsv(hue, 0.85, 1.0)
+    emissive: 2.3
+    asset: scale
+    on time(0.45) {
+        speed_scale: 0.22
+    }
+    on time(1.00) {
+        turn(180.0)
+        set_speed: 12.0
+        emissive: 2.9
+    }
+}
+
+shot spoiler_star {
+    trajectory: linear(6.5)
+    sdf: sphere(0.24)
+    scale: 0.95
+    lifetime: 3.2
+    color: hsv(140.0, 0.82, 1.0)
+    emissive: 2.6
+    asset: star_5
+    on time(0.85) {
+        speed_scale: 0.15
+    }
+    on time(1.25) {
+        turn(144.0)
+        set_speed: 10.5
+        color: hsv(310.0, 0.85, 1.0)
+    }
+}
+
+emitter spoiler_ring {
+    repeat 7 ring(radius: 1.5, phase: 0.0): alt(
+        spoiler_scale(0.0),
+        spoiler_scale(50.0),
+        spoiler_scale(115.0),
+        spoiler_scale(180.0),
+        spoiler_scale(225.0),
+        spoiler_scale(280.0),
+        spoiler_scale(325.0)
+    )
+}
+
+emitter spoiler_pentagram {
+    repeat 15 star(points: 5, outer: 2.2, inner: 0.95): spoiler_star
+}
+
+pattern youryoku_spoiler {
+    pose: look
+
+    // Wave 1 (time 0..19 ticks -> 0.0s..0.95s): clockwise 7-way spiral
+    emit spoiler_ring(at: 0.05, repeat: 12, every: 0.08, phase: 0.0, phase_step: 4.8)
+    emit spoiler_pentagram(at: 0.10)
+
+    // Wave 2 (time 41..59 ticks -> 2.05s..2.95s): counter-clockwise 7-way spiral
+    emit spoiler_ring(at: 2.05, repeat: 12, every: 0.08, phase: 120.0, phase_step: -4.8)
+    emit spoiler_pentagram(at: 2.10, phase: 36.0)
+}

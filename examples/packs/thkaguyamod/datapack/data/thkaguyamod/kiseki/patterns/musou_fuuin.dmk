@@ -1,0 +1,104 @@
+// Reimu Hakurei — Spirit Sign "Fantasy Seal" (THSC_MusouFuuin)
+// 17 rainbow sealing orbs spiral outward, decelerate to a halt, then lock on
+// with multi-stage homing before bursting into sealing sparkles.
+
+import asset { orb_glow, sparkle_4, energy_ring }
+import tag { target }
+
+shot seal_halo {
+    trajectory: linear(1.8)
+    sdf: sphere(0.24)
+    lifetime: 0.9
+    color: hsva(350.0, 0.78, 1.0, 0.85)
+    emissive: 2.4
+    asset: energy_ring
+    hit: none
+}
+
+shot burst_sparkle(hue) {
+    trajectory: linear(5.5)
+    sdf: sphere(0.18)
+    lifetime: 0.75
+    color: hsv(hue, 0.88, 1.0)
+    emissive: 2.6
+    asset: sparkle_4
+    hit: none
+}
+
+emitter seal_pop_red {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(0.0)
+}
+
+emitter seal_pop_orange {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(34.0)
+}
+
+emitter seal_pop_yellow {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(58.0)
+}
+
+emitter seal_pop_green {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(128.0)
+}
+
+emitter seal_pop_cyan {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(190.0)
+}
+
+emitter seal_pop_blue {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(232.0)
+}
+
+emitter seal_pop_purple {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(292.0)
+}
+
+shot musou_orb(hue) {
+    trajectory: accel(vel: (12.0, 0.6, 0.0), acc: (-13.5, -0.6, 0.0))
+    sdf: sphere(0.55)
+    scale: 1.75
+    lifetime: 4.2
+    color: hsv(hue, 0.90, 1.0)
+    emissive: 3.0
+    asset: orb_glow
+    on time(0.85) {
+        speed_scale: 0.0
+        accel: (0.0, 0.0, 0.0)
+        emissive: 3.4
+    }
+    on time(1.05): homing(target, 14.0)
+    on time(1.55): homing(target, 18.0)
+    on time(2.05): homing(target, 22.0)
+    on time(2.55): homing(target, 26.0)
+}
+
+emitter opening_ring {
+    repeat 14 ring(radius: 1.4, phase: 0.0): seal_halo
+}
+
+pattern musou_fuuin {
+    pose: horizontal
+
+    phase invoke {
+        emit opening_ring(at: 0.0, repeat: 2, every: 0.35, phase_step: 13.0)
+    }
+
+    phase fantasy_seal {
+        for i in 0..17 {
+            let t = 0.80 + i * 0.10
+            let ang = (16.0 + i * 2.0) * 33.0
+            let hue = (i * 51.42857) % 360.0
+            emit musou_orb(hue, at: t, yaw: ang, pitch: 8.0 * sin_deg(i * 42.0))
+        }
+    }
+
+    phase afterglow {
+        emit seal_pop_red(at: 3.80, origin: (2.0, 0.8, 0.0))
+        emit seal_pop_orange(at: 3.90, origin: (1.2, 1.0, 1.6))
+        emit seal_pop_yellow(at: 4.00, origin: (-0.5, 0.9, 1.9))
+        emit seal_pop_green(at: 4.10, origin: (-1.8, 0.7, 0.8))
+        emit seal_pop_cyan(at: 4.20, origin: (-1.8, 0.8, -0.8))
+        emit seal_pop_blue(at: 4.30, origin: (-0.5, 1.0, -1.9))
+        emit seal_pop_purple(at: 4.40, origin: (1.2, 0.9, -1.6))
+    }
+}

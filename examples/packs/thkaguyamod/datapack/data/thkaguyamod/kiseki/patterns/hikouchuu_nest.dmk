@@ -1,0 +1,77 @@
+// Yukari Yakumo — Phantasm Nest "Flying Light Insect Nest" (THSC_HikouchuuNest)
+// 16 spatial gaps open around the caster at randomized 3D offsets,
+// each firing a piercing violet laser and twin fans of luminous light-insect needles.
+
+import asset { energy_ring, beam_laser, rice, sparkle_4 }
+import param { seed = 0.0 }
+
+shot sukima_portal {
+    trajectory: static()
+    sdf: ring(1.1)
+    scale: 1.25
+    lifetime: 2.0
+    color: hsva(292.0, 0.90, 0.95, 0.92)
+    emissive: 3.0
+    asset: energy_ring
+    hit: none
+}
+
+shot nest_laser {
+    trajectory: static()
+    sdf: beam(length: 22.0, radius: 0.15)
+    lifetime: 1.7
+    envelope: (telegraph: 0.35, expand: 0.10, collapse: 0.25)
+    color: hsv(288.0, 0.78, 1.0)
+    emissive: 3.2
+    asset: beam_laser
+    hit: pierce
+}
+
+shot light_insect_needle {
+    trajectory: accel(vel: (6.0, 0.0, 0.0), acc: (10.0, 0.0, 0.0))
+    sdf: sphere(0.18)
+    scale: 0.95
+    lifetime: 2.6
+    color: hsv(192.0, 0.80, 1.0)
+    emissive: 2.7
+    asset: rice
+    on time(0.80) {
+        set_speed: 14.0
+        accel: (0.0, 0.0, 0.0)
+    }
+}
+
+shot light_insect_spark : light_insect_needle {
+    color: hsv(52.0, 0.85, 1.0)
+    asset: sparkle_4
+}
+
+emitter gap_volley {
+    repeat 1 point(): sukima_portal
+    repeat 1 point(): nest_laser
+    repeat 7 fan(spread: 42.0, radius: 0.4): alt(light_insect_needle, light_insect_spark)
+}
+
+emitter gap_followup {
+    repeat 7 fan(spread: 56.0, radius: 0.4): alt(light_insect_spark, light_insect_needle)
+}
+
+pattern hikouchuu_nest {
+    pose: look
+
+    phase sukima_swarm {
+        for i in 0..16 {
+            let t = 0.30 + i * 0.38
+            let dist = 1.6 + hash01(i, seed) * 4.2
+            let az = -85.0 + hash01(i + 100, seed) * 170.0
+            let el = hash(i + 200, seed) * 55.0
+            let ox = cos_deg(az) * cos_deg(el) * dist
+            let oy = sin_deg(el) * dist
+            let oz = sin_deg(az) * cos_deg(el) * dist
+            let aim_yaw = -az * 0.45
+            let aim_pitch = -el * 0.40
+            emit gap_volley(at: t, origin: (ox, oy, oz), yaw: aim_yaw, pitch: aim_pitch)
+            emit gap_followup(at: t + 0.45, origin: (ox, oy, oz), yaw: aim_yaw, pitch: aim_pitch)
+        }
+    }
+}

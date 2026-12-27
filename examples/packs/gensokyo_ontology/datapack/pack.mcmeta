@@ -1,0 +1,8 @@
+{
+  "pack": {
+    "description": "Gensokyo Ontology — 11 paired Touhou spell cards ported to Kiseki .dmk",
+    "min_format": 94,
+    "max_format": 200,
+    "pack_format": 101
+  }
+}

@@ -1,0 +1,79 @@
+// Divine Treasure "Brilliant Dragon Bullet" (THSC_BrilliantDragonBullet)
+// Kaguya Houraisan — twin sweeping dragon orbs splitting into 5-color jewel rings and piercing laser shafts.
+
+import asset { orb_glow, diamond, beam_laser }
+
+shot jewel_red {
+    trajectory: accel(vel: (12.0, 0.0, 0.0), acc: (-4.0, 0.0, 0.0))
+    sdf: sphere(0.20)
+    lifetime: 3.0
+    color: hsv(0.0, 0.90, 1.0)
+    emissive: 2.5
+    asset: orb_glow
+}
+
+shot jewel_blue : jewel_red {
+    color: hsv(222.0, 0.88, 1.0)
+}
+
+shot jewel_yellow : jewel_red {
+    color: hsv(52.0, 0.90, 1.0)
+}
+
+shot jewel_purple : jewel_red {
+    color: hsv(285.0, 0.86, 1.0)
+    asset: diamond
+}
+
+shot jewel_aqua : jewel_red {
+    color: hsv(185.0, 0.86, 1.0)
+    asset: diamond
+}
+
+shot dragon_laser_purple {
+    trajectory: accel(vel: (12.0, 0.0, 0.0), acc: (-5.0, 0.0, 0.0))
+    sdf: beam(length: 5.5, radius: 0.16, centered: true)
+    lifetime: 2.4
+    envelope: (expand: 0.06, collapse: 0.18)
+    color: hsv(285.0, 0.85, 1.0)
+    emissive: 3.0
+    asset: beam_laser
+    hit: pierce
+}
+
+shot dragon_laser_aqua : dragon_laser_purple {
+    color: hsv(186.0, 0.88, 1.0)
+}
+
+shot dragon_laser_yellow : dragon_laser_purple {
+    color: hsv(50.0, 0.90, 1.0)
+}
+
+emitter dragon_jewel_split {
+    repeat 10 ring(radius: 0.15, phase: 0.0): alt(jewel_red, jewel_blue, jewel_yellow, jewel_purple, jewel_aqua)
+    repeat 3 fan(spread: 56.0, radius: 0.10): alt(dragon_laser_purple, dragon_laser_aqua, dragon_laser_yellow)
+}
+
+shot dragon_familiar {
+    trajectory: linear(8.0)
+    sdf: sphere(0.32)
+    lifetime: 0.30
+    color: hsv(354.0, 0.92, 1.0)
+    emissive: 3.0
+    asset: orb_glow
+    on time(0.25): burst(dragon_jewel_split)
+}
+
+pattern brilliant_dragon_bullet {
+    pose: look
+
+    phase twin_dragon_sweep {
+        // Every 5 ticks (0.25s) over 90 ticks (4.5s) -> 18 pairs = 36 familiars
+        for w in 0..18 {
+            let at_t = w * 0.25
+            let sweep = w * 20.0 - 90.0
+            emit dragon_familiar(at: at_t, yaw: sweep)
+            emit dragon_familiar(at: at_t, yaw: -sweep)
+        }
+    }
+}

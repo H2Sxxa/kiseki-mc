@@ -1,0 +1,90 @@
+// Moon Sign "Moonlight Ray" (THSC_MoonlightRay)
+// Rumia — twin converging moonlight beams, 7-way radial moonlight cage, and central aimed orb volley.
+
+import asset { beam_laser, beam_solid, orb_glow, crescent }
+import tag { target }
+
+let BEAM_LEN = 38.0
+let AIM_SPEED = 11.5
+
+shot twin_moon_beam {
+    trajectory: static()
+    sdf: beam(length: BEAM_LEN, radius: 0.52)
+    lifetime: 2.6
+    envelope: (telegraph: 0.50, expand: 0.10, collapse: 0.22)
+    color: hsv(222.0, 0.78, 1.0)
+    emissive: 3.3
+    asset: beam_solid
+    hit: pierce
+}
+
+shot cage_moon_beam {
+    trajectory: arc(radius: 1.0, omega: -40.0)
+    sdf: beam(length: 28.0, radius: 0.36)
+    lifetime: 2.4
+    envelope: (telegraph: 0.50, expand: 0.10, collapse: 0.20)
+    color: hsv(212.0, 0.85, 1.0)
+    emissive: 2.9
+    asset: beam_laser
+    hit: pierce
+}
+
+shot moonlight_aim_orb {
+    trajectory: linear(AIM_SPEED)
+    sdf: sphere(0.22)
+    lifetime: 2.8
+    color: hsv(205.0, 0.65, 1.0)
+    emissive: 2.5
+    asset: orb_glow
+    aim: target, AIM_SPEED
+}
+
+shot moonlight_fan_orb {
+    trajectory: linear(10.0)
+    sdf: sphere(0.20)
+    lifetime: 2.8
+    color: hsv(230.0, 0.72, 1.0)
+    emissive: 2.3
+    asset: orb_glow
+}
+
+shot moonlight_crescent {
+    trajectory: linear(9.2)
+    sdf: sphere(0.22)
+    lifetime: 2.8
+    color: rgb(225, 238, 255)
+    emissive: 2.6
+    asset: crescent
+}
+
+emitter central_volley {
+    repeat 1 point(): moonlight_aim_orb
+    repeat 7 fan(spread: 36.0, radius: 0.6): alt(moonlight_fan_orb, moonlight_crescent)
+}
+
+pattern moonlight_ray {
+    pose: look
+
+    phase twin_beams {
+        // Converging left & right moonlight beams narrowing inward over 3 pulses
+        for k in 0..3 {
+            let at_t = 0.15 + k * 0.45
+            let spread = 24.0 - k * 6.5
+            let off_z = 2.4 - k * 0.55
+            emit twin_moon_beam(at: at_t, origin: (0.0, 0.0, off_z), yaw: -spread)
+            emit twin_moon_beam(at: at_t, origin: (0.0, 0.0, -off_z), yaw: spread)
+        }
+    }
+
+    phase radial_cage {
+        // 7-way radial blue moonlight beams from THSC_MoonlightRay
+        for i in 0..7 {
+            let ang = i * (360.0 / 7.0)
+            emit cage_moon_beam(at: 0.15, yaw: ang)
+        }
+    }
+
+    phase orb_stream {
+        emit central_volley(at: 0.55, repeat: 8, every: 0.28)
+    }
+}

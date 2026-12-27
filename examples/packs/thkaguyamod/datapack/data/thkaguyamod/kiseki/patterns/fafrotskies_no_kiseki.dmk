@@ -1,0 +1,74 @@
+// 奇跡「ファフロッキーズの奇跡」 (Miracle "Fafrotskies' Miracle")
+// Ported from THSC_Fafurotskies_no_Kiseki.java (Sanae Kochiya)
+// Upward parabolic aqua water orbs splitting at apex into falling colorful rain shards.
+
+import asset { orb_glow, diamond, rice }
+import param { seed = 0.0 }
+
+shot rain_blade(hue, vx, vy) {
+    trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.22)
+    scale: 0.9
+    lifetime: 6.0
+    color: hsv(hue, 0.85, 1.0)
+    emissive: 2.3
+    asset: diamond
+}
+
+shot rain_drop(hue, vx, vy) {
+    trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.18)
+    scale: 0.85
+    lifetime: 6.0
+    color: hsv(hue, 0.88, 1.0)
+    emissive: 2.1
+    asset: rice
+}
+
+emitter fafrotskies_burst {
+    repeat 8 sphere(radius: 0.18, phase: 0.0): alt(
+        rain_blade(0.0, 8.0, 4.0),
+        rain_drop(45.0, 7.2, 5.2),
+        rain_blade(125.0, 8.4, 3.0),
+        rain_drop(190.0, 6.8, 4.6),
+        rain_blade(240.0, 7.8, 3.6),
+        rain_drop(295.0, 7.0, 5.0),
+        rain_blade(330.0, 8.2, 2.8),
+        rain_drop(165.0, 6.6, 4.2)
+    )
+}
+
+shot water_orb(vx, vy) {
+    trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
+    sdf: sphere(0.32)
+    scale: 1.05
+    lifetime: 1.05
+    color: hsv(188.0, 0.88, 1.0)
+    emissive: 2.5
+    asset: orb_glow
+    on time(1.00): burst(fafrotskies_burst)
+}
+
+pattern fafrotskies_no_kiseki {
+    pose: horizontal
+
+    // 10 upward water orbs staggered by 1 tick (0.05s), splitting at apex (1.0s)
+    for i in 0..10 {
+        let yaw = (hash01(seed + i, 17.0) - 0.5) * 50.0
+        let elev = 69.0 - hash01(seed + i, 31.0) * 20.0
+        let spd = 24.0
+        let vx = spd * cos_deg(elev)
+        let vy = spd * sin_deg(elev)
+        emit water_orb(vx, vy, at: 0.05 + i * 0.05, origin: (0.5, 0.0, 0.0), yaw: yaw)
+    }
+
+    // Second miracle volley at 1.1s for sustained rainfall
+    for i in 0..6 {
+        let yaw = (hash01(seed + i + 20.0, 43.0) - 0.5) * 50.0
+        let elev = 68.0 - hash01(seed + i + 20.0, 59.0) * 18.0
+        let spd = 22.0
+        let vx = spd * cos_deg(elev)
+        let vy = spd * sin_deg(elev)
+        emit water_orb(vx, vy, at: 1.10 + i * 0.06, origin: (0.5, 0.0, 0.0), yaw: yaw)
+    }
+}

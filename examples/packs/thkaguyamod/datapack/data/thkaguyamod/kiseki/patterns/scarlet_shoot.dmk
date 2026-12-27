@@ -1,0 +1,93 @@
+// Remilia Scarlet — Scarlet Sign "Scarlet Shoot" (THSC_ScarletShoot)
+// Waves at 1.00s and 2.25s fire 5 wide crimson orb clusters (-90..+90 deg),
+// followed by a focused 3-cluster volley (-3, 0, +3 deg) at 4.00s.
+// Each cluster pairs a large core orb with 11 medium and 22 small bouncing orbs.
+// @world floor
+import asset { orb_glow, orb }
+import param { seed = 0.0 }
+
+shot scarlet_big {
+    trajectory: linear(20.0)
+    sdf: sphere(0.55)
+    scale: 1.85
+    lifetime: 6.0
+    color: hsv(356.0, 0.94, 1.0)
+    emissive: 3.0
+    asset: orb_glow
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+shot scarlet_med(spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.32)
+    scale: 1.15
+    lifetime: 6.0
+    color: hsv(358.0, 0.90, 1.0)
+    emissive: 2.5
+    asset: orb_glow
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+shot scarlet_small(spd) {
+    trajectory: linear(spd)
+    sdf: sphere(0.20)
+    scale: 0.80
+    lifetime: 6.0
+    color: hsv(4.0, 0.88, 1.0)
+    emissive: 2.2
+    asset: orb
+    on wall_hit: reflect(restitution: 0.95, max_bounces: 4)
+}
+
+pattern scarlet_shoot {
+    pose: look
+
+    phase wide_volleys {
+        for wave in 0..2 {
+            let t = 1.00 + wave * 1.25
+            for c in 0..5 {
+                let base_yaw = -90.0 + c * 45.0
+                emit scarlet_big(at: t, yaw: base_yaw)
+
+                for m in 0..11 {
+                    let idx = wave * 500 + c * 50 + m
+                    let spd = (0.50 + hash01(idx, seed) * 0.30) * 20.0
+                    let dyaw = hash(idx + 17, seed) * 15.0
+                    let dpitch = hash(idx + 33, seed) * 15.0
+                    emit scarlet_med(spd, at: t, yaw: base_yaw + dyaw, pitch: dpitch)
+                }
+
+                for s in 0..22 {
+                    let idx = wave * 500 + c * 50 + 20 + s
+                    let spd = (0.20 + hash01(idx, seed) * 0.30) * 20.0
+                    let dyaw = hash(idx + 71, seed) * 30.0
+                    let dpitch = hash(idx + 97, seed) * 30.0
+                    emit scarlet_small(spd, at: t, yaw: base_yaw + dyaw, pitch: dpitch)
+                }
+            }
+        }
+    }
+
+    phase focused_finale {
+        for c in 0..3 {
+            let base_yaw = -3.0 + c * 3.0
+            emit scarlet_big(at: 4.00, yaw: base_yaw)
+
+            for m in 0..11 {
+                let idx = 2000 + c * 50 + m
+                let spd = (0.50 + hash01(idx, seed) * 0.30) * 20.0
+                let dyaw = hash(idx + 17, seed) * 15.0
+                let dpitch = hash(idx + 33, seed) * 15.0
+                emit scarlet_med(spd, at: 4.00, yaw: base_yaw + dyaw, pitch: dpitch)
+            }
+
+            for s in 0..22 {
+                let idx = 2000 + c * 50 + 20 + s
+                let spd = (0.20 + hash01(idx, seed) * 0.30) * 20.0
+                let dyaw = hash(idx + 71, seed) * 30.0
+                let dpitch = hash(idx + 97, seed) * 30.0
+                emit scarlet_small(spd, at: 4.00, yaw: base_yaw + dyaw, pitch: dpitch)
+            }
+        }
+    }
+}

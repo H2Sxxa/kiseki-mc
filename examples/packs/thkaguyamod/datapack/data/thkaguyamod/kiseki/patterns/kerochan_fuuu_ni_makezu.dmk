@@ -1,0 +1,57 @@
+// 土着神「ケロちゃん風雨に負けず」 (Native God "Lord Long-Arm and Lord Long-Leg" / Kerochan Fuuu ni Makezu)
+// Ported from THSC_Kerochan_Fuuu_ni_Makezu.java (Suwako Moriya)
+// 4-way oscillating parabolic blue rain fountain + random aqua rice downpour.
+
+import asset { orb_glow, rice }
+import param { seed = 0.0 }
+
+shot blue_rain(vx, vy) {
+    trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -4.0, 0.0))
+    sdf: sphere(0.22)
+    lifetime: 6.0
+    color: hsv(215.0, 0.86, 1.0)
+    emissive: 2.2
+    asset: orb_glow
+}
+
+shot aqua_rice(vx, vy) {
+    trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -7.2, 0.0))
+    sdf: sphere(0.15)
+    lifetime: 6.0
+    color: hsv(185.0, 0.88, 1.0)
+    emissive: 2.0
+    asset: rice
+}
+
+pattern kerochan_fuuu_ni_makezu {
+    pose: horizontal
+
+    // Stream 1: 4-way oscillating parabolic blue rain (time 2..140 ticks -> 0.1s..7.0s)
+    for step in 0..70 {
+        let tick = 2.0 + step * 2.0
+        let t = tick * 0.05
+        for i in 0..4 {
+            let yaw = i * 90.0 + cos(tick * 4.0) * 45.0
+            let elev = 70.0 - cos_deg((tick + i * 45.0) * 2.0) * 19.0
+            let spd = 10.0
+            let vx = spd * cos_deg(elev)
+            let vy = spd * sin_deg(elev)
+            emit blue_rain(vx, vy, at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
+        }
+    }
+
+    // Stream 2: random aqua rice downpour (time 2..200 ticks -> 0.1s..10.0s)
+    for step in 0..100 {
+        let tick = 2.0 + step * 2.0
+        let t = tick * 0.05
+        for j in 0..2 {
+            let k = step * 2.0 + j + 1.0
+            let yaw = hash01(seed + k, 11.0) * 360.0
+            let elev = 75.0 - hash01(seed + k, 23.0) * 14.0
+            let spd = 9.0 + hash01(seed + k, 37.0) * 4.0
+            let vx = spd * cos_deg(elev)
+            let vy = spd * sin_deg(elev)
+            emit aqua_rice(vx, vy, at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
+        }
+    }
+}

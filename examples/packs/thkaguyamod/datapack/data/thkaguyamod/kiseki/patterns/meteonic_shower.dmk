@@ -1,0 +1,51 @@
+// Marisa Kirisame — Star Sign "Meteonic Shower" (THSC_MeteonicShower)
+// Rapid random cone shower of multicolored stars (red, green, yellow, purple)
+// with randomized sizes and accelerating speed from 0.60s to 1.90s.
+
+import asset { star_5, sparkle_4 }
+import param { seed = 0.0 }
+
+shot meteor_star(hue, sz) {
+    trajectory: accel(vel: (8.0, 0.0, 0.0), acc: (8.0, 0.0, 0.0))
+    sdf: sphere(0.28)
+    scale: sz
+    lifetime: 2.0
+    color: hsv(hue, 0.90, 1.0)
+    emissive: 2.6
+    asset: star_5
+    on time(0.50) {
+        set_speed: 12.0
+        accel: (0.0, 0.0, 0.0)
+    }
+}
+
+shot meteor_spark(hue) {
+    trajectory: linear(10.5)
+    sdf: sphere(0.14)
+    lifetime: 1.4
+    color: hsv(hue, 0.72, 1.0)
+    emissive: 2.2
+    asset: sparkle_4
+    hit: none
+}
+
+pattern meteonic_shower {
+    pose: look
+
+    phase star_shower {
+        for w in 0..14 {
+            let t = 0.60 + w * 0.10
+            // Palette: red (0), green (125), yellow (54), purple (285)
+            for j in 0..2 {
+                let b = w * 8 + j * 4
+                emit meteor_star(0.0, 0.70 + hash01(b + 600, seed) * 1.35, at: t, origin: (0.7, 0.0, 0.0), yaw: hash(b, seed) * 24.0, pitch: hash(b + 300, seed) * 20.0)
+                emit meteor_star(125.0, 0.70 + hash01(b + 601, seed) * 1.35, at: t, origin: (0.7, 0.0, 0.0), yaw: hash(b + 1, seed) * 24.0, pitch: hash(b + 301, seed) * 20.0)
+                emit meteor_star(54.0, 0.70 + hash01(b + 602, seed) * 1.35, at: t, origin: (0.7, 0.0, 0.0), yaw: hash(b + 2, seed) * 24.0, pitch: hash(b + 302, seed) * 20.0)
+                emit meteor_star(285.0, 0.70 + hash01(b + 603, seed) * 1.35, at: t, origin: (0.7, 0.0, 0.0), yaw: hash(b + 3, seed) * 24.0, pitch: hash(b + 303, seed) * 20.0)
+            }
+            let s_yaw = hash(w + 900, seed) * 18.0
+            let s_pitch = hash(w + 1100, seed) * 16.0
+            emit meteor_spark(54.0, at: t, origin: (0.7, 0.0, 0.0), yaw: s_yaw, pitch: s_pitch)
+        }
+    }
+}

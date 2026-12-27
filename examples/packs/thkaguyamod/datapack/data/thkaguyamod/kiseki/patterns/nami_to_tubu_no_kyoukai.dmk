@@ -1,0 +1,39 @@
+// Yukari Yakumo — Boundary "Boundary of Wave and Particle" (THSC_Nami_to_Tubu_no_Kyoukai)
+// Continuous harmonic-sweeping 12-point purple light spheres from 0.25s to 14.0s,
+// reproducing the iconic wave-and-particle moire interference pattern.
+
+import asset { orb_glow }
+
+shot wave_particle_orb {
+    trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (10.0, 0.0, 0.0))
+    sdf: sphere(0.24)
+    scale: 0.95
+    lifetime: 2.0
+    color: hsv(284.0, 0.82, 1.0)
+    emissive: 2.6
+    asset: orb_glow
+    on time(0.80) {
+        set_speed: 12.0
+        accel: (0.0, 0.0, 0.0)
+    }
+}
+
+emitter purple_sphere_12 {
+    repeat 12 sphere(radius: 2.0): wave_particle_orb
+}
+
+pattern nami_to_tubu_no_kyoukai {
+    pose: horizontal
+
+    phase boundary_weave {
+        for k in 0..138 {
+            let tick = 5.0 + k * 2.0
+            let t = tick * 0.05
+            let arg = (tick + 75.0) / 50.0
+            // Exact integral of d(yaw)/dt = 17 * cos((tick + 75) / 50)
+            let yaw_ang = 850.0 * sin(arg)
+            let pitch_ang = 48.0 * sin(sin(arg) * 3.14159)
+            emit purple_sphere_12(at: t, yaw: yaw_ang, pitch: pitch_ang)
+        }
+    }
+}
