@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-3D analytical danmaku library mod for Minecraft 26.4+ (NeoForge & Fabric), built on the Rust [Kiseki](https://github.com/H2Sxxa/kiseki) continuous-time trajectory kernel and compiled to JVM bytecode with [Mocha](https://github.com/H2Sxxa/mocha).
+3D analytical danmaku library and data-driven spellcard engine for **Minecraft 26.4+** (**NeoForge & Fabric** universal JAR), powered by the Rust [Kiseki](https://github.com/H2Sxxa/kiseki) continuous-time trajectory kernel and compiled to JVM bytecode with [Mocha](https://github.com/H2Sxxa/mocha).
 
 Instead of spawning Minecraft `Entity` objects and integrating positions per tick, Kiseki MC compiles declarative `.dmk` patterns into immutable closed-form trajectories evaluated on demand, renders bullets via RenderPearl hardware instancing, and runs continuous-time SDF collision on the server.
 
@@ -13,52 +13,57 @@ Instead of spawning Minecraft `Entity` objects and integrating positions per tic
 | Subsystem | Implementation |
 | :--- | :--- |
 | **Motion** | Immutable closed-form `f64` trajectories evaluated in `O(1)` in Rust; frame-rate independent on the client and synchronized with game pause / `/tick freeze` |
-| **Rendering** | RenderPearl hardware instancing with 10 built-in 3D meshes in static vertex buffers (`48 B/instance`), 3-pass shaders (Core, Shell, Additive Bloom), and distant billboard LOD |
-| **Collision** | Server-side continuous-time swept SDF queries (spheres and 3D capsule beams), Rayon parallel evaluation, voxel terrain sync, and per-unit player graze tracking |
-| **Networking** | Dimension-scoped `kiseki:sync` (`CustomPacketPayload`); casts are replicated via compact `EnterCast` packets (~50 bytes) with same-tick batching and deterministic client playback |
-| **Authoring** | Declarative `.dmk` DSL with math builtins, `hsv()`, 10 spawn patterns (`point`, `ring`, `fan`, `spiral`, `sphere`, `line`, `polygon`, `star`, `helix`, `grid`), parameterized `shot`, `envelope` beams, and `/kiseki reload` hot-reload |
+| **Rendering** | RenderPearl hardware instancing with 19 built-in 3D shapes & beams in static vertex buffers (`48 B/instance`), 3-pass shaders (Core, Shell, Additive Bloom), custom textured carriers (`*.png`, `*.quad.png`, `*.sphere.png`, `*.obj`), and distant billboard LOD |
+| **Collision** | Server-side continuous-time swept SDF queries (spheres and 3D capsule beams), Rayon parallel evaluation, voxel terrain sync & reflection (`on wall_hit: reflect`), ally pass-through (`Entity.isAlliedTo`), and per-unit player graze tracking |
+| **Networking** | Dimension-scoped `kiseki:sync` (`CustomPacketPayload`); server-loaded `.kir` patterns, resolved bindings (`RegisterSpell`), and casts (`EnterCast`) are batched and synced automatically—remote clients do not need server data packs installed |
+| **Authoring** | Declarative `.dmk` DSL with math builtins, `hsv()`, `spin`, 10 spawn patterns (`point`, `ring`, `fan`, `spiral`, `sphere`, `line`, `polygon`, `star`, `helix`, `grid`), parameterized `shot`, laser `envelope`, triggers (`on time`, `homing`, `on wall_hit`), and `/kiseki reload` / `/kiseki watch` hot-reload |
 
 ---
 
 ## Capabilities
 
-- **Built-in 3D Meshes & Beams**: `orb`, `orb_glow`, `star_5`, `diamond`, `energy_ring`, `sparkle_4`, `beam_rainbow`, `beam_laser`, `beam_solid`, `rice`, `amulet`, `butterfly`, `heart`, `crescent`. Directional meshes align to their 3D velocity tangent.
-- **Per-Shot Hit Policies (`hit: despawn | pierce | none`)**: Normal bullets despawn on entity or solid block impact, beams can pierce without despawning, and decorative effects can skip collision.
-- **Universal NeoForge + Fabric 26.4 JAR**: Packages both `META-INF/neoforge.mods.toml` and `fabric.mod.json` in a single JAR sharing the same Rust kernel, shaders, and native libraries.
-- **Multi-Dimension & Dedicated Server**: Each `ServerLevel` maintains an isolated simulation, voxel terrain snapshot, and `kiseki:sync` channel. Client rendering is isolated under `Dist.CLIENT` / `ClientModInitializer`.
-- **Loader-Agnostic Java API (`dev.kiseki.api.*`)**: Register patterns, bind custom tags/assets/parameters, and subscribe to gameplay events using standard Java lambdas without depending on NeoForge or Fabric APIs.
+- **19 Built-in 3D Meshes & Beams**: `orb`, `orb_glow`, `star_5`, `diamond`, `energy_ring`, `sparkle_4`, `beam_rainbow`, `beam_laser`, `beam_solid`, `rice`, `amulet`, `butterfly`, `heart`, `crescent`, `knife`, `arrow`, `scale`, `kunai`, `oval`. Directional meshes align to their 3D flight tangent and support per-shot `spin`.
+- **File-as-Asset Resource Packs**: Drop custom assets into `assets/<namespace>/kiseki/assets/` and reference their stem via `import asset { <name> }`:
+  - `<name>.png` — camera-facing textured billboard sprite
+  - `<name>.quad.png` — 3D world-oriented plane (e.g. spinning magic circles, seals)
+  - `<name>.sphere.png` — 3D UV-mapped textured sphere (e.g. planets, fake moon)
+  - `<name>.obj` (with optional `<name>.png`) — custom Wavefront 3D mesh
+- **Built-in Entity Tags & Combat Policies**: Automatic sampling for `caster`, `target` (nearest non-ally living entity), `ally` (`Entity.isAlliedTo(caster)`), `living`, `player`, and `hostile`, plus per-shot `hit: despawn | pierce | none`.
+- **Universal NeoForge + Fabric 26.4+ JAR**: Packages both `META-INF/neoforge.mods.toml` and `fabric.mod.json` in a single JAR sharing the same Rust kernel, shaders, and native library. Fabric requires **Fabric API**.
+- **Multi-Dimension & Dedicated Server**: Each `ServerLevel` maintains an isolated simulation, voxel terrain snapshot, and `kiseki:sync` broadcast queue. Client rendering is isolated under `Dist.CLIENT` / `ClientModInitializer`.
+- **Loader-Agnostic Java API (`dev.kiseki.api.*`)**: Register patterns, bind custom tags/assets/anchors/parameters, and subscribe to gameplay events using standard Java lambdas without depending on NeoForge or Fabric APIs.
 
 ---
 
 ## Visual Authoring with Kiseki Studio
 
-For authoring and previewing `.dmk` patterns outside Minecraft, **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)** provides a standalone desktop editor with a 3D `wgpu` viewport, timeline scrubbing, `.dmk` LSP diagnostics/completions, and `.world` test scenes.
+For authoring and previewing `.dmk` patterns outside Minecraft, **[Kiseki Studio](https://github.com/H2Sxxa/kiseki)** provides a standalone desktop & web editor with a 3D `wgpu` viewport, timeline scrubbing, `@texture` preview, `.dmk` LSP diagnostics/completions, and `.world` test scenes.
 
 - **Repository**: [https://github.com/H2Sxxa/kiseki](https://github.com/H2Sxxa/kiseki) (`studio/`)
 - **Releases**: [https://github.com/H2Sxxa/kiseki/releases](https://github.com/H2Sxxa/kiseki/releases)
-- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio, save them to `data/<namespace>/kiseki/patterns/` in a mod or data pack, and run `/reload` (or `/kiseki reload`) in-game.
+- **Workflow**: Edit and preview `.dmk` files in Kiseki Studio, save them under `data/<namespace>/kiseki/patterns/` in a mod or data pack, and run `/reload` (or `/kiseki reload` / `/kiseki watch on`) in-game.
 
 ---
 
 ## In-Game Commands
 
-Place `.dmk` files under `data/<namespace>/kiseki/patterns/<name>.dmk` in your mod or data pack and run `/reload` (or `/kiseki reload`).
+Place `.dmk` files under `data/<namespace>/kiseki/patterns/<name>.dmk` in your mod or data pack and run `/reload` (or `/kiseki reload`). All `/kiseki` commands require operator permissions (`gamemaster`).
 
 | Command | Description |
 | :--- | :--- |
-| `/kiseki demo` | Cast the built-in demo pattern along your look direction |
-| `/kiseki cast <name>` | Cast a registered `.dmk` pattern (e.g. `kiseki:demo`) along your look yaw and pitch |
-| `/kiseki info <name>` | Print the pattern's `BindingManifest` (assets, tags, anchors, parameters, `///` docs) |
+| `/kiseki` | Show runtime overview (active casts, GPU segments, loaded patterns) |
+| `/kiseki preview <pattern>` | Preview a registered `.dmk` pattern (e.g. `kiseki:demo`) along your look direction (visuals + triggers/reflections, no entity damage) |
+| `/kiseki info [pattern]` | Show overview or inspect a pattern's `BindingManifest` (`asset`, `tag`, `anchor`, `param`, `material`, `///` docs) |
 | `/kiseki reload` | Reload all `.dmk` patterns from loaded data packs (`data/<namespace>/kiseki/patterns/`) |
-| `/kiseki list` | List registered pattern names and compiled instance counts |
-| `/kiseki status` | Show active casts, GPU segment count, and world voxel epoch |
+| `/kiseki watch [on \| off]` | Toggle OS file watching for live `.dmk` hot-reload |
+| `/kiseki config [reload \| set <key> <value>]` | View, reload, or modify `kiseki-server.toml` / `kiseki-client.toml` |
 | `/kiseki clear` | Clear active casts across all dimensions |
 
 ---
 
 ## Java API Overview
 
-See **[docs/usage.md](docs/usage.md)** for the full `.dmk` syntax, custom binding (`bindAsset`/`bindParam`/`bindTag`), and event reference.
+See **[docs/usage.md](docs/usage.md)** for the full `.dmk` syntax, custom binding (`bindAsset` / `bindParam` / `bindTag` / `bindAnchor`), and event reference.
 
 ### 1. Registering and Casting Patterns (`dev.kiseki.api.Kiseki`)
 
@@ -79,13 +84,13 @@ public static final KisekiPattern FROST_BOLT = Kiseki.pattern("mymod:frost_bolt"
     .onWallHit(ev -> spawnWallSpark(ev.getLevel(), ev.hit_x, ev.hit_y, ev.hit_z))
     .register();
 
-// In Item.use() or mob AI (uses caster's level, eye position, look direction, and self-hit exclusion):
+// In Item.use() or mob AI (uses caster's level, eye position, look direction, and ally/self-hit exclusion):
 FROST_BOLT.cast(player);
 ```
 
 ### 2. Global Event Listeners (`dev.kiseki.api.event.KisekiEvents`)
 
-For cross-pattern logic (e.g., shields, graze tracking, protected zones), subscribe globally via `KisekiEvents`. Event objects expose typed `getLevel()`, `getCaster()`, `getTarget()`, `getPlayer()`, and `getPatternName()`:
+For cross-pattern logic (e.g. shields, graze tracking, protected zones), subscribe globally via `KisekiEvents`. Event objects expose typed `getLevel()`, `getCaster()`, `getTarget()`, `getPlayer()`, and `getPatternName()`:
 
 ```java
 import dev.kiseki.api.event.KisekiEvents;
@@ -99,17 +104,23 @@ KisekiEvents.onSpellEnd(ev -> onPatternFinished(ev.getPatternName(), ev.cast_id)
 
 ---
 
-## Configuration (`config/kiseki.toml`)
+## Configuration
 
-Generated on first launch:
+Split into two files generated automatically on first launch:
 
+**`config/kiseki-server.toml`**
 ```toml
 enabled = true
-max_gpu_segments = 65536
+aoi_exit_hysteresis = 32.0
 default_hit_damage = 2.0
 player_hitbox_radius = 0.25
 player_graze_radius = 0.90
 friendly_fire = false
+```
+
+**`config/kiseki-client.toml`**
+```toml
+max_gpu_segments = 1000000
 ```
 
 ---
@@ -118,12 +129,12 @@ friendly_fire = false
 
 | Crate | Role |
 | :--- | :--- |
-| `crates/kiseki-mc-core` | Pure-Rust scheduler (`ServerScheduler`, `ClientScheduler`), dual-radius AOI, `SyncPacket` codec, PLL clock sync (no MC/Mocha dependencies) |
-| `crates/kiseki-mc-api` | Loader-agnostic API bridge, static 3D mesh library and instance packer, `.dmk` disk loader, `config/kiseki.toml` |
+| `crates/kiseki-mc-core` | Pure-Rust scheduler (`ServerScheduler`, `ClientScheduler`), dual-radius AOI, `SyncPacket` codec (`ClockSync`, `RegisterSpell`, `EnterCast`, `LeaveCast`, `CastControl`), PLL clock sync (no MC/Mocha dependencies) |
+| `crates/kiseki-mc-api` | Loader-agnostic API bridge, static 3D mesh library and instance packer, File-as-Asset registry, split `kiseki-server.toml` / `kiseki-client.toml` config, OS file watcher |
 | `bindings/mc-26-4-sys` | Vanilla MC 26.4, RenderPearl, Blaze3D, Brigadier, and JOML bindings (`bindings/mc-26-4.toml`), used by `src/common/` |
 | `bindings/neoforge-26-4-sys` | NeoForge 26.4 loader bindings (`bindings/neoforge-26-4.toml`), used only by `src/loader/neoforge/` |
 | `bindings/fabric-26-4-sys` | Fabric Loader and Fabric API 26.4 bindings (`bindings/fabric-26-4.toml`), used only by `src/loader/fabric/` |
-| `mods/kiseki-mc-26-4` | Universal NeoForge + Fabric 26.4 mod: shared `src/common/` (renderer, combat, voxel sync, commands, payload, public API) and isolated `src/loader/{neoforge,fabric}/` entrypoints |
+| `mods/kiseki-mc-26-4` | Universal NeoForge + Fabric 26.4+ mod: shared `src/common/` (renderer, combat, voxel sync, resources, commands, payload, public API) and isolated `src/loader/{neoforge,fabric}/` entrypoints |
 
 ---
 
@@ -135,9 +146,12 @@ Requires Rust `1.85+` and sibling checkouts of [`kiseki`](https://github.com/H2S
 # Run core scheduler and protocol tests
 cargo test -p kiseki-mc-core
 
-# Build universal NeoForge + Fabric 26.4 JAR
-../mocha/target/release/mocha pack mods/kiseki-mc-26-4 --release
+# Build universal NeoForge + Fabric 26.4+ JAR
+cd mods/kiseki-mc-26-4
+../../../mocha/target/release/mocha pack --release
 ```
+
+> **Platform Note**: Release JARs currently bundle the compiled Rust native library for `windows-x86_64` (Linux and macOS builds planned).
 
 ## License
 
