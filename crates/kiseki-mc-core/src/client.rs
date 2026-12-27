@@ -64,6 +64,9 @@ pub enum ClientCastBackend {
         replay: ReplayLog,
         /// Highest local cast time already evaluated for triggers.
         evaluated_up_to: SimTime,
+        /// `true` if any unit has a client-evaluable trigger (`TimedPatch`, `Homing`, `Proximity`).
+        /// Casts with only `WallReflect` skip per-frame client trigger evaluation in `O(1)`.
+        has_local_triggers: bool,
     },
 }
 
@@ -385,11 +388,18 @@ impl ClientScheduler {
                             pitch_rad: f64::from(pitch_rad),
                         },
                     )?;
+                    let has_local_triggers = (0..world.units().len()).any(|raw| {
+                        world
+                            .unit_triggers(UnitId(raw as u32))
+                            .iter()
+                            .any(|r| !matches!(r, kiseki_core::TriggerRule::WallReflect { .. }))
+                    });
                     ClientCastBackend::CpuFallback {
                         world,
                         barrier: WallBarrier::new(),
                         replay: ReplayLog::new(),
                         evaluated_up_to: 0.0,
+                        has_local_triggers,
                     }
                 };
 
@@ -475,10 +485,14 @@ impl ClientScheduler {
                 barrier,
                 replay,
                 evaluated_up_to,
+                has_local_triggers,
             } = &mut cast.backend
             else {
                 continue;
             };
+            if !*has_local_triggers {
+                continue;
+            }
             let local_t = (now - cast.t_origin).max(0.0);
             if local_t <= *evaluated_up_to + 1e-6 {
                 continue;
@@ -517,12 +531,22 @@ impl ClientScheduler {
                     }
                 }
                 ClientCastBackend::CpuFallback { world, .. } => {
-                    if let Ok(batch) = self.engine.extract_export_batch_parallel(
-                        world,
-                        camera,
-                        &self.budget.lod_thresholds,
-                        local_t,
-                    ) {
+                    let extracted = if world.units().len() < 2048 {
+                        self.engine.extract_export_batch(
+                            world,
+                            camera,
+                            &self.budget.lod_thresholds,
+                            local_t,
+                        )
+                    } else {
+                        self.engine.extract_export_batch_parallel(
+                            world,
+                            camera,
+                            &self.budget.lod_thresholds,
+                            local_t,
+                        )
+                    };
+                    if let Ok(batch) = extracted {
                         out.extend(batch.instances);
                     }
                 }

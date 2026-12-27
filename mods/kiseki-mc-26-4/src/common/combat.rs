@@ -163,17 +163,17 @@ impl KisekiCombatTick {
         let bpos: BlockPos = mpos.cast::<BlockPos>();
 
         let mut ring: i32 = 0i32;
-        while ring <= 3i32 && scanned_sections < 9i32 {
+        while ring <= 3i32 && scanned_sections < 2i32 {
             let mut ox: i32 = -ring;
-            while ox <= ring && scanned_sections < 9i32 {
+            while ox <= ring && scanned_sections < 2i32 {
                 let cx: i32 = center_cx + ox;
                 if cx >= min_cx && cx <= max_cx {
                     let mut oy: i32 = -ring;
-                    while oy <= ring && scanned_sections < 9i32 {
+                    while oy <= ring && scanned_sections < 2i32 {
                         let cy: i32 = center_cy + oy;
                         if cy >= min_cy && cy <= max_cy {
                             let mut oz: i32 = -ring;
-                            while oz <= ring && scanned_sections < 9i32 {
+                            while oz <= ring && scanned_sections < 2i32 {
                                 let cz: i32 = center_cz + oz;
                                 let on_shell: bool = ox == -ring
                                     || ox == ring
