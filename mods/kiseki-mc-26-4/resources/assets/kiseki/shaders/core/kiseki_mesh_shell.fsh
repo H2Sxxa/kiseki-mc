@@ -115,9 +115,17 @@ void main() {
         return;
     }
 
+    // Front-face only for closed 3D bullet meshes to prevent back-face alpha self-overlap shimmer.
+    float bullet_facing = dot(n, v);
+    if (bullet_facing <= 0.0) {
+        discard;
+    }
+    float front_ndotv = clamp(bullet_facing, 0.0, 1.0);
+    float shell_aa = smoothstep(0.0, 0.14, front_ndotv);
+
     // Luminous Light Orb (`orb_glow` / 光玉・大玉): wide, dreamy Touhou energy halo
     if (styleTag > 0.15 && styleTag < 0.38) {
-        float aura = pow(1.0 - ndotv, 1.25) * 0.88 + 0.18;
+        float aura = (pow(1.0 - front_ndotv, 1.25) * 0.88 + 0.18) * shell_aa;
         vec3 vivid = boost_vivid(vertexColor.rgb, 1.35);
         vec3 out_rgb = vivid * aura * 0.92 * vis;
         float out_alpha = clamp(aura * 0.44 * vis, 0.0, 0.72);
@@ -132,8 +140,8 @@ void main() {
     // - Premultiplied alpha gives BOTH daytime sky contrast (via `out_alpha` at rim)
     //   AND nighttime luminous magic bloom (via `out_rgb` > `out_alpha` Fresnel glow).
     // - Center facing camera stays crystal-clear so the snow-white 3D core pops cleanly.
-    float rim = smoothstep(0.84, 0.18, ndotv);
-    float fresnel = pow(1.0 - ndotv, 2.1);
+    float rim = smoothstep(0.84, 0.18, front_ndotv) * shell_aa;
+    float fresnel = pow(1.0 - front_ndotv, 2.1) * shell_aa;
     float glass_tint = 0.08 * (1.0 - rim);
     vec3 vivid = boost_vivid(vertexColor.rgb, 1.32);
 

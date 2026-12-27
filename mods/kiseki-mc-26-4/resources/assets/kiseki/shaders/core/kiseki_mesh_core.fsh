@@ -35,7 +35,11 @@ void main() {
 
     vec3 n = normalize(worldNormal);
     vec3 v = normalize(viewDir);
-    float ndotv = clamp(abs(dot(n, v)), 0.0, 1.0);
+    float facing = dot(n, v);
+    if (facing <= 0.0) {
+        discard;
+    }
+    float ndotv = clamp(facing, 0.0, 1.0);
 
     vec3 base_color = vertexColor.rgb;
     if (styleTag > 0.85) {
@@ -62,7 +66,8 @@ void main() {
         core_rgb = mix(vec3(1.0), base_color * 1.25, pow(1.0 - ndotv, 3.0) * 0.45);
     }
 
-    float alpha = clamp(vertexColor.a * fog_factor, 0.0, 1.0);
+    float edge_aa = smoothstep(0.0, 0.22, ndotv);
+    float alpha = clamp(vertexColor.a * fog_factor * edge_aa, 0.0, 1.0);
     if (alpha <= 0.004) {
         discard;
     }
