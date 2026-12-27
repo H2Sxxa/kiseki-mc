@@ -534,22 +534,36 @@ pub fn native_register_resource_pack_obj(path: String, bytes: Vec<u8>) -> i32 {
 }
 
 /// Prepares the deterministic `asset_id` slot for a File-as-Asset `.png` texture from
-/// `assets/<ns>/kiseki/assets/<stem>.png` (attaching to a matching `.obj` if present, or
-/// defaulting to a camera-facing textured billboard quad), returning the bound `asset_id`.
+/// `assets/<ns>/kiseki/assets/<stem>[.quad|.sphere].png`:
+/// - If a matching `<stem>.obj` was loaded, attaches the `.png` to that 3D mesh.
+/// - `<stem>.quad.png`: 3D world-oriented spinning quad plane (magic circles, seals, shields).
+/// - `<stem>.sphere.png`: 3D UV-mapped sphere (planets, globes).
+/// - `<stem>.png` (default): camera-facing textured billboard quad (2D sprites, fake moon).
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_bind_resource_pack_texture_slot(path: String) -> i32 {
-    let Some(stem) = resource_pack_asset_stem(&path, ".png") else {
+    let Some(raw_stem) = resource_pack_asset_stem(&path, ".png") else {
         return -1;
     };
+    let (stem, kind, directional, style, spin_rate) =
+        if let Some(s) = raw_stem.strip_suffix(".quad") {
+            (s, mesh3d::MeshKind::Quad, true, 3.0_f32, 0.0_f32)
+        } else if let Some(s) = raw_stem.strip_suffix(".sphere") {
+            (s, mesh3d::MeshKind::Sphere, false, 0.0_f32, 0.0_f32)
+        } else {
+            (raw_stem, mesh3d::MeshKind::Quad, false, 2.0_f32, 0.0_f32)
+        };
+    if stem.is_empty() {
+        return -1;
+    }
     let atlas_id = spells::deterministic_asset_id(stem);
-    if mesh3d::bind_builtin_mesh_if_missing(atlas_id, mesh3d::MeshKind::Quad, false) {
+    if mesh3d::bind_builtin_mesh_if_missing(atlas_id, kind, directional) {
         mesh3d::set_custom_material(
             atlas_id,
             mesh3d::CustomMaterialSpec {
                 core_scale: 1.0,
                 shell_scale: 1.0,
-                style: 2.0,
-                spin_rate: 0.0,
+                style,
+                spin_rate,
             },
         );
     }

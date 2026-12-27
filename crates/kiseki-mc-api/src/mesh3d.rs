@@ -480,17 +480,22 @@ impl FramePackerScratch {
                         1.0
                     };
                     let base_radius = inst.pos_radius[3].max(0.14) * 1.15 * condense;
-                    let spin = custom_mat
-                        .map(|m| sim_t_f32 * m.spin_rate)
-                        .unwrap_or_else(|| {
-                            if slot_idx == MeshKind::Star5 as usize
-                                || slot_idx == MeshKind::Diamond as usize
-                            {
-                                sim_t_f32 * spin_rate(atlas_id)
-                            } else {
-                                0.0
-                            }
-                        });
+                    let shot_spin = inst.params[2];
+                    let spin = if shot_spin.abs() > 1e-4 {
+                        sim_t_f32 * shot_spin
+                    } else {
+                        custom_mat
+                            .map(|m| sim_t_f32 * m.spin_rate)
+                            .unwrap_or_else(|| {
+                                if slot_idx == MeshKind::Star5 as usize
+                                    || slot_idx == MeshKind::Diamond as usize
+                                {
+                                    sim_t_f32 * spin_rate(atlas_id)
+                                } else {
+                                    0.0
+                                }
+                            })
+                    };
                     let dir = if is_directional {
                         half_axis
                     } else {

@@ -40,6 +40,17 @@ mat3 build_flight_basis(vec3 dir, float spin) {
 
 void main() {
     float r = InstPosScale.w * InstMeta.y;
+    if (InstMeta.z > 2.5) {
+        // `*.quad.png`: 3D world-oriented spinning plane with exact planar UV (magic circles, seals).
+        mat3 basis = build_flight_basis(InstDirSpin.xyz, InstDirSpin.w);
+        vec3 world_rel = InstPosScale.xyz + basis * (LocalPos * r);
+        gl_Position = ProjMat * ModelViewMat * vec4(world_rel, 1.0);
+        texCoord0 = vec2(LocalPos.x * 0.5 + 0.5, 0.5 - LocalPos.y * 0.5);
+        vertexColor = InstColor;
+        sphericalVertexDistance = fog_spherical_distance(world_rel);
+        cylindricalVertexDistance = fog_cylindrical_distance(world_rel);
+        return;
+    }
     if (InstMeta.z > 1.5) {
         // Standalone `.png` billboard sprite: camera-facing quad with exact planar UV.
         vec3 cam_right = vec3(ModelViewMat[0][0], ModelViewMat[1][0], ModelViewMat[2][0]);
