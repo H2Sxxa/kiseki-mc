@@ -37,7 +37,10 @@ pub struct KisekiNetwork;
 #[mocha_class_impl]
 impl KisekiNetwork {
     pub fn on_register_payloads(event: RegisterPayloadHandlersEvent) {
-        let registrar: PayloadRegistrar = RegisterPayloadHandlersEvent::registrar(event, "1");
+        let base_reg: PayloadRegistrar = RegisterPayloadHandlersEvent::registrar(event, "1");
+        // Mark `kiseki:sync` optional so Fabric clients (which register the identical `kiseki:sync`
+        // channel via vanilla `minecraft:register`) and vanilla clients can join NeoForge hosts.
+        let registrar: PayloadRegistrar = PayloadRegistrar::optional(base_reg);
         let codec: StreamCodec = KisekiSyncCodec::new().cast::<StreamCodec>();
         let handler: IPayloadHandler = KisekiSyncHandler::new().cast::<IPayloadHandler>();
         let _reg: PayloadRegistrar =

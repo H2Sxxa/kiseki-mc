@@ -32,11 +32,15 @@ use mc_26_4_sys::com::mojang::brigadier::CommandDispatcher;
 use mc_26_4_sys::com::mojang::renderpearl::api::commands::RenderPass;
 use mc_26_4_sys::java::util::List as JList;
 use mc_26_4_sys::net::minecraft::client::renderer::state::level::LevelRenderState;
+use mc_26_4_sys::net::minecraft::commands::{CommandBuildContext, Commands_CommandSelection};
 use mc_26_4_sys::net::minecraft::core::BlockPos;
 use mc_26_4_sys::net::minecraft::network::codec::StreamCodec;
 use mc_26_4_sys::net::minecraft::network::protocol::common::custom::CustomPacketPayload;
 use mc_26_4_sys::net::minecraft::server::level::{ServerLevel, ServerPlayer};
+use mc_26_4_sys::net::minecraft::world::entity::player::Player;
 use mc_26_4_sys::net::minecraft::world::level::Level;
+use mc_26_4_sys::net::minecraft::world::level::block::entity::BlockEntity;
+use mc_26_4_sys::net::minecraft::world::level::block::state::BlockState;
 use mc_26_4_sys::org::joml::Matrix4f;
 use mocha_jvm::{Array, JvmObject, mocha_class, mocha_class_impl};
 
@@ -53,8 +57,8 @@ impl KisekiFabricCommandCb {
     pub fn register(
         &self,
         dispatcher: CommandDispatcher,
-        _registry_access: JvmObject,
-        _environment: JvmObject,
+        _registry_access: CommandBuildContext,
+        _environment: Commands_CommandSelection,
     ) {
         KisekiCommandRegistrar::register_dispatcher(dispatcher);
     }
@@ -120,10 +124,10 @@ impl KisekiFabricBlockBreakCb {
     pub fn after_block_break(
         &self,
         level: Level,
-        _player: JvmObject,
+        _player: Player,
         pos: BlockPos,
-        _state: JvmObject,
-        _block_entity: JvmObject,
+        _state: BlockState,
+        _block_entity: BlockEntity,
     ) {
         if KisekiSharedState::enabled() {
             KisekiCombatTick::on_block_break_direct(level, pos);
@@ -166,13 +170,17 @@ impl KisekiFabricRenderCb {
 
     #[rename("afterTranslucentFeatures")]
     pub fn after_translucent_features(&self, ctx: LevelTranslucentRenderContext) {
-        if !KisekiSharedState::enabled() || KisekiSharedState::client_active_casts() <= 0i32 {
+        if !KisekiSharedState::enabled() {
+            return;
+        }
+        let pass_ctx: LevelRenderPassRenderContext = ctx.cast::<LevelRenderPassRenderContext>();
+        let pass: RenderPass = LevelRenderPassRenderContext::renderPass(pass_ctx);
+        KisekiRenderBridge::warmup_in_pass(pass);
+        if KisekiSharedState::client_active_casts() <= 0i32 {
             return;
         }
         let abs_ctx: AbstractLevelRenderContext = ctx.cast::<AbstractLevelRenderContext>();
-        let pass_ctx: LevelRenderPassRenderContext = ctx.cast::<LevelRenderPassRenderContext>();
         let level_state: LevelRenderState = AbstractLevelRenderContext::levelState(abs_ctx);
-        let pass: RenderPass = LevelRenderPassRenderContext::renderPass(pass_ctx);
         let mv_mat: Matrix4f = RenderSystem::getModelViewMatrixCopy();
         KisekiRenderBridge::render_into_pass(level_state, pass, mv_mat);
     }
