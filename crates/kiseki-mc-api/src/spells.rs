@@ -22,6 +22,11 @@ pub const STUDIO_ATLAS_BINDINGS: &[(&str, f64)] = &[
     ("butterfly", 11.0),
     ("heart", 12.0),
     ("crescent", 13.0),
+    ("knife", 14.0),
+    ("arrow", 15.0),
+    ("scale", 16.0),
+    ("kunai", 17.0),
+    ("oval", 18.0),
 ];
 
 /// Built-in Minecraft entity tags sampled automatically by `kiseki-mc`.

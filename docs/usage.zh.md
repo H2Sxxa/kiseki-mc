@@ -198,6 +198,9 @@ pattern master_spark_mini {
 | `energy_ring` | 3D 圆环 | `amulet` | 方向性札弹 |
 | `sparkle_4` | 四芒星 | `butterfly` | 3D 蝶弹 |
 | `heart` | 3D 心弹 | `crescent` | 3D 新月弹 |
+| `knife` | 3D 飞刀弹 | `arrow` | 3D 矢弹（箭弹） |
+| `scale` | 3D 鳞弹 | `kunai` | 3D 苦无弹 |
+| `oval` | 3D 椭圆弹 | | |
 
 ### 内置实体标签（自动预绑定）
 - `living`：活跃弹幕范围内所有存活的 `LivingEntity`

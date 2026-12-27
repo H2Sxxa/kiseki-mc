@@ -58,10 +58,15 @@ pub enum MeshKind {
     Crescent = 7,
     Torus = 8,
     Capsule = 9,
+    Knife = 10,
+    Arrow = 11,
+    Scale = 12,
+    Kunai = 13,
+    Oval = 14,
 }
 
 impl MeshKind {
-    pub const COUNT: usize = 10;
+    pub const COUNT: usize = 15;
 
     #[inline]
     pub const fn from_atlas(atlas_id: i16) -> Option<Self> {
@@ -75,6 +80,11 @@ impl MeshKind {
             11 => Some(Self::Butterfly),
             12 => Some(Self::Heart),
             13 => Some(Self::Crescent),
+            14 => Some(Self::Knife),
+            15 => Some(Self::Arrow),
+            16 => Some(Self::Scale),
+            17 => Some(Self::Kunai),
+            18 => Some(Self::Oval),
             _ => None,
         }
     }
@@ -643,6 +653,21 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
     ranges[MeshKind::Capsule as usize] = record_mesh(&mut indices, |idx| {
         push_capsule_3d(&mut verts, idx, 20, 6, 6);
     });
+    ranges[MeshKind::Knife as usize] = record_mesh(&mut indices, |idx| {
+        push_knife_3d(&mut verts, idx);
+    });
+    ranges[MeshKind::Arrow as usize] = record_mesh(&mut indices, |idx| {
+        push_arrow_3d(&mut verts, idx);
+    });
+    ranges[MeshKind::Scale as usize] = record_mesh(&mut indices, |idx| {
+        push_scale_3d(&mut verts, idx);
+    });
+    ranges[MeshKind::Kunai as usize] = record_mesh(&mut indices, |idx| {
+        push_kunai_3d(&mut verts, idx);
+    });
+    ranges[MeshKind::Oval as usize] = record_mesh(&mut indices, |idx| {
+        push_oval_3d(&mut verts, idx, 20, 14);
+    });
 
     let mut vertex_bytes = Vec::with_capacity(verts.len() * STATIC_VERTEX_BYTES);
     for v in &verts {
@@ -668,7 +693,7 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         vertex_count: verts.len() as u32,
         ranges,
         custom_atlas_map: HashMap::new(),
-        next_custom_atlas_id: 16,
+        next_custom_atlas_id: 32,
         custom_materials: HashMap::new(),
         custom_pass_by_atlas: HashMap::new(),
     }
@@ -1201,6 +1226,181 @@ fn push_capsule_3d(
     let total_rings = ring_specs.len() as u32;
     for r in 0..(total_rings - 1) {
         for s in 0..radial_segs {
+            let i0 = base + r * stride + s;
+            let i1 = i0 + 1;
+            let i2 = i0 + stride;
+            let i3 = i2 + 1;
+            indices.extend_from_slice(&[i0, i2, i1, i1, i2, i3]);
+        }
+    }
+}
+
+fn push_box_offset(
+    verts: &mut Vec<StaticVert>,
+    indices: &mut Vec<u32>,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    hx: f32,
+    hy: f32,
+    hz: f32,
+) {
+    let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
+        ([0.0, 0.0, 1.0], [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]]),
+        ([0.0, 0.0, -1.0], [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]]),
+        ([1.0, 0.0, 0.0], [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]]),
+        ([-1.0, 0.0, 0.0], [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]]),
+        ([0.0, 1.0, 0.0], [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]]),
+        ([0.0, -1.0, 0.0], [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]]),
+    ];
+    for (n, corners) in faces {
+        let b = verts.len() as u32;
+        for c in corners {
+            verts.push(StaticVert {
+                pos: [c[0] + cx, c[1] + cy, c[2] + cz],
+                normal: n,
+            });
+        }
+        indices.extend_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
+    }
+}
+
+fn push_diamond_prism(
+    verts: &mut Vec<StaticVert>,
+    indices: &mut Vec<u32>,
+    z0: f32,
+    rx0: f32,
+    ry0: f32,
+    z1: f32,
+    rx1: f32,
+    ry1: f32,
+) {
+    let r0 = [[rx0, 0.0, z0], [0.0, ry0, z0], [-rx0, 0.0, z0], [0.0, -ry0, z0]];
+    let r1 = [[rx1, 0.0, z1], [0.0, ry1, z1], [-rx1, 0.0, z1], [0.0, -ry1, z1]];
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        push_flat_tri(verts, indices, r0[i], r0[j], r1[j]);
+        push_flat_tri(verts, indices, r0[i], r1[j], r1[i]);
+    }
+}
+
+/// 3D Sakuya throwing knife (`knife`, atlas 14): tapered diamond blade + crossguard + handle facing `+Z`.
+fn push_knife_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>) {
+    push_diamond_prism(verts, indices, -0.12, 0.24, 0.085, 0.78, 0.21, 0.07);
+    let mid = [[0.21, 0.0, 0.78], [0.0, 0.07, 0.78], [-0.21, 0.0, 0.78], [0.0, -0.07, 0.78]];
+    let tip = [0.0, 0.0, 1.48];
+    for i in 0..4 {
+        push_flat_tri(verts, indices, mid[i], mid[(i + 1) % 4], tip);
+    }
+    push_box_offset(verts, indices, 0.0, 0.0, -0.18, 0.44, 0.13, 0.07);
+    push_box_offset(verts, indices, 0.0, 0.0, -0.60, 0.12, 0.095, 0.36);
+    push_box_offset(verts, indices, 0.0, 0.0, -1.00, 0.16, 0.12, 0.07);
+}
+
+/// 3D Touhou arrow bullet (`arrow`, atlas 15): sharp arrowhead + slender shaft + swept fletching facing `+Z`.
+fn push_arrow_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>) {
+    let base_ring = [[0.34, 0.0, 0.52], [0.0, 0.18, 0.52], [-0.34, 0.0, 0.52], [0.0, -0.18, 0.52]];
+    let tip = [0.0, 0.0, 1.48];
+    let back = [0.0, 0.0, 0.62];
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        push_flat_tri(verts, indices, base_ring[i], base_ring[j], tip);
+        push_flat_tri(verts, indices, base_ring[j], base_ring[i], back);
+    }
+    push_box_offset(verts, indices, 0.0, 0.0, -0.26, 0.08, 0.08, 0.88);
+    push_box_offset(verts, indices, 0.0, 0.0, -0.94, 0.34, 0.035, 0.30);
+    push_box_offset(verts, indices, 0.0, 0.0, -0.94, 0.035, 0.34, 0.30);
+}
+
+/// 3D Touhou directional scale / pointed-peach bullet (`scale`, atlas 16) facing `+Z`.
+fn push_scale_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>) {
+    let segs: usize = 20;
+    let mut ring: Vec<[f32; 3]> = Vec::with_capacity(segs);
+    for i in 0..segs {
+        let theta = std::f32::consts::TAU * (i as f32 / segs as f32);
+        let (s, c) = theta.sin_cos();
+        let z = if c >= 0.0 {
+            1.28 * c.powf(0.82)
+        } else {
+            -0.84 * (-c).powf(0.90)
+        };
+        let taper = if c >= 0.0 { 1.0 - 0.55 * c * c } else { 1.0 - 0.12 * c * c };
+        let x = 0.72 * s * taper;
+        ring.push([x, 0.0, z]);
+    }
+    let top_apex = [0.0, 0.24, 0.05];
+    let bot_apex = [0.0, -0.24, 0.05];
+    for i in 0..segs {
+        let j = (i + 1) % segs;
+        push_flat_tri(verts, indices, ring[j], ring[i], top_apex);
+        push_flat_tri(verts, indices, ring[i], ring[j], bot_apex);
+    }
+}
+
+/// 3D Touhou kunai bullet (`kunai`, atlas 17): asymmetric faceted blade + tang + tail ring facing `+Z`.
+fn push_kunai_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>) {
+    let shoulder = [[0.42, 0.0, 0.18], [0.0, 0.22, 0.18], [-0.42, 0.0, 0.18], [0.0, -0.22, 0.18]];
+    let tip = [0.0, 0.0, 1.48];
+    let hilt = [0.0, 0.0, -0.18];
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        push_flat_tri(verts, indices, shoulder[i], shoulder[j], tip);
+        push_flat_tri(verts, indices, shoulder[j], shoulder[i], hilt);
+    }
+    push_box_offset(verts, indices, 0.0, 0.0, -0.44, 0.075, 0.075, 0.28);
+    let maj_segs: u32 = 12;
+    let min_segs: u32 = 8;
+    let maj_r = 0.24_f32;
+    let min_r = 0.065_f32;
+    let cz = -0.92_f32;
+    let base = verts.len() as u32;
+    let stride = min_segs + 1;
+    for i in 0..=maj_segs {
+        let u = std::f32::consts::TAU * (i as f32 / maj_segs as f32);
+        let (su, cu) = u.sin_cos();
+        for j in 0..=min_segs {
+            let v = std::f32::consts::TAU * (j as f32 / min_segs as f32);
+            let (sv, cv) = v.sin_cos();
+            let r = maj_r + min_r * cv;
+            let pos = [r * cu, min_r * sv, cz + r * su];
+            let normal = normalize3([cv * cu, sv, cv * su]);
+            verts.push(StaticVert { pos, normal });
+        }
+    }
+    for i in 0..maj_segs {
+        for j in 0..min_segs {
+            let i0 = base + i * stride + j;
+            let i1 = i0 + 1;
+            let i2 = i0 + stride;
+            let i3 = i2 + 1;
+            indices.extend_from_slice(&[i0, i2, i1, i1, i2, i3]);
+        }
+    }
+}
+
+/// 3D plump oval / big-rice ellipsoid bullet (`oval`, atlas 18) elongated along `+Z`.
+fn push_oval_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>, segs: u32, rings: u32) {
+    let (rx, ry, rz) = (0.62_f32, 0.62_f32, 1.28_f32);
+    let base = verts.len() as u32;
+    let stride = segs + 1;
+    for r in 0..=rings {
+        let v = r as f32 / rings as f32;
+        let phi = std::f32::consts::PI * v;
+        let (sp, cp) = phi.sin_cos();
+        for s in 0..=segs {
+            let u = s as f32 / segs as f32;
+            let theta = std::f32::consts::TAU * u;
+            let (st, ct) = theta.sin_cos();
+            let nx = sp * ct;
+            let ny = sp * st;
+            let nz = cp;
+            let pos = [rx * nx, ry * ny, rz * nz];
+            let normal = normalize3([nx / rx, ny / ry, nz / rz]);
+            verts.push(StaticVert { pos, normal });
+        }
+    }
+    for r in 0..rings {
+        for s in 0..segs {
             let i0 = base + r * stride + s;
             let i1 = i0 + 1;
             let i2 = i0 + stride;

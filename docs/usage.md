@@ -198,6 +198,9 @@ pattern master_spark_mini {
 | `energy_ring` | 3D torus ring | `amulet` | Directional card bullet |
 | `sparkle_4` | 4-point sparkle | `butterfly` | 3D butterfly bullet |
 | `heart` | 3D heart bullet | `crescent` | 3D crescent bullet |
+| `knife` | 3D throwing knife | `arrow` | 3D arrow with fletching |
+| `scale` | 3D fish-scale bullet | `kunai` | 3D kunai with tail ring |
+| `oval` | 3D plump oval bullet | | |
 
 ### Built-in Entity Tags (Pre-bound)
 - `living` — alive `LivingEntity` instances near active casts
