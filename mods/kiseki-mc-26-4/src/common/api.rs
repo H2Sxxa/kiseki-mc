@@ -359,6 +359,7 @@ impl KisekiPattern {
 
     /// Binds a custom `import tag { <tag> }` to a `Predicate<Entity>` evaluated on living entities.
     #[rename("bindTag")]
+    #[signature("(Ljava/lang/String;Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;)Ldev/kiseki/api/KisekiPattern;")]
     pub fn bind_tag(self, tag: String, predicate: Predicate) -> Self {
         KisekiCustomTags::register(tag, predicate);
         self
@@ -373,6 +374,7 @@ impl KisekiPattern {
 
     /// Subscribes a `Consumer<KisekiBulletHitEvent>` scoped exclusively to this pattern.
     #[rename("onHit")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiBulletHitEvent;>;)Ldev/kiseki/api/KisekiPattern;")]
     pub fn on_hit(self, handler: JConsumer) -> Self {
         let filter: KisekiPatternHitFilter = KisekiPatternHitFilter::new(self.name, handler);
         KisekiEvents::on_bullet_hit(filter.cast::<JConsumer>());
@@ -381,6 +383,7 @@ impl KisekiPattern {
 
     /// Subscribes a `Consumer<KisekiBulletWallHitEvent>` scoped exclusively to this pattern.
     #[rename("onWallHit")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiBulletWallHitEvent;>;)Ldev/kiseki/api/KisekiPattern;")]
     pub fn on_wall_hit(self, handler: JConsumer) -> Self {
         let filter: KisekiPatternWallFilter = KisekiPatternWallFilter::new(self.name, handler);
         KisekiEvents::on_bullet_wall_hit(filter.cast::<JConsumer>());
@@ -389,6 +392,7 @@ impl KisekiPattern {
 
     /// Subscribes a `Consumer<KisekiGrazeEvent>` scoped exclusively to this pattern.
     #[rename("onGraze")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiGrazeEvent;>;)Ldev/kiseki/api/KisekiPattern;")]
     pub fn on_graze(self, handler: JConsumer) -> Self {
         let filter: KisekiPatternGrazeFilter = KisekiPatternGrazeFilter::new(self.name, handler);
         KisekiEvents::on_graze(filter.cast::<JConsumer>());
@@ -397,6 +401,7 @@ impl KisekiPattern {
 
     /// Subscribes a `Consumer<KisekiSpellEndEvent>` scoped exclusively to this pattern.
     #[rename("onEnd")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiSpellEndEvent;>;)Ldev/kiseki/api/KisekiPattern;")]
     pub fn on_end(self, handler: JConsumer) -> Self {
         let filter: KisekiPatternEndFilter = KisekiPatternEndFilter::new(self.name, handler);
         KisekiEvents::on_spell_end(filter.cast::<JConsumer>());

@@ -584,6 +584,7 @@ impl KisekiEvents {
     }
 
     #[rename("onSpellCast")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiSpellCastEvent;>;)V")]
     pub fn on_spell_cast(handler: JConsumer) {
         Self::ensure_init();
         let list: JArrayList = Self::SPELL_CAST_LISTENERS.get();
@@ -591,6 +592,7 @@ impl KisekiEvents {
     }
 
     #[rename("onBulletHit")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiBulletHitEvent;>;)V")]
     pub fn on_bullet_hit(handler: JConsumer) {
         Self::ensure_init();
         let list: JArrayList = Self::BULLET_HIT_LISTENERS.get();
@@ -598,6 +600,7 @@ impl KisekiEvents {
     }
 
     #[rename("onBulletWallHit")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiBulletWallHitEvent;>;)V")]
     pub fn on_bullet_wall_hit(handler: JConsumer) {
         Self::ensure_init();
         let list: JArrayList = Self::BULLET_WALL_HIT_LISTENERS.get();
@@ -605,6 +608,7 @@ impl KisekiEvents {
     }
 
     #[rename("onGraze")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiGrazeEvent;>;)V")]
     pub fn on_graze(handler: JConsumer) {
         Self::ensure_init();
         let list: JArrayList = Self::GRAZE_LISTENERS.get();
@@ -612,6 +616,7 @@ impl KisekiEvents {
     }
 
     #[rename("onSpellEnd")]
+    #[signature("(Ljava/util/function/Consumer<Ldev/kiseki/api/event/KisekiSpellEndEvent;>;)V")]
     pub fn on_spell_end(handler: JConsumer) {
         Self::ensure_init();
         let list: JArrayList = Self::SPELL_END_LISTENERS.get();
