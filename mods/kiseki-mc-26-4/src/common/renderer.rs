@@ -163,6 +163,13 @@ fn copy_bytes_into_direct_buffer(ctx: &mut NativeContext, dst_buf: JvmObject, by
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
+pub fn native_reset_world_clock() {
+    if let Ok(mut guard) = WORLD_CLOCK.lock() {
+        *guard = None;
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiRenderNative")]
 pub fn native_mesh_library_epoch() -> i64 {
     mesh_library_epoch() as i64
 }
@@ -390,6 +397,7 @@ pub struct KisekiCustomShaderEntry {
     pub additive: bool,
     pub pipeline: RenderPipeline,
     pub built: bool,
+    pub prewarmed: bool,
 }
 
 #[mocha_class_impl]
@@ -409,6 +417,7 @@ impl KisekiCustomShaderEntry {
             additive,
             pipeline: JvmObject::null().cast::<RenderPipeline>(),
             built: false,
+            prewarmed: !has_texture,
         }
     }
 }
@@ -419,6 +428,7 @@ pub struct KisekiRenderBridge;
 #[mocha_class_impl]
 impl KisekiRenderBridge {
     pub const INITIALIZED: JvmStatic<bool> = JvmStatic::new();
+    pub const PIPELINES_WARMED: JvmStatic<bool> = JvmStatic::new();
     pub const MESH_CORE: JvmStatic<RenderPipeline> = JvmStatic::new();
     pub const MESH_SHELL: JvmStatic<RenderPipeline> = JvmStatic::new();
     pub const MESH_BLOOM: JvmStatic<RenderPipeline> = JvmStatic::new();
@@ -432,6 +442,41 @@ impl KisekiRenderBridge {
     pub const STATIC_VBO_SLICE: JvmStatic<GpuBufferSlice> = JvmStatic::new();
     pub const STATIC_IBO: JvmStatic<GpuBuffer> = JvmStatic::new();
     pub const UPLOADED_MESH_EPOCH: JvmStatic<i64> = JvmStatic::new();
+
+    /// Clears all custom textured/shader passes prior to a client resource-pack reload.
+    pub fn clear_custom_passes() {
+        let fresh: JArrayList = JArrayList::new();
+        Self::CUSTOM_SHADERS.set(fresh);
+        Self::CUSTOM_INIT.set(true);
+        kiseki_mc_api::native_clear_mesh_custom_passes();
+    }
+
+    /// Pre-warms all custom `Sampler0` textures on the client Render thread **outside** any open
+    /// RenderPearl `RenderPass` so `TextureManager.getTexture()` never calls `writeToTexture`
+    /// mid-pass.
+    pub fn prewarm_custom_textures() {
+        if !Self::CUSTOM_INIT.get() {
+            return;
+        }
+        let list: JArrayList = Self::CUSTOM_SHADERS.get();
+        let count: i32 = JArrayList::size(list);
+        if count <= 0i32 {
+            return;
+        }
+        let mc: Minecraft = Minecraft::getInstance();
+        let tm: TextureManager = Minecraft::getTextureManager(mc);
+        let jtm: JTextureManager = tm.cast::<JTextureManager>();
+        let mut i: i32 = 0i32;
+        while i < count {
+            let entry: KisekiCustomShaderEntry =
+                JArrayList::get(list, i).cast::<KisekiCustomShaderEntry>();
+            if entry.has_texture && !entry.prewarmed {
+                let _handle: JTextureHandle = JTextureManager::get_texture(jtm, entry.texture);
+                entry.prewarmed = true;
+            }
+            i = i + 1i32;
+        }
+    }
 
     /// Registers a custom textured/shader pass for `asset_id` and binds it in `mesh3d`.
     pub fn register_custom_pass(
@@ -673,12 +718,31 @@ impl KisekiRenderBridge {
         }
     }
 
+    /// Pre-compiles built-in GLSL pipelines and uploads static 3D meshes once on the first world
+    /// render frame so the player's first spell cast never hitches on GPU shader compilation.
+    pub fn warmup_in_pass(pass: RenderPass) {
+        if Self::PIPELINES_WARMED.get() {
+            return;
+        }
+        let device: GpuDevice = RenderSystem::getDevice();
+        Self::ensure_initialized(device);
+        let subpass: RenderPassLayout_Subpass = RenderPass::activeSubpass(pass);
+        let _c0: CompiledRenderPipeline =
+            RenderSystem::getCompiledPipeline(Self::MESH_CORE.get(), subpass);
+        let _c1: CompiledRenderPipeline =
+            RenderSystem::getCompiledPipeline(Self::MESH_SHELL.get(), subpass);
+        let _c2: CompiledRenderPipeline =
+            RenderSystem::getCompiledPipeline(Self::MESH_BLOOM.get(), subpass);
+        let _c3: CompiledRenderPipeline =
+            RenderSystem::getCompiledPipeline(Self::BILLBOARD.get(), subpass);
+        Self::PIPELINES_WARMED.set(true);
+    }
+
     pub fn render_into_pass(
         level_state: LevelRenderState,
         pass: RenderPass,
         mv_mat: Matrix4f,
     ) {
-        crate::common::resources::KisekiResourceLoader::ensure_client_assets_synced();
         let cam: CameraRenderState = LevelRenderState::cameraRenderState(level_state);
         let pos: McVec3 = CameraRenderState::pos(cam);
         let orient: Quaternionf = CameraRenderState::orientation(cam);
@@ -767,6 +831,10 @@ impl KisekiRenderBridge {
                     if pass_id >= 0i32 && pass_id < JArrayList::size(list) {
                         let entry: KisekiCustomShaderEntry =
                             JArrayList::get(list, pass_id).cast::<KisekiCustomShaderEntry>();
+                        if entry.has_texture && !entry.prewarmed {
+                            ci = ci + 1i32;
+                            continue;
+                        }
                         if !entry.built {
                             entry.pipeline = Self::build_custom_pipeline(entry, pass_id);
                             entry.built = true;

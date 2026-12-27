@@ -16,6 +16,8 @@ use mocha_jvm::{Array, JvmObject, JvmStatic, mocha_bind, mocha_class, mocha_clas
 pub trait JSystem {
     #[rename("identityHashCode")]
     fn identity_hash_code(obj: JvmObject) -> i32;
+    #[rename("currentTimeMillis")]
+    fn current_time_millis() -> i64;
 }
 
 #[mocha_bind("java/lang/String")]
@@ -141,12 +143,18 @@ pub struct KisekiResourceLoader;
 #[mocha_class_impl]
 impl KisekiResourceLoader {
     pub const LAST_RM_IDENTITY: JvmStatic<i32> = JvmStatic::new();
-    pub const LAST_CLIENT_RM_IDENTITY: JvmStatic<i32> = JvmStatic::new();
+    pub const LAST_CLIENT_SYNC_MS: JvmStatic<i64> = JvmStatic::new();
+    pub const LAST_CLIENT_FINGERPRINT: JvmStatic<i32> = JvmStatic::new();
     pub const SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
     pub const SELECTOR_INIT: JvmStatic<bool> = JvmStatic::new();
     pub const OBJ_SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
     pub const PNG_SELECTOR: JvmStatic<JResourceSelector> = JvmStatic::new();
     pub const ASSET_SELECTORS_INIT: JvmStatic<bool> = JvmStatic::new();
+
+    /// Marks client resource-pack assets dirty so the next render frame rescans `kiseki/assets/`.
+    pub fn invalidate_client_assets() {
+        Self::LAST_CLIENT_SYNC_MS.set(0i64);
+    }
 
     fn ensure_asset_selectors() {
         if !Self::ASSET_SELECTORS_INIT.get() {
@@ -158,22 +166,51 @@ impl KisekiResourceLoader {
         }
     }
 
-    /// Synchronizes File-as-Asset visual resources from `assets/<ns>/kiseki/assets/*.{obj,png}`
-    /// whenever the client `ResourceManager` changes (startup and `F3+T` resource reload).
+    /// Synchronizes File-as-Asset visual resources from `assets/<ns>/kiseki/assets/*.{obj,png}`.
+    ///
+    /// Note: `Minecraft.getResourceManager()` is a singleton `ReloadableResourceManager` whose
+    /// object identity never changes across `F3+T` or resource-pack toggles, so we fingerprint the
+    /// live `Resource` wrapper identities at most once every 1.5s (and immediately on world load /
+    /// `/reload`), only rebuilding pipelines when the resource set actually changed.
     pub fn ensure_client_assets_synced() {
-        let mc: Minecraft = Minecraft::getInstance();
-        let rm: ResourceManager = Minecraft::getResourceManager(mc);
-        let id_hash: i32 = JSystem::identity_hash_code(rm.cast::<JvmObject>());
-        if id_hash == Self::LAST_CLIENT_RM_IDENTITY.get() {
+        let now_ms: i64 = JSystem::current_time_millis();
+        let last_ms: i64 = Self::LAST_CLIENT_SYNC_MS.get();
+        if last_ms > 0i64 && (now_ms - last_ms) < 1500i64 {
             return;
         }
-        Self::LAST_CLIENT_RM_IDENTITY.set(id_hash);
+        Self::LAST_CLIENT_SYNC_MS.set(now_ms);
+
+        let mc: Minecraft = Minecraft::getInstance();
+        let rm: ResourceManager = Minecraft::getResourceManager(mc);
         Self::ensure_asset_selectors();
         let jrm: JResourceManager = rm.cast::<JResourceManager>();
 
-        // Pass 1: register `.obj` 3D meshes first so same-stem `.png` textures attach to them.
         let obj_map: JMap =
             JResourceManager::list_resources(jrm, "kiseki/assets", Self::OBJ_SELECTOR.get());
+        let png_map: JMap =
+            JResourceManager::list_resources(jrm, "kiseki/assets", Self::PNG_SELECTOR.get());
+
+        // Compute a lightweight fingerprint over the live `Resource` wrapper identities.
+        let mut fp: i32 = 17i32;
+        let obj_fp_iter: JIterator = JSet::iterator(JMap::entry_set(obj_map));
+        while JIterator::has_next(obj_fp_iter) {
+            let entry: JMapEntry = JIterator::next(obj_fp_iter).cast::<JMapEntry>();
+            let res_obj: JvmObject = JMapEntry::get_value(entry);
+            fp = fp * 31i32 + JSystem::identity_hash_code(res_obj);
+        }
+        let png_fp_iter: JIterator = JSet::iterator(JMap::entry_set(png_map));
+        while JIterator::has_next(png_fp_iter) {
+            let entry: JMapEntry = JIterator::next(png_fp_iter).cast::<JMapEntry>();
+            let res_obj: JvmObject = JMapEntry::get_value(entry);
+            fp = fp * 31i32 + JSystem::identity_hash_code(res_obj);
+        }
+        if fp == Self::LAST_CLIENT_FINGERPRINT.get() {
+            return;
+        }
+        Self::LAST_CLIENT_FINGERPRINT.set(fp);
+        crate::common::renderer::KisekiRenderBridge::clear_custom_passes();
+
+        // Pass 1: register `.obj` 3D meshes first so same-stem `.png` textures attach to them.
         let obj_iter: JIterator = JSet::iterator(JMap::entry_set(obj_map));
         while JIterator::has_next(obj_iter) {
             let entry: JMapEntry = JIterator::next(obj_iter).cast::<JMapEntry>();
@@ -187,8 +224,6 @@ impl KisekiResourceLoader {
         }
 
         // Pass 2: bind `.png` textures (attaching to matching `.obj` or defaulting to 3D Sphere).
-        let png_map: JMap =
-            JResourceManager::list_resources(jrm, "kiseki/assets", Self::PNG_SELECTOR.get());
         let png_iter: JIterator = JSet::iterator(JMap::entry_set(png_map));
         let vsh: Identifier = Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
         let fsh: Identifier = Identifier::fromNamespaceAndPath("kiseki", "core/kiseki_mesh_textured");
@@ -221,6 +256,7 @@ impl KisekiResourceLoader {
         let id_hash: i32 = JSystem::identity_hash_code(rm.cast::<JvmObject>());
         if id_hash != Self::LAST_RM_IDENTITY.get() {
             Self::LAST_RM_IDENTITY.set(id_hash);
+            Self::invalidate_client_assets();
             let _loaded: i32 = Self::reload_from_manager(rm);
         }
     }
@@ -230,6 +266,7 @@ impl KisekiResourceLoader {
         let rm: ResourceManager = MinecraftServer::getResourceManager(server);
         let id_hash: i32 = JSystem::identity_hash_code(rm.cast::<JvmObject>());
         Self::LAST_RM_IDENTITY.set(id_hash);
+        Self::invalidate_client_assets();
         Self::reload_from_manager(rm)
     }
 

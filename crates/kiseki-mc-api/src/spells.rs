@@ -30,7 +30,7 @@ pub const STUDIO_ATLAS_BINDINGS: &[(&str, f64)] = &[
 ];
 
 /// Built-in Minecraft entity tags sampled automatically by `kiseki-mc`.
-pub const MC_BUILTIN_TAGS: &[&str] = &["living", "player", "caster", "hostile"];
+pub const MC_BUILTIN_TAGS: &[&str] = &["caster", "target", "ally", "living", "player", "hostile"];
 
 /// Deterministically maps any `import asset { <symbol> }` name to a stable `atlas_id`:
 /// - Built-in Studio assets map to `0..=13`.

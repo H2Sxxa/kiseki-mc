@@ -149,6 +149,7 @@ struct ServerCast {
     visibility_range: f32,
     collidable: bool,
     caster_entity_id: i32,
+    target_entity_id: i32,
     history: Vec<CastControlOp>,
     subscribers: HashSet<PlayerId>,
     /// Deduplication table for `(local_unit_id, entity_id)` graze events.
@@ -376,6 +377,7 @@ impl ServerScheduler {
                 visibility_range: spec.visibility_range,
                 collidable: spec.collidable,
                 caster_entity_id: spec.caster_entity_id,
+                target_entity_id: -1,
                 history: Vec::new(),
                 subscribers: HashSet::new(),
                 grazed_pairs: HashSet::new(),
@@ -685,6 +687,27 @@ impl ServerScheduler {
         window: TimeInterval,
         friendly_fire: bool,
     ) -> Result<(Vec<CastEntityHit>, Vec<CastEntityHit>), BridgeError> {
+        self.query_entity_hits_and_grazes_with_allies(
+            dim_id,
+            core_entities,
+            graze_entities,
+            &[],
+            window,
+            friendly_fire,
+        )
+    }
+
+    /// Same as [`Self::query_entity_hits_and_grazes`], letting projectiles pass cleanly through
+    /// allied entities in `ally_pairs` (no hit, no despawn, no graze) when `friendly_fire == false`.
+    pub fn query_entity_hits_and_grazes_with_allies(
+        &mut self,
+        dim_id: DimensionId,
+        core_entities: &[EntityVolume],
+        graze_entities: &[EntityVolume],
+        ally_pairs: &[(i32, i32)],
+        window: TimeInterval,
+        friendly_fire: bool,
+    ) -> Result<(Vec<CastEntityHit>, Vec<CastEntityHit>), BridgeError> {
         if core_entities.is_empty() && graze_entities.is_empty() {
             return Ok((Vec::new(), Vec::new()));
         }
@@ -740,7 +763,11 @@ impl ServerScheduler {
                         .iter()
                         .filter(|&(idx, aabb)| {
                             let eid = list[*idx].entity_id;
-                            if !friendly_fire && caster_id >= 0 && eid == caster_id as u64 {
+                            if !friendly_fire
+                                && caster_id >= 0
+                                && (eid == caster_id as u64
+                                    || ally_pairs.contains(&(caster_id, eid as i32)))
+                            {
                                 return false;
                             }
                             match cast.world_bounds {
@@ -928,10 +955,32 @@ impl ServerScheduler {
         window: TimeInterval,
         friendly_fire: bool,
     ) -> Result<Vec<SimEvent>, BridgeError> {
-        let (hits, grazes) = self.query_entity_hits_and_grazes(
+        self.query_combat_events_with_allies(
             dim_id,
             core_entities,
             graze_entities,
+            &[],
+            window,
+            friendly_fire,
+        )
+    }
+
+    /// Same as [`Self::query_combat_events`], excluding allied entities in `ally_pairs` when
+    /// `friendly_fire == false` so projectiles pass cleanly through teammates and pets.
+    pub fn query_combat_events_with_allies(
+        &mut self,
+        dim_id: DimensionId,
+        core_entities: &[EntityVolume],
+        graze_entities: &[EntityVolume],
+        ally_pairs: &[(i32, i32)],
+        window: TimeInterval,
+        friendly_fire: bool,
+    ) -> Result<Vec<SimEvent>, BridgeError> {
+        let (hits, grazes) = self.query_entity_hits_and_grazes_with_allies(
+            dim_id,
+            core_entities,
+            graze_entities,
+            ally_pairs,
             window,
             friendly_fire,
         )?;
@@ -943,6 +992,21 @@ impl ServerScheduler {
         Ok(events)
     }
 
+    /// Returns distinct `caster_entity_id >= 0` values across active casts in `dim_id`.
+    pub fn active_caster_ids(&self, dim_id: DimensionId) -> Vec<i32> {
+        let Some(dim) = self.dimensions.get(&dim_id) else {
+            return Vec::new();
+        };
+        let mut ids: Vec<i32> = dim
+            .casts
+            .values()
+            .filter_map(|c| (c.caster_entity_id >= 0).then_some(c.caster_entity_id))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
     /// Evaluates all server-authoritative declarative triggers (`on time`, `homing`, `on enter/exit`,
     /// and `on wall_hit: reflect` against live voxel terrain) for dynamic casts in `dim_id` up to
     /// `window.end()`, returning compact [`SyncPacket::CastControl`] deltas to broadcast to clients.
@@ -950,6 +1014,19 @@ impl ServerScheduler {
         &mut self,
         dim_id: DimensionId,
         snapshots: &[EntitySnapshot],
+        window: TimeInterval,
+    ) -> Result<Vec<SyncPacket>, BridgeError> {
+        self.step_triggers_with_allies(dim_id, snapshots, &[], window)
+    }
+
+    /// Same as [`Self::step_triggers`], also injecting per-cast `ally` snapshots and excluding
+    /// allies from automatic `target` selection based on host `(caster_id, ally_id)` pairs
+    /// (e.g. Minecraft's `Entity.isAlliedTo(caster)`).
+    pub fn step_triggers_with_allies(
+        &mut self,
+        dim_id: DimensionId,
+        snapshots: &[EntitySnapshot],
+        ally_pairs: &[(i32, i32)],
         window: TimeInterval,
     ) -> Result<Vec<SyncPacket>, BridgeError> {
         let Some(dim) = self.dimensions.get_mut(&dim_id) else {
@@ -978,11 +1055,20 @@ impl ServerScheduler {
                     )
                 })
             });
-            if needs_entities && !snapshots.is_empty() {
-                for snap in snapshots {
+            if needs_entities {
+                let cast_snaps = build_cast_entity_snapshots(
+                    cast.origin,
+                    cast.yaw_rad,
+                    cast.pitch_rad,
+                    cast.caster_entity_id,
+                    cast.target_entity_id,
+                    snapshots,
+                    ally_pairs,
+                );
+                for snap in &cast_snaps {
                     let _ = world.record_entity_snapshot(local_end, snap.clone());
                 }
-                let wire_snaps: Vec<WireEntitySnapshot> = snapshots
+                let wire_snaps: Vec<WireEntitySnapshot> = cast_snaps
                     .iter()
                     .map(|s| WireEntitySnapshot {
                         id: s.id,
@@ -1331,6 +1417,92 @@ pub(crate) fn expand_bounds_for_anchor(
         .or(Some(s)),
         None => Some(s),
     };
+}
+
+/// Builds per-cast entity snapshots with unified `caster`, `ally`, and `target` semantics:
+/// - `caster`: matches `caster_entity_id`, falling back to `origin`.
+/// - `ally`: living entities matching `(caster_entity_id, entity_id)` in `ally_pairs`.
+/// - `target`: explicit `target_entity_id` -> all `living` entities excluding `caster` and `ally`
+///   (nearest chosen by `kiseki-core`) -> virtual target 12 blocks ahead along cast look direction.
+fn build_cast_entity_snapshots(
+    origin: Vec3,
+    yaw_rad: f32,
+    pitch_rad: f32,
+    caster_entity_id: i32,
+    target_entity_id: i32,
+    snapshots: &[EntitySnapshot],
+    ally_pairs: &[(i32, i32)],
+) -> Vec<EntitySnapshot> {
+    let mut out = Vec::with_capacity(snapshots.len() + 4);
+    out.extend_from_slice(snapshots);
+
+    let mut has_caster = false;
+    if caster_entity_id >= 0 {
+        let cid = caster_entity_id as u64;
+        if let Some(s) = snapshots.iter().find(|s| s.id == cid) {
+            out.push(
+                EntitySnapshot::new("caster", s.position, s.velocity).with_id_and_bits(cid, 0),
+            );
+            has_caster = true;
+        }
+    }
+    if !has_caster {
+        out.push(
+            EntitySnapshot::new("caster", origin, Vec3::ZERO)
+                .with_id_and_bits(u64::MAX - 1, 0),
+        );
+    }
+
+    let is_ally = |eid: u64| -> bool {
+        caster_entity_id >= 0 && ally_pairs.contains(&(caster_entity_id, eid as i32))
+    };
+    if caster_entity_id >= 0 {
+        let cid = caster_entity_id as u64;
+        for s in snapshots {
+            if s.tag == "living" && s.id != cid && is_ally(s.id) {
+                out.push(
+                    EntitySnapshot::new("ally", s.position, s.velocity).with_id_and_bits(s.id, 0),
+                );
+            }
+        }
+    }
+
+    let mut has_target = false;
+    if target_entity_id >= 0 {
+        let tid = target_entity_id as u64;
+        if let Some(s) = snapshots.iter().find(|s| s.id == tid) {
+            out.push(
+                EntitySnapshot::new("target", s.position, s.velocity).with_id_and_bits(tid, 0),
+            );
+            has_target = true;
+        }
+    }
+    if !has_target {
+        let caster_u64 = (caster_entity_id >= 0).then_some(caster_entity_id as u64);
+        for s in snapshots {
+            if s.tag == "living" && Some(s.id) != caster_u64 && !is_ally(s.id) {
+                out.push(
+                    EntitySnapshot::new("target", s.position, s.velocity).with_id_and_bits(s.id, 0),
+                );
+                has_target = true;
+            }
+        }
+    }
+    if !has_target {
+        let yaw = f64::from(yaw_rad);
+        let pitch = f64::from(pitch_rad);
+        let cp = pitch.cos();
+        let forward = Vec3::new(cp * yaw.cos(), pitch.sin(), cp * yaw.sin());
+        let fallback_pos = Vec3::new(
+            origin.x + forward.x * 12.0,
+            origin.y + forward.y * 12.0,
+            origin.z + forward.z * 12.0,
+        );
+        out.push(
+            EntitySnapshot::new("target", fallback_pos, Vec3::ZERO).with_id_and_bits(u64::MAX, 0),
+        );
+    }
+    out
 }
 
 #[inline]

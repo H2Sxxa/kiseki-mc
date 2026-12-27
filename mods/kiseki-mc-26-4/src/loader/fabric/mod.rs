@@ -146,6 +146,8 @@ impl KisekiFabricPayloadReceiver {
         raw_payload: CustomPacketPayload,
         _ctx: ClientPlayNetworking_Context,
     ) {
+        crate::common::resources::KisekiResourceLoader::ensure_client_assets_synced();
+        KisekiRenderBridge::prewarm_custom_textures();
         let payload: KisekiSyncPayload = raw_payload.cast::<KisekiSyncPayload>();
         let _rc: i32 =
             kiseki_mc_api::native_client_apply_sync_packet(payload.data.cast::<Vec::<u8>>());

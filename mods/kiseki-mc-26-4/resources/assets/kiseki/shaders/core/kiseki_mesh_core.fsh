@@ -10,6 +10,7 @@ layout(location = 2) in vec4 vertexColor;
 layout(location = 3) in float styleTag;
 layout(location = 4) in float sphericalVertexDistance;
 layout(location = 5) in float cylindricalVertexDistance;
+layout(location = 6) in vec3 localPos;
 
 layout(location = 0) out vec4 fragColor;
 
@@ -55,12 +56,33 @@ void main() {
     float facet_sheen = 0.96 + 0.04 * max(dot(n, normalize(vec3(0.35, 0.85, 0.40))), 0.0);
     vec3 core_rgb = mix(vec3(1.0), base_color, rim_tint * 0.36) * facet_sheen;
 
-    if (styleTag > 0.15 && styleTag < 0.38) {
+    if (styleTag > 0.04 && styleTag < 0.14) {
+        // Touhou Sakuya throwing knife (`knife`): vivid colored crossguard & ring handle,
+        // razor-bright pure silver-white steel blade.
+        if (localPos.z < -0.22) {
+            float ridge = 0.72 + 0.35 * ndotv;
+            core_rgb = mix(base_color * 1.15, vec3(1.0), 0.14 * ndotv) * ridge;
+        } else {
+            core_rgb = mix(vec3(1.0), base_color, rim_tint * 0.16) * facet_sheen;
+        }
+    } else if (styleTag > 0.15 && styleTag < 0.38) {
         // Luminous light orb (`orb_glow` / 光玉): softer pastel transition into outer aura.
         core_rgb = mix(vec3(1.0), base_color, pow(1.0 - ndotv, 1.55) * 0.54);
-    } else if (styleTag >= 0.38 && styleTag < 0.65) {
+    } else if (styleTag >= 0.38 && styleTag < 0.55) {
         // Amulet / Ofuda talisman card (`amulet`): bright paper center with colored rim accent.
         core_rgb = mix(vec3(1.0), base_color * 1.15, pow(1.0 - ndotv, 1.4) * 0.65);
+    } else if (styleTag >= 0.55 && styleTag < 0.65) {
+        // Touhou butterfly (`butterfly`): snow-white center orb + vivid colored inner ring + soft luminous wings.
+        float r = length(localPos.xz);
+        if (r < 0.28) {
+            core_rgb = vec3(1.0);
+        } else if (r < 0.48) {
+            float ring_t = smoothstep(0.28, 0.36, r);
+            core_rgb = mix(vec3(1.0), base_color * 1.15, ring_t);
+        } else {
+            float wing_edge = smoothstep(0.48, 0.92, r);
+            core_rgb = mix(base_color * 0.78, vec3(0.92, 0.94, 1.0), wing_edge * 0.55 + 0.18 * ndotv);
+        }
     } else if (styleTag >= 0.65) {
         // Volumetric 3D laser core: blinding white beam center.
         core_rgb = mix(vec3(1.0), base_color * 1.25, pow(1.0 - ndotv, 3.0) * 0.45);

@@ -170,7 +170,7 @@ pub fn native_config_reload() -> String {
     let t0 = Instant::now();
     let _ = kiseki_mc_api::reload_runtime_config();
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    format!("\u{00a7}a\u{2714} \u{00a7}fReloaded \u{00a7}bconfig/kiseki.toml \u{00a7}7({ms:.1}ms)")
+    format!("\u{00a7}a\u{2714} \u{00a7}fReloaded \u{00a7}bconfig/kiseki-{{server,client}}.toml \u{00a7}7({ms:.1}ms)")
 }
 
 #[mocha_native(class = "dev/kiseki/mc/neoforge/KisekiCommandNative")]

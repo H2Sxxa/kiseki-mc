@@ -65,7 +65,7 @@ pub fn stop_watch() -> bool {
 /// Starts (or restarts) the OS-native file watcher on `datapacks_dir` and `config/`.
 pub fn start_watch(datapacks_dir: &str) -> Result<String, String> {
     let dp_path = PathBuf::from(datapacks_dir);
-    let cfg_path = crate::config::default_config_path();
+    let cfg_path = crate::config::default_server_config_path();
     let cfg_dir = cfg_path
         .parent()
         .map(Path::to_path_buf)
@@ -94,7 +94,10 @@ pub fn start_watch(datapacks_dir: &str) -> Result<String, String> {
             let is_cfg = path
                 .file_name()
                 .and_then(|f| f.to_str())
-                .map(|f| f.eq_ignore_ascii_case("kiseki.toml"))
+                .map(|f| {
+                    f.eq_ignore_ascii_case("kiseki-server.toml")
+                        || f.eq_ignore_ascii_case("kiseki-client.toml")
+                })
                 .unwrap_or(false);
             if !is_dmk && !is_cfg {
                 continue;
@@ -111,8 +114,12 @@ pub fn start_watch(datapacks_dir: &str) -> Result<String, String> {
                 let t0 = Instant::now();
                 let _ = crate::reload_runtime_config();
                 let ms = t0.elapsed().as_secs_f64() * 1000.0;
+                let fname = path
+                    .file_name()
+                    .and_then(|f| f.to_str())
+                    .unwrap_or("kiseki-server.toml");
                 push_message(format!(
-                    "\u{00a7}b\u{21bb} \u{00a7}fAuto-reloaded \u{00a7}bconfig/kiseki.toml \u{00a7}7({ms:.1}ms)"
+                    "\u{00a7}b\u{21bb} \u{00a7}fAuto-reloaded \u{00a7}bconfig/{fname} \u{00a7}7({ms:.1}ms)"
                 ));
             } else if is_dmk {
                 handle_dmk_change(&path, &dp_watch_root);
@@ -130,7 +137,7 @@ pub fn start_watch(datapacks_dir: &str) -> Result<String, String> {
     }
     if cfg_dir.exists() {
         let _ = watcher.watch(&cfg_dir, RecursiveMode::NonRecursive);
-        watched_labels.push("config/kiseki.toml");
+        watched_labels.push("config/kiseki-{server,client}.toml");
     }
 
     let Ok(mut guard) = watcher_state().lock() else {

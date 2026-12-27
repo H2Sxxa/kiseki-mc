@@ -22,6 +22,7 @@ layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out float styleTag;
 layout(location = 4) out float sphericalVertexDistance;
 layout(location = 5) out float cylindricalVertexDistance;
+layout(location = 6) out vec3 localPos;
 
 mat3 build_flight_basis(vec3 dir, float spin) {
     float dlen = length(dir);
@@ -72,4 +73,5 @@ void main() {
     styleTag = style;
     sphericalVertexDistance = fog_spherical_distance(world_rel);
     cylindricalVertexDistance = fog_cylindrical_distance(world_rel);
+    localPos = LocalPos;
 }

@@ -22,7 +22,7 @@
   - Keep `if` expression branches to a single value expression (use `let mut x = ...; if cond { ... x = ...; }` for multi-statement branches).
 
 ## 3. Cross-Version Resource, CLI & Adapter Conventions
-- **Config**: `config/` only contains `config/kiseki.toml` (never `config/kiseki/spells/`).
+- **Config**: `config/` only contains `config/kiseki-server.toml` and `config/kiseki-client.toml` (never `config/kiseki/spells/`).
 - **Data & Resource Packs**:
   - `.dmk` patterns live in `data/<namespace>/kiseki/patterns/*.dmk` (reloaded on server start, `/reload`, `/kiseki reload`, or OS-native `/kiseki watch`).
   - `.obj` meshes, `.png` textures, and shaders live in `assets/<namespace>/...` referenced via MC resource identifiers.

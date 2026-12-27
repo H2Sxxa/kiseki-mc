@@ -112,7 +112,9 @@ impl KisekiNeoForgeEvents {
         priority: None,
         receiveCanceled: None,
     })]
-    pub fn on_level_load(_event: LevelEvent_Load) {}
+    pub fn on_level_load(_event: LevelEvent_Load) {
+        crate::common::resources::KisekiResourceLoader::invalidate_client_assets();
+    }
 
     #[annotate(SubscribeEvent {
         priority: None,
@@ -123,6 +125,9 @@ impl KisekiNeoForgeEvents {
         let lvl_obj: JvmObject = LevelEvent::getLevel(base).cast::<JvmObject>();
         if lvl_obj.is_instance::<ServerLevel>() {
             KisekiCombatTick::on_server_level_unload_direct(lvl_obj.cast::<Level>());
+        } else {
+            kiseki_mc_api::native_on_client_level_unload();
+            crate::common::renderer::native_reset_world_clock();
         }
     }
 
@@ -141,6 +146,9 @@ impl KisekiNeoForgeEvents {
             let level: ServerLevel = lvl_obj.cast::<ServerLevel>();
             let dim_id: i32 = KisekiCombatTick::on_server_level_tick_core(level, base_level);
             network::KisekiNetwork::broadcast_pending_packets(level, dim_id);
+        } else {
+            crate::common::resources::KisekiResourceLoader::ensure_client_assets_synced();
+            KisekiRenderBridge::prewarm_custom_textures();
         }
     }
 }
@@ -164,12 +172,13 @@ impl KisekiClientEvents {
     })]
     pub fn on_render_level(event: RenderLevelStageEvent_AfterTranslucentParticles) {
         if KisekiSharedState::enabled() {
+            let pass: RenderPass =
+                RenderLevelStageEvent_AfterTranslucentParticles::getRenderPass(event);
+            KisekiRenderBridge::warmup_in_pass(pass);
             if KisekiSharedState::client_active_casts() > 0 {
                 let base_ev: RenderLevelStageEvent = event.cast::<RenderLevelStageEvent>();
                 let level_state: LevelRenderState =
                     RenderLevelStageEvent::getLevelRenderState(base_ev);
-                let pass: RenderPass =
-                    RenderLevelStageEvent_AfterTranslucentParticles::getRenderPass(event);
                 let mv_fc: Matrix4fc = RenderLevelStageEvent::getModelViewMatrix(base_ev);
                 let mv_mat: Matrix4f = Matrix4f::new_2(mv_fc);
                 KisekiRenderBridge::render_into_pass(level_state, pass, mv_mat);

@@ -39,8 +39,10 @@ const MAX_RENDER_DISTANCE: f32 = 256.0;
 
 // Style tags passed in `InstMeta.z`:
 const STYLE_STANDARD: f32 = 0.0; // Classic THKaguya jewel Fresnel dual-shell
+const STYLE_KNIFE: f32 = 0.08; // Touhou Sakuya knife (colored hilt/crossguard + pure silver blade)
 const STYLE_ORB_GLOW: f32 = 0.25; // Soft luminous light orb (光玉・大玉)
 const STYLE_AMULET: f32 = 0.50; // Amulet / Ofuda talisman card (札弾)
+const STYLE_BUTTERFLY: f32 = 0.60; // Touhou butterfly (white core + colored ring + luminous wings)
 const STYLE_TELEGRAPH_LASER: f32 = 0.68; // Pulsing thin telegraph warning line (预告线)
 const STYLE_LASER: f32 = 0.80; // Active volumetric 3D laser capsule
 const STYLE_RAINBOW_LASER: f32 = 0.95; // Animated rainbow Master Spark capsule
@@ -63,10 +65,11 @@ pub enum MeshKind {
     Scale = 12,
     Kunai = 13,
     Oval = 14,
+    Quad = 15,
 }
 
 impl MeshKind {
-    pub const COUNT: usize = 15;
+    pub const COUNT: usize = 16;
 
     #[inline]
     pub const fn from_atlas(atlas_id: i16) -> Option<Self> {
@@ -184,12 +187,16 @@ pub fn register_custom_mesh_obj_at(
 
 /// Ensures `atlas_id` has a mesh entry (defaulting to a built-in [`MeshKind`] when no custom
 /// `.obj` was registered for it, e.g. for texture-only `*.png` resource-pack assets).
-pub fn bind_builtin_mesh_if_missing(atlas_id: i16, kind: MeshKind, directional: bool) {
-    if let Ok(mut lib) = mesh_library_lock().lock() {
+/// Returns `true` if the fallback mesh was inserted (i.e. no `.obj` was already bound).
+pub fn bind_builtin_mesh_if_missing(atlas_id: i16, kind: MeshKind, directional: bool) -> bool {
+    if let Ok(mut lib) = mesh_library_lock().lock()
+        && !lib.custom_atlas_map.contains_key(&atlas_id)
+    {
         lib.custom_atlas_map
-            .entry(atlas_id)
-            .or_insert((kind as usize, directional));
+            .insert(atlas_id, (kind as usize, directional));
+        return true;
     }
+    false
 }
 
 /// Parses a Wavefront `.obj` string (`v`, `vn`, `f` with triangles/quads/n-gons) and registers it
@@ -221,6 +228,13 @@ pub fn set_custom_pass(atlas_id: i16, pass_id: i32) {
         } else {
             lib.custom_pass_by_atlas.remove(&atlas_id);
         }
+    }
+}
+
+/// Clears all custom textured/shader pass bindings before a resource-pack reload.
+pub fn clear_custom_passes() {
+    if let Ok(mut lib) = mesh_library_lock().lock() {
+        lib.custom_pass_by_atlas.clear();
     }
 }
 
@@ -594,6 +608,8 @@ fn mesh_scales_and_style(atlas_id: i16) -> (f32, f32, f32) {
         1 => (0.58, 1.30, STYLE_ORB_GLOW),
         4 => (0.95, 1.15, STYLE_STANDARD),
         10 => (0.86, 1.06, STYLE_AMULET),
+        11 => (0.88, 1.08, STYLE_BUTTERFLY),
+        14 => (0.86, 1.02, STYLE_KNIFE),
         _ => (0.70, 1.12, STYLE_STANDARD),
     }
 }
@@ -667,6 +683,14 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
     });
     ranges[MeshKind::Oval as usize] = record_mesh(&mut indices, |idx| {
         push_oval_3d(&mut verts, idx, 20, 14);
+    });
+    ranges[MeshKind::Quad as usize] = record_mesh(&mut indices, |idx| {
+        let base = verts.len() as u32;
+        verts.push(StaticVert { pos: [-1.0, -1.0, 0.0], normal: [0.0, 0.0, 1.0] });
+        verts.push(StaticVert { pos: [1.0, -1.0, 0.0], normal: [0.0, 0.0, 1.0] });
+        verts.push(StaticVert { pos: [1.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0] });
+        verts.push(StaticVert { pos: [-1.0, 1.0, 0.0], normal: [0.0, 0.0, 1.0] });
+        idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     });
 
     let mut vertex_bytes = Vec::with_capacity(verts.len() * STATIC_VERTEX_BYTES);
@@ -1284,17 +1308,54 @@ fn push_diamond_prism(
     }
 }
 
-/// 3D Sakuya throwing knife (`knife`, atlas 14): tapered diamond blade + crossguard + handle facing `+Z`.
+/// 3D Touhou Sakuya throwing knife (`knife`, atlas 14): hollow ring pommel handle + prominent
+/// colored crossguard (`z < -0.22`) + long gleaming silver-white blade (`z >= -0.22`) facing `+Z`.
 fn push_knife_3d(verts: &mut Vec<StaticVert>, indices: &mut Vec<u32>) {
-    push_diamond_prism(verts, indices, -0.12, 0.24, 0.085, 0.78, 0.21, 0.07);
-    let mid = [[0.21, 0.0, 0.78], [0.0, 0.07, 0.78], [-0.21, 0.0, 0.78], [0.0, -0.07, 0.78]];
-    let tip = [0.0, 0.0, 1.48];
-    for i in 0..4 {
-        push_flat_tri(verts, indices, mid[i], mid[(i + 1) % 4], tip);
+    // Hollow octagonal ring handle / pommel in XZ plane (`z = -1.04..-0.44`)
+    let maj_segs: u32 = 12;
+    let min_segs: u32 = 6;
+    let maj_r = 0.25_f32;
+    let min_r = 0.085_f32;
+    let ring_center_z = -0.74_f32;
+    let base = verts.len() as u32;
+    for i in 0..=maj_segs {
+        let u = std::f32::consts::TAU * (i as f32 / maj_segs as f32);
+        let (su, cu) = u.sin_cos();
+        for j in 0..=min_segs {
+            let v = std::f32::consts::TAU * (j as f32 / min_segs as f32);
+            let (sv, cv) = v.sin_cos();
+            let rad = maj_r + min_r * cv;
+            let pos = [rad * cu, min_r * sv, ring_center_z + rad * su];
+            let normal = [cv * cu, sv, cv * su];
+            verts.push(StaticVert { pos, normal });
+        }
     }
-    push_box_offset(verts, indices, 0.0, 0.0, -0.18, 0.44, 0.13, 0.07);
-    push_box_offset(verts, indices, 0.0, 0.0, -0.60, 0.12, 0.095, 0.36);
-    push_box_offset(verts, indices, 0.0, 0.0, -1.00, 0.16, 0.12, 0.07);
+    let stride = min_segs + 1;
+    for i in 0..maj_segs {
+        for j in 0..min_segs {
+            let a = base + i * stride + j;
+            let b = a + stride;
+            let c = b + 1;
+            let d = a + 1;
+            indices.extend_from_slice(&[a, b, d, b, c, d]);
+        }
+    }
+
+    // Prominent Touhou crossguard (`z = -0.44..-0.24`, wide in X)
+    push_diamond_prism(verts, indices, -0.44, 0.52, 0.11, -0.24, 0.52, 0.11);
+
+    // Sleek silver-white blade (`z = -0.24..+1.75`): straight parallel edge -> crisp needle tip
+    push_diamond_prism(verts, indices, -0.24, 0.25, 0.06, 0.92, 0.24, 0.055);
+    let upper = [
+        [0.24, 0.0, 0.92],
+        [0.0, 0.055, 0.92],
+        [-0.24, 0.0, 0.92],
+        [0.0, -0.055, 0.92],
+    ];
+    let tip = [0.0, 0.0, 1.78];
+    for i in 0..4 {
+        push_flat_tri(verts, indices, upper[i], upper[(i + 1) % 4], tip);
+    }
 }
 
 /// 3D Touhou arrow bullet (`arrow`, atlas 15): sharp arrowhead + slender shaft + swept fletching facing `+Z`.

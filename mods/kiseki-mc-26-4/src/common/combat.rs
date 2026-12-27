@@ -312,6 +312,36 @@ impl KisekiCombatTick {
                 i = i + 1i32;
             }
 
+            // Sample vanilla MC `Entity.isAlliedTo(caster)` pairs (teams, tamed pets, factions)
+            // so `ally` matches teammates/pets and `target` excludes them automatically.
+            let caster_count: i32 = kiseki_mc_api::native_active_caster_count(dim_id);
+            let mut ci: i32 = 0i32;
+            while ci < caster_count {
+                let caster_id: i32 = kiseki_mc_api::native_active_caster_id(ci);
+                if caster_id >= 0i32 {
+                    let caster_ent: Entity = ServerLevel::getEntity(level, caster_id);
+                    let caster_obj: JvmObject = caster_ent.cast::<JvmObject>();
+                    if caster_obj.is_instance::<Entity>() {
+                        let mut ei: i32 = 0i32;
+                        while ei < count {
+                            let obj: JvmObject = JUtilList::get(list, ei);
+                            if obj.is_instance::<LivingEntity>() {
+                                let ent: Entity = obj.cast::<Entity>();
+                                let eid: i32 = Entity::getId(ent);
+                                if eid != caster_id
+                                    && Entity::isAlive(ent)
+                                    && Entity::isAlliedTo(ent, caster_ent)
+                                {
+                                    kiseki_mc_api::native_push_ally_pair(caster_id, eid);
+                                }
+                            }
+                            ei = ei + 1i32;
+                        }
+                    }
+                }
+                ci = ci + 1i32;
+            }
+
             let _queued: i32 = kiseki_mc_api::native_run_combat_queries(dim_id);
         }
 

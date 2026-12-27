@@ -36,6 +36,8 @@ static CAST_PATTERN_NAMES: OnceLock<Mutex<HashMap<i64, String>>> = OnceLock::new
 static PATTERN_DAMAGES: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
 static EXTRA_HOST_BINDINGS: OnceLock<Mutex<Vec<(BindingKind, String, f64)>>> = OnceLock::new();
 static EXTRA_TAG_SNAPSHOTS: OnceLock<Mutex<Vec<EntitySnapshot>>> = OnceLock::new();
+static ALLY_PAIRS: OnceLock<Mutex<Vec<(i32, i32)>>> = OnceLock::new();
+static ACTIVE_CASTERS_SCRATCH: OnceLock<Mutex<Vec<i32>>> = OnceLock::new();
 static ANCHOR_SLOTS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
 
 fn anchor_slots() -> &'static Mutex<HashMap<String, u32>> {
@@ -56,6 +58,14 @@ fn extra_host_bindings() -> &'static Mutex<Vec<(BindingKind, String, f64)>> {
 
 pub(crate) fn extra_tag_snapshots() -> &'static Mutex<Vec<EntitySnapshot>> {
     EXTRA_TAG_SNAPSHOTS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn ally_pairs() -> &'static Mutex<Vec<(i32, i32)>> {
+    ALLY_PAIRS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn active_casters_scratch() -> &'static Mutex<Vec<i32>> {
+    ACTIVE_CASTERS_SCRATCH.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 fn effective_host_bindings() -> kiseki_mc_core::HostBindings {
@@ -142,36 +152,52 @@ fn combat_scratch() -> &'static Mutex<CombatTickScratch> {
     COMBAT_SCRATCH.get_or_init(|| Mutex::new(CombatTickScratch::default()))
 }
 
-/// Returns the current runtime configuration loaded from `config/kiseki.toml`.
+/// Returns the current split runtime configuration (`config/kiseki-server.toml` & `config/kiseki-client.toml`).
 pub fn mod_config() -> config::KisekiModConfig {
     MOD_CONFIG
-        .get_or_init(|| Mutex::new(config::load_or_create_config(&config::default_config_path())))
+        .get_or_init(|| {
+            Mutex::new(config::load_or_create_split_config(
+                &config::default_server_config_path(),
+                &config::default_client_config_path(),
+            ))
+        })
         .lock()
         .map(|g| *g)
         .unwrap_or_default()
 }
 
-/// Reloads `config/kiseki.toml` from disk and applies live settings immediately.
+/// Reloads `config/kiseki-server.toml` and `config/kiseki-client.toml` from disk and applies live settings.
 pub fn reload_runtime_config() -> config::KisekiModConfig {
-    let loaded = config::load_or_create_config(&config::default_config_path());
-    if let Ok(mut g) = MOD_CONFIG
-        .get_or_init(|| Mutex::new(loaded))
-        .lock()
-    {
+    let loaded = config::load_or_create_split_config(
+        &config::default_server_config_path(),
+        &config::default_client_config_path(),
+    );
+    if let Ok(mut g) = MOD_CONFIG.get_or_init(|| Mutex::new(loaded)).lock() {
         *g = loaded;
     }
-    KisekiSharedState::set_enabled(loaded.enabled);
+    KisekiSharedState::set_enabled(loaded.server.enabled);
     loaded
 }
 
-/// Validates, updates, applies, and persists a single key in `config/kiseki.toml`.
+/// Validates, updates, applies, and persists a single key in its owning split config file.
 pub fn set_runtime_config_key(key: &str, value: &str) -> Result<String, String> {
-    let lock = MOD_CONFIG
-        .get_or_init(|| Mutex::new(config::load_or_create_config(&config::default_config_path())));
+    let lock = MOD_CONFIG.get_or_init(|| {
+        Mutex::new(config::load_or_create_split_config(
+            &config::default_server_config_path(),
+            &config::default_client_config_path(),
+        ))
+    });
     let mut cfg = lock.lock().map_err(|_| "config lock poisoned".to_string())?;
-    let normalized = config::set_config_key(&mut cfg, key, value)?;
-    config::save_config(&config::default_config_path(), *cfg)?;
-    KisekiSharedState::set_enabled(cfg.enabled);
+    let (scope, normalized) = config::set_config_key(&mut cfg, key, value)?;
+    match scope {
+        config::ConfigScope::Server => {
+            config::save_server_config(&config::default_server_config_path(), cfg.server)?;
+        }
+        config::ConfigScope::Client => {
+            config::save_client_config(&config::default_client_config_path(), cfg.client)?;
+        }
+    }
+    KisekiSharedState::set_enabled(cfg.server.enabled);
     Ok(normalized)
 }
 
@@ -244,7 +270,7 @@ fn server_scheduler() -> Option<&'static Mutex<ServerScheduler>> {
     if let Some(s) = SERVER.get() {
         return Some(s);
     }
-    let cfg = config::load_or_create_config(&config::default_config_path());
+    let cfg = mod_config();
     let server_cfg = cfg.to_server_config()?;
     let mut server = ServerScheduler::new(server_cfg);
     server.set_host_bindings(spells::studio_host_bindings());
@@ -254,7 +280,7 @@ fn server_scheduler() -> Option<&'static Mutex<ServerScheduler>> {
 
 fn client_scheduler() -> &'static Mutex<ClientScheduler> {
     CLIENT.get_or_init(|| {
-        let cfg = config::load_or_create_config(&config::default_config_path());
+        let cfg = mod_config();
         let mut client = ClientScheduler::new(cfg.to_client_budget());
         client.set_host_bindings(spells::studio_host_bindings());
         Mutex::new(client)
@@ -280,7 +306,7 @@ pub struct KisekiSharedState {
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_on_loader_init(ctx: &mut NativeContext, loader_name: String) {
     let mc_ver = version::init_detected_version(ctx);
-    let cfg = config::load_or_create_config(&config::default_config_path());
+    let cfg = mod_config();
 
     if let Some(lock) = server_scheduler()
         && let Ok(mut server) = lock.lock()
@@ -294,14 +320,14 @@ pub fn native_on_loader_init(ctx: &mut NativeContext, loader_name: String) {
     let _ = register_named_dmk_spell(demo::DEMO_SPELL_NAME, demo::DEMO_SPELL_DMK);
     let _ = register_named_dmk_spell("demo", demo::DEMO_SPELL_DMK);
 
-    KisekiSharedState::set_enabled(cfg.enabled);
+    KisekiSharedState::set_enabled(cfg.server.enabled);
 
     eprintln!(
         "[kiseki-mc] initialized on {loader_name} (mc={}, supported_26_4+={}, enabled={}, max_gpu_segments={})",
         mc_ver.raw,
         mc_ver.is_supported_26_4_plus(),
-        cfg.enabled,
-        cfg.max_gpu_segments,
+        cfg.server.enabled,
+        cfg.client.max_gpu_segments,
     );
 }
 
@@ -508,15 +534,25 @@ pub fn native_register_resource_pack_obj(path: String, bytes: Vec<u8>) -> i32 {
 }
 
 /// Prepares the deterministic `asset_id` slot for a File-as-Asset `.png` texture from
-/// `assets/<ns>/kiseki/assets/<stem>.png` (defaulting to a 3D Sphere mesh when no matching `.obj`
-/// was loaded), returning the bound `asset_id` (`-1` if path is invalid).
+/// `assets/<ns>/kiseki/assets/<stem>.png` (attaching to a matching `.obj` if present, or
+/// defaulting to a camera-facing textured billboard quad), returning the bound `asset_id`.
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_bind_resource_pack_texture_slot(path: String) -> i32 {
     let Some(stem) = resource_pack_asset_stem(&path, ".png") else {
         return -1;
     };
     let atlas_id = spells::deterministic_asset_id(stem);
-    mesh3d::bind_builtin_mesh_if_missing(atlas_id, mesh3d::MeshKind::Sphere, false);
+    if mesh3d::bind_builtin_mesh_if_missing(atlas_id, mesh3d::MeshKind::Quad, false) {
+        mesh3d::set_custom_material(
+            atlas_id,
+            mesh3d::CustomMaterialSpec {
+                core_scale: 1.0,
+                shell_scale: 1.0,
+                style: 2.0,
+                spin_rate: 0.0,
+            },
+        );
+    }
     native_bind_host_symbol(0, stem.to_string(), f64::from(atlas_id));
     i32::from(atlas_id)
 }
@@ -826,7 +862,7 @@ pub fn native_push_combat_entity(
     let center = Vec3::new(x, y + f64::from(bb_height) * 0.55, z);
     let vel = Vec3::new(vx * 20.0, vy * 20.0, vz * 20.0);
     let core_r = if is_player {
-        cfg.player_hitbox_radius
+        cfg.server.player_hitbox_radius
     } else {
         (f64::from(bb_width.max(bb_height)) * 0.45).clamp(0.25, 4.0)
     };
@@ -852,7 +888,7 @@ pub fn native_push_combat_entity(
             velocity: vel,
             shape: AnalyticSolid::Sphere {
                 center: Vec3::ZERO,
-                radius: cfg.player_graze_radius,
+                radius: cfg.server.player_graze_radius,
             },
         });
     }
@@ -898,7 +934,13 @@ pub fn native_run_combat_queries(dim_id: i32) -> i32 {
         snapshots.extend(extra.iter().cloned());
     }
 
-    match server.step_triggers(dim, &snapshots, window) {
+    let allies: Vec<(i32, i32)> = ally_pairs()
+        .lock()
+        .ok()
+        .map(|v| v.clone())
+        .unwrap_or_default();
+
+    match server.step_triggers_with_allies(dim, &snapshots, &allies, window) {
         Ok(trigger_packets) => {
             for pkt in &trigger_packets {
                 enqueue_outbound_sync_packet(dim, pkt);
@@ -909,12 +951,13 @@ pub fn native_run_combat_queries(dim_id: i32) -> i32 {
         }
     }
 
-    match server.query_combat_events(
+    match server.query_combat_events_with_allies(
         dim,
         &scratch.core_entities,
         &scratch.graze_entities,
+        &allies,
         window,
-        cfg.friendly_fire,
+        cfg.server.friendly_fire,
     ) {
         Ok(mut combat_events) => {
             scratch.events.append(&mut combat_events);
@@ -1054,6 +1097,19 @@ pub fn native_set_mesh_custom_pass(asset_id: i32, pass_id: i32) {
     mesh3d::set_custom_pass(asset_id as i16, pass_id);
 }
 
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_clear_mesh_custom_passes() {
+    mesh3d::clear_custom_passes();
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_on_client_level_unload() {
+    if let Ok(mut client) = client_scheduler().lock() {
+        client.clear_all_casts();
+    }
+    KisekiSharedState::set_client_active_casts(0);
+}
+
 /// Registers custom visual material overrides for an `assetId` (and optionally binds a material symbol).
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_register_mesh_material(
@@ -1099,6 +1155,10 @@ pub fn native_unload_dimension(dim_id: i32) {
     {
         server.unload_dimension(DimensionId(raw));
     }
+    if let Ok(mut client) = client_scheduler().lock() {
+        client.clear_all_casts();
+    }
+    KisekiSharedState::set_client_active_casts(0);
 }
 
 /// Unified event kind tags for `native_event_kind(i)`:
@@ -1373,6 +1433,39 @@ pub fn native_clear_tag_snapshots() {
     if let Ok(mut snaps) = extra_tag_snapshots().lock() {
         snaps.clear();
     }
+    if let Ok(mut pairs) = ally_pairs().lock() {
+        pairs.clear();
+    }
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_active_caster_count(dim_id: i32) -> i32 {
+    let dim = DimensionId(dim_id.max(0) as u32);
+    let ids = server_scheduler()
+        .and_then(|lock| lock.lock().ok())
+        .map(|server| server.active_caster_ids(dim))
+        .unwrap_or_default();
+    let count = ids.len() as i32;
+    if let Ok(mut scratch) = active_casters_scratch().lock() {
+        *scratch = ids;
+    }
+    count
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_active_caster_id(idx: i32) -> i32 {
+    active_casters_scratch()
+        .lock()
+        .ok()
+        .and_then(|s| s.get(idx as usize).copied())
+        .unwrap_or(-1)
+}
+
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_push_ally_pair(caster_id: i32, ally_id: i32) {
+    if let Ok(mut pairs) = ally_pairs().lock() {
+        pairs.push((caster_id, ally_id));
+    }
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
@@ -1414,7 +1507,7 @@ pub fn native_pattern_hit_damage(cast_id: i64) -> f32 {
             let pname = names.get(&cast_id)?;
             pattern_damages().lock().ok()?.get(pname).copied()
         });
-    custom.unwrap_or_else(|| mod_config().default_hit_damage)
+    custom.unwrap_or_else(|| mod_config().server.default_hit_damage)
 }
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
@@ -1442,7 +1535,7 @@ pub fn native_cast_pattern_id(
 
 #[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
 pub fn native_default_hit_damage() -> f32 {
-    mod_config().default_hit_damage
+    mod_config().server.default_hit_damage
 }
 
 /// Despawns a single bullet unit in `dim_id` on both server and client (`KillUnitsBatch`).

@@ -624,10 +624,11 @@ impl ClientScheduler {
         Ok(merged.instances.len())
     }
 
-    /// Clears all subscribed casts and resets GPU segment accounting (e.g. on dimension switch).
+    /// Clears all subscribed casts and resets GPU segment accounting and clock sync.
     pub fn clear_all_casts(&mut self) {
         self.casts.clear();
         self.gpu_segments_used = 0;
+        self.clock = ClientClockSync::minecraft_standard();
     }
 
     /// Returns the number of currently subscribed client casts.
