@@ -151,8 +151,8 @@ cd mods/kiseki-mc-26-4
 ../../../mocha/target/release/mocha pack --release
 ```
 
-> **平台说明**：当前发布的通用 JAR 内置 `windows-x86_64` 原生库（Linux 与 macOS 构建计划支持中）。
+> **平台说明**：发布的通用 JAR 内置 `windows-x86_64`、`linux-x86_64`、`linux-aarch64`、`macos-aarch64`、`macos-x86_64` 多平台原生库。
 
 ## 开源协议
 
-采用 **MIT** 或 **Apache-2.0** 双许可协议。
+采用 **AGPL-3.0-or-later** 许可协议。

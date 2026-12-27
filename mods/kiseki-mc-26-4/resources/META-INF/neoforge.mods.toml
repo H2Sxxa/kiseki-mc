@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[1,)"
-license="MIT OR Apache-2.0"
+license="AGPL-3.0-or-later"
 
 [[mods]]
 modId="kiseki"

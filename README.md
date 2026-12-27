@@ -151,8 +151,8 @@ cd mods/kiseki-mc-26-4
 ../../../mocha/target/release/mocha pack --release
 ```
 
-> **Platform Note**: Release JARs currently bundle the compiled Rust native library for `windows-x86_64` (Linux and macOS builds planned).
+> **Platform Note**: Release JARs bundle compiled Rust native libraries for `windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and `macos-x86_64`.
 
 ## License
 
-Dual-licensed under **MIT** or **Apache-2.0**.
+Licensed under **AGPL-3.0-or-later**.
