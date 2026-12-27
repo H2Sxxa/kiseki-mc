@@ -50,9 +50,9 @@ impl ClientClockSync {
         }
     }
 
-    /// Standard Minecraft client synchronizer (`150ms` snap threshold, `0.15` PLL gain).
+    /// Standard Minecraft client synchronizer (`350ms` snap threshold, gentle `2.0/s` dt-scaled PLL).
     pub const fn minecraft_standard() -> Self {
-        Self::new(0.15, 0.15)
+        Self::new(0.35, 2.0)
     }
 
     /// Ingests an authoritative server timestamp from a `ClockSync` packet.
@@ -69,8 +69,8 @@ impl ClientClockSync {
         }
     }
 
-    /// Advances the local continuous clock by frame delta `dt_secs` and smoothly pulls
-    /// toward the latest server anchor.
+    /// Advances the local continuous clock by frame delta `dt_secs` with a 60ms deadband
+    /// (eliminating 20 Hz server-tick jitter) and frame-rate-independent exponential PLL pull.
     pub fn advance_frame(&mut self, dt_secs: f64) -> SimTime {
         if !dt_secs.is_finite() || dt_secs <= 0.0 {
             return self.synced_time;
@@ -78,10 +78,15 @@ impl ClientClockSync {
         self.target_time += dt_secs;
         let predicted = self.synced_time + dt_secs;
         let error = self.target_time - predicted;
+        const DEADBAND_SECS: f64 = 0.06;
         if error.abs() >= self.hard_snap_threshold_secs {
             self.synced_time = self.target_time;
+        } else if error.abs() <= DEADBAND_SECS {
+            self.synced_time = predicted;
         } else {
-            self.synced_time = predicted + error * self.pll_gain;
+            let excess = error - error.signum() * DEADBAND_SECS;
+            let alpha = 1.0 - (-self.pll_gain * dt_secs).exp();
+            self.synced_time = predicted + excess * alpha;
         }
         self.synced_time
     }

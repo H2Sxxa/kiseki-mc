@@ -62,40 +62,51 @@ pub trait JTextureManager {
     fn get_texture(&self, id: Identifier) -> JTextureHandle;
 }
 
-static LAST_WORLD_TIME_SECS: Mutex<Option<f64>> = Mutex::new(None);
+struct WorldClockState {
+    last_instant: std::time::Instant,
+    last_mc_time: f64,
+    last_mc_change: std::time::Instant,
+}
+
+static WORLD_CLOCK: Mutex<Option<WorldClockState>> = Mutex::new(None);
 static FRAME_SCRATCH: OnceLock<Mutex<FramePackerScratch>> = OnceLock::new();
 
-/// Computes elapsed Minecraft world time in seconds from `LevelRenderState.gameTime`
-/// and `LevelRenderState.worldPartialTicks`.
-///
-/// Automatically freezes (`0.0`) when single-player is paused (ESC) or under `/tick freeze`,
-/// and scales cleanly with `/tick rate`.
+/// Computes high-precision elapsed frame time using `Instant::now()` (sub-microsecond precision,
+/// avoiding Minecraft `DeltaTracker`'s 1ms integer quantization and 20 Hz partial-tick wrap
+/// freezes), while automatically freezing (`0.0`) when single-player is paused (ESC) or under
+/// `/tick freeze`.
 fn take_world_dt_secs(game_time: i64, world_partial_ticks: f32) -> f64 {
-    let curr = kiseki_mc_api::mc_tick_to_sim_time(game_time, world_partial_ticks);
-    let Ok(mut guard) = LAST_WORLD_TIME_SECS.lock() else {
+    let now = std::time::Instant::now();
+    let curr_mc = kiseki_mc_api::mc_tick_to_sim_time(game_time, world_partial_ticks);
+    let Ok(mut guard) = WORLD_CLOCK.lock() else {
         return 0.0;
     };
-    let dt = match *guard {
-        Some(prev) => {
-            let raw_dt = curr - prev;
-            if !raw_dt.is_finite() || raw_dt < -0.1 || raw_dt > 0.25 {
-                // World switch, rejoin, or discontinuous jump: re-anchor without advancing.
-                *guard = Some(curr);
+    match guard.as_mut() {
+        Some(st) => {
+            let wall_dt = now.duration_since(st.last_instant).as_secs_f64();
+            st.last_instant = now;
+            if (curr_mc - st.last_mc_time).abs() > 1e-6 {
+                st.last_mc_time = curr_mc;
+                st.last_mc_change = now;
+            }
+            // If Minecraft's world clock has not moved for > 80ms, the game is paused (ESC / `/tick freeze`).
+            if now.duration_since(st.last_mc_change).as_secs_f64() > 0.08 {
                 0.0
-            } else if raw_dt <= 0.0 {
-                // Paused (ESC / `/tick freeze`) or 1-frame partialTick wrap: freeze cleanly.
-                0.0
+            } else if wall_dt.is_finite() && wall_dt > 0.0 {
+                wall_dt.min(0.1)
             } else {
-                *guard = Some(curr);
-                raw_dt.min(0.1)
+                0.0
             }
         }
         None => {
-            *guard = Some(curr);
+            *guard = Some(WorldClockState {
+                last_instant: now,
+                last_mc_time: curr_mc,
+                last_mc_change: now,
+            });
             0.0
         }
-    };
-    dt
+    }
 }
 
 // ---------------------------------------------------------------------------
