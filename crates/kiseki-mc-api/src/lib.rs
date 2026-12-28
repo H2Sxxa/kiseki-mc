@@ -224,7 +224,7 @@ pub fn format_cli_overview() -> String {
             .join("\u{00a7}8, ")
     };
     format!(
-        "\u{00a7}b\u{2726} kiseki \u{00a7}7v0.1.0 (MC {ver}) \u{00a7}8\u{2502} \u{00a7}7watch {watch_badge}\n\
+        "\u{00a7}b\u{2726} kiseki \u{00a7}7v0.2.0 (MC {ver}) \u{00a7}8\u{2502} \u{00a7}7watch {watch_badge}\n\
          \u{00a7}7  active \u{00a7}f{casts} cast(s) \u{00a7}8\u{00b7} \u{00a7}e{gpu_segs} \u{00a7}7gpu segs\n\
          \u{00a7}7  patterns ({}): {names}",
         list.len()

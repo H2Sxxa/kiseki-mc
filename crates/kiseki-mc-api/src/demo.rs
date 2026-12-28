@@ -5,7 +5,9 @@ pub const DEMO_SPELL_NAME: &str = "kiseki:demo";
 
 /// Built-in 3D glowing danmaku showcase spell card using Studio's procedural Touhou SDF assets.
 pub const DEMO_SPELL_DMK: &str = r#"
-import asset { orb_glow, star_5, diamond }
+extern {
+    asset { orb_glow, star_5, diamond }
+}
 
 shot cyan_helix {
     trajectory: arc(center: (0.0, 0.5, 0.0), radius: 3.5, angle: 0.0, omega: 95.0, vy: 0.45)
@@ -46,11 +48,11 @@ emitter solar_crown {
     repeat 40 ring(radius: 0.6, phase: 0.0, tilt: -22.0, group: 1, mask: 2): gold_diamond
 }
 
-pattern kiseki_mc_demo {
+main {
     phase opening {
-        emit helix_ring(at: 0.0, repeat: 4, every: 1.4, phase_step: 15.0)
-        emit sakura_stars(at: 0.25, repeat: 6, every: 0.85, phase_step: 11.25)
-        emit solar_crown(at: 0.6, repeat: 5, every: 1.1, phase_step: 18.0)
+        emit(helix_ring, at: 0.0, repeat: 4, every: 1.4, phase_step: 15.0)
+        emit(sakura_stars, at: 0.25, repeat: 6, every: 0.85, phase_step: 11.25)
+        emit(solar_crown, at: 0.6, repeat: 5, every: 1.1, phase_step: 18.0)
     }
 }
 "#;

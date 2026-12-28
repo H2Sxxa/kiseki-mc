@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "kiseki",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Kiseki Danmaku Engine",
   "description": "High-performance 3D analytical danmaku library mod powered by the Rust Kiseki kernel and RenderPearl hardware instancing.",
   "authors": ["H2Sxxa"],

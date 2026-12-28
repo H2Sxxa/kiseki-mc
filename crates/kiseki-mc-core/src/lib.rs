@@ -51,8 +51,8 @@ mod tests {
             repeat 1 ring(radius: 0.0, phase: 0.0, group: 1, mask: 2): linear_orb
         }
 
-        pattern test_beam {
-            emit single_beam(at: 0.0)
+        main {
+            emit(single_beam, at: 0.0)
         }
     "#;
 
@@ -193,13 +193,15 @@ mod tests {
                 lifetime: 4.0
                 color: rgb(255, 200, 80)
                 emissive: 2.0
+            }
+            behavior sharp_turn {
                 on time(0.2) {
                     turn(yaw: 90.0)
-                    set_speed: 12.0
+                    speed(12.0)
                 }
             }
-            pattern turn_test {
-                emit bouncy(at: 0.0)
+            main {
+                emit(bouncy with sharp_turn, at: 0.0)
             }
         "#;
 
@@ -282,19 +284,17 @@ mod tests {
     #[test]
     fn import_param_and_auto_seed_specialize_per_cast() -> Result<(), BridgeError> {
         let dmk = r#"
-import param { seed = 0.0, rank = 1.0 }
-
-shot dart {
-    trajectory: linear(8.0 * rank)
+shot dart(r) {
+    trajectory: linear(8.0 * r)
     sdf: sphere(0.2)
     lifetime: 2.0
     color: rgb(255, 180, 90)
 }
 
-pattern seeded_burst {
+main(seed = 0.0, rank = 1.0) {
     for i in 0..4 {
         let x = hash(i + seed * 31.0, 0) * 5.0
-        emit dart(at: 0.0, origin: (x, 1.0, 0.0))
+        emit(dart(rank), at: 0.0, origin: (x, 1.0, 0.0))
     }
 }
 "#;

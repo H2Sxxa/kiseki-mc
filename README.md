@@ -23,7 +23,7 @@ Instead of spawning Minecraft `Entity` objects and integrating positions per tic
 ## Capabilities
 
 - **19 Built-in 3D Meshes & Beams**: `orb`, `orb_glow`, `star_5`, `diamond`, `energy_ring`, `sparkle_4`, `beam_rainbow`, `beam_laser`, `beam_solid`, `rice`, `amulet`, `butterfly`, `heart`, `crescent`, `knife`, `arrow`, `scale`, `kunai`, `oval`. Directional meshes align to their 3D flight tangent and support per-shot `spin`.
-- **File-as-Asset Resource Packs**: Drop custom assets into `assets/<namespace>/kiseki/assets/` and reference their stem via `import asset { <name> }`:
+- **File-as-Asset Resource Packs**: Drop custom assets into `assets/<namespace>/kiseki/assets/` and reference their stem via `extern { asset { <name> } }`:
   - `<name>.png` — camera-facing textured billboard sprite
   - `<name>.quad.png` — 3D world-oriented plane (e.g. spinning magic circles, seals)
   - `<name>.sphere.png` — 3D UV-mapped textured sphere (e.g. planets, fake moon)

@@ -23,7 +23,7 @@ Kiseki MC 不为每颗弹幕创建 Minecraft `Entity` 或逐 tick 积分位置�
 ## 功能特性
 
 - **19 种内置 3D 网格与光束**：`orb`、`orb_glow`、`star_5`、`diamond`、`energy_ring`、`sparkle_4`、`beam_rainbow`、`beam_laser`、`beam_solid`、`rice`、`amulet`、`butterfly`、`heart`、`crescent`、`knife`、`arrow`、`scale`、`kunai`、`oval`。方向性弹幕自动沿 3D 飞行切线对齐，并支持逐 `shot` 配置 `spin` 自旋。
-- **File-as-Asset 资源包扩展**：将贴图或模型放入 `assets/<namespace>/kiseki/assets/`，即可在 `.dmk` 中直接通过 `import asset { <name> }` 引用，无需写 Java 代码：
+- **File-as-Asset 资源包扩展**：将贴图或模型放入 `assets/<namespace>/kiseki/assets/`，即可在 `.dmk` 中直接通过 `extern { asset { <name> } }` 引用，无需写 Java 代码：
   - `<name>.png` — 朝向相机的贴图 Billboard 精灵
   - `<name>.quad.png` — 3D 世界朝向平面（如旋转魔法阵、法印）
   - `<name>.sphere.png` — 3D UV 贴图球体（如行星、伪月）
