@@ -44,18 +44,9 @@ behavior trail_boost(delay, factor) {
 
 behavior big_star_shed(sub) {
     on time(0.05) { omega(40.0) }
-    on time(0.30) { burst(sub) }
-    on time(0.60) { burst(sub) }
-    on time(0.90) { burst(sub) }
-    on time(1.20) { burst(sub) }
-    on time(1.50) { burst(sub) }
-    on time(1.80) { burst(sub) }
-    on time(2.10) { burst(sub) }
-    on time(2.40) { burst(sub) }
-    on time(2.70) { burst(sub) }
-    on time(3.00) { burst(sub) }
-    on time(3.30) { burst(sub) }
-    on time(3.60) { burst(sub) }
+    for k in 1..13 {
+        on time(k * 0.30) { burst(sub) }
+    }
 }
 
 emitter stardust_trail {

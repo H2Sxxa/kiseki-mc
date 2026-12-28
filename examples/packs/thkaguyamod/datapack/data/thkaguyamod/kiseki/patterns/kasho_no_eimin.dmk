@@ -41,25 +41,17 @@ emitter butterfly_ring(hue, step_deg) {
 main(seed = 0.0) {
     phase butterfly_waltz {
         // 15 waves every 0.30s (ticks 3, 9, 15, ..., 87):
-        // every 3rd wave (ticks 9, 27, 45, 63, 81) is golden yellow; others are purple.
-        for g in 0..5 {
-            let w0 = g * 3
-            let t0 = 0.15 + w0 * 0.30
-            let p0 = hash01(w0, seed) * 360.0
-            emit(butterfly_ring(286.0, 12.0), at: t0, phase: p0)
-            emit(butterfly_ring(286.0, -12.0), at: t0, phase: p0)
-
-            let w1 = g * 3 + 1
-            let t1 = 0.15 + w1 * 0.30
-            let p1 = hash01(w1, seed) * 360.0
-            emit(butterfly_ring(52.0, 12.0), at: t1, phase: p1)
-            emit(butterfly_ring(52.0, -12.0), at: t1, phase: p1)
-
-            let w2 = g * 3 + 2
-            let t2 = 0.15 + w2 * 0.30
-            let p2 = hash01(w2, seed) * 360.0
-            emit(butterfly_ring(286.0, 12.0), at: t2, phase: p2)
-            emit(butterfly_ring(286.0, -12.0), at: t2, phase: p2)
+        // every 3rd wave (w % 3 == 1) is golden yellow; others are purple.
+        for w in 0..15 {
+            let t = 0.15 + w * 0.30
+            let p = hash01(w, seed) * 360.0
+            if w % 3 == 1 {
+                emit(butterfly_ring(52.0, 12.0), at: t, phase: p)
+                emit(butterfly_ring(52.0, -12.0), at: t, phase: p)
+            } else {
+                emit(butterfly_ring(286.0, 12.0), at: t, phase: p)
+                emit(butterfly_ring(286.0, -12.0), at: t, phase: p)
+            }
         }
     }
 }
