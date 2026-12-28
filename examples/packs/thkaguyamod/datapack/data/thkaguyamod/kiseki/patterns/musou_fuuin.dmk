@@ -2,8 +2,10 @@
 // 17 rainbow sealing orbs spiral outward, decelerate to a halt, then lock on
 // with multi-stage homing before bursting into sealing sparkles.
 
-import asset { orb_glow, sparkle_4, energy_ring }
-import tag { target }
+extern {
+    asset { orb_glow, sparkle_4, energy_ring }
+    tag { target }
+}
 
 shot seal_halo {
     trajectory: linear(1.8)
@@ -61,26 +63,35 @@ shot musou_orb(hue) {
     color: hsv(hue, 0.90, 1.0)
     emissive: 3.0
     asset: orb_glow
+}
+
+behavior musou_homing {
     on time(0.85) {
-        speed_scale: 0.0
-        accel: (0.0, 0.0, 0.0)
-        emissive: 3.4
+        stop()
+        emissive(3.4)
     }
-    on time(1.05): homing(target, 14.0)
-    on time(1.55): homing(target, 18.0)
-    on time(2.05): homing(target, 22.0)
-    on time(2.55): homing(target, 26.0)
+    on time(1.05) {
+        homing(target, 14.0)
+    }
+    on time(1.55) {
+        homing(target, 18.0)
+    }
+    on time(2.05) {
+        homing(target, 22.0)
+    }
+    on time(2.55) {
+        homing(target, 26.0)
+    }
 }
 
 emitter opening_ring {
     repeat 14 ring(radius: 1.4, phase: 0.0): seal_halo
 }
 
-pattern musou_fuuin {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     phase invoke {
-        emit opening_ring(at: 0.0, repeat: 2, every: 0.35, phase_step: 13.0)
+        emit(opening_ring, at: 0.0, repeat: 2, every: 0.35, phase_step: 13.0)
     }
 
     phase fantasy_seal {
@@ -88,17 +99,18 @@ pattern musou_fuuin {
             let t = 0.80 + i * 0.10
             let ang = (16.0 + i * 2.0) * 33.0
             let hue = (i * 51.42857) % 360.0
-            emit musou_orb(hue, at: t, yaw: ang, pitch: 8.0 * sin_deg(i * 42.0))
+            let orb = musou_orb(hue) with musou_homing
+            emit(orb, at: t, yaw: ang, pitch: 8.0 * sin_deg(i * 42.0))
         }
     }
 
     phase afterglow {
-        emit seal_pop_red(at: 3.80, origin: (2.0, 0.8, 0.0))
-        emit seal_pop_orange(at: 3.90, origin: (1.2, 1.0, 1.6))
-        emit seal_pop_yellow(at: 4.00, origin: (-0.5, 0.9, 1.9))
-        emit seal_pop_green(at: 4.10, origin: (-1.8, 0.7, 0.8))
-        emit seal_pop_cyan(at: 4.20, origin: (-1.8, 0.8, -0.8))
-        emit seal_pop_blue(at: 4.30, origin: (-0.5, 1.0, -1.9))
-        emit seal_pop_purple(at: 4.40, origin: (1.2, 0.9, -1.6))
+        emit(seal_pop_red, at: 3.80, origin: (2.0, 0.8, 0.0))
+        emit(seal_pop_orange, at: 3.90, origin: (1.2, 1.0, 1.6))
+        emit(seal_pop_yellow, at: 4.00, origin: (-0.5, 0.9, 1.9))
+        emit(seal_pop_green, at: 4.10, origin: (-1.8, 0.7, 0.8))
+        emit(seal_pop_cyan, at: 4.20, origin: (-1.8, 0.8, -0.8))
+        emit(seal_pop_blue, at: 4.30, origin: (-0.5, 1.0, -1.9))
+        emit(seal_pop_purple, at: 4.40, origin: (1.2, 0.9, -1.6))
     }
 }

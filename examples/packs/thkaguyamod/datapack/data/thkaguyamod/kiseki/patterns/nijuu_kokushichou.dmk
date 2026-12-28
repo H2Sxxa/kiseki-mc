@@ -3,8 +3,9 @@
 // that burst outward, decelerate sharply for 1.25s, then curve in opposite directions
 // while accelerating back to full speed.
 
-import asset { butterfly }
-import param { seed = 0.0 }
+extern {
+    asset { butterfly }
+}
 
 shot death_butterfly_red(spd) {
     trajectory: linear(spd)
@@ -14,28 +15,6 @@ shot death_butterfly_red(spd) {
     color: hsv(352.0, 0.90, 1.0)
     emissive: 2.4
     asset: butterfly
-    on time(0.40) {
-        speed_scale: 0.45
-    }
-    on time(0.80) {
-        speed_scale: 0.35
-    }
-    on time(1.25) {
-        set_speed: 5.5
-        accel: (10.0, 0.0, 0.0)
-        turn(35.0)
-    }
-    on time(1.65) {
-        turn(35.0)
-    }
-    on time(2.05) {
-        turn(35.0)
-    }
-    on time(2.50) {
-        turn(25.0)
-        set_speed: 18.0
-        accel: (0.0, 0.0, 0.0)
-    }
 }
 
 shot death_butterfly_blue(spd) {
@@ -46,57 +25,59 @@ shot death_butterfly_blue(spd) {
     color: hsv(224.0, 0.88, 1.0)
     emissive: 2.4
     asset: butterfly
+}
+
+behavior butterfly_curve(dir) {
     on time(0.40) {
-        speed_scale: 0.45
+        speed_scale(0.45)
     }
     on time(0.80) {
-        speed_scale: 0.35
+        speed_scale(0.35)
     }
     on time(1.25) {
-        set_speed: 5.5
-        accel: (10.0, 0.0, 0.0)
-        turn(-35.0)
+        speed(5.5)
+        accel(10.0, 0.0, 0.0)
+        turn(dir * 35.0)
     }
     on time(1.65) {
-        turn(-35.0)
+        turn(dir * 35.0)
     }
     on time(2.05) {
-        turn(-35.0)
+        turn(dir * 35.0)
     }
     on time(2.50) {
-        turn(-25.0)
-        set_speed: 18.0
-        accel: (0.0, 0.0, 0.0)
+        turn(dir * 25.0)
+        speed(18.0)
+        accel(0.0, 0.0, 0.0)
     }
 }
 
 emitter butterfly_ring_red_fast {
-    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_red(22.0)
+    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_red(22.0) with butterfly_curve(1.0)
 }
 
 emitter butterfly_ring_red_mid {
-    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_red(15.0)
+    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_red(15.0) with butterfly_curve(1.0)
 }
 
 emitter butterfly_ring_blue_fast {
-    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_blue(22.0)
+    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_blue(22.0) with butterfly_curve(-1.0)
 }
 
 emitter butterfly_ring_blue_mid {
-    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_blue(15.0)
+    repeat 8 ring(radius: 0.2, tilt: 90.0): death_butterfly_blue(15.0) with butterfly_curve(-1.0)
 }
 
-pattern nijuu_kokushichou {
-    pose: horizontal
-
+@pose(horizontal)
+main(seed = 0.0) {
     phase first_swarm {
         for i in 0..15 {
             let yaw_r = hash01(i * 2, seed) * 360.0
             let pitch_r = hash(i * 2 + 100, seed) * 75.0
             let yaw_b = hash01(i * 2 + 1, seed) * 360.0
             let pitch_b = hash(i * 2 + 101, seed) * 75.0
-            emit butterfly_ring_red_fast(at: 0.50, yaw: yaw_r, pitch: pitch_r)
-            emit butterfly_ring_blue_mid(at: 0.50, yaw: yaw_b, pitch: pitch_b)
+            emit(butterfly_ring_red_fast, at: 0.50, yaw: yaw_r, pitch: pitch_r)
+            emit(butterfly_ring_blue_mid, at: 0.50, yaw: yaw_b, pitch: pitch_b)
         }
     }
 
@@ -106,8 +87,8 @@ pattern nijuu_kokushichou {
             let pitch_r = hash(i * 2 + 500, seed) * 75.0
             let yaw_b = hash01(i * 2 + 401, seed) * 360.0
             let pitch_b = hash(i * 2 + 501, seed) * 75.0
-            emit butterfly_ring_red_mid(at: 4.00, yaw: yaw_r, pitch: pitch_r)
-            emit butterfly_ring_blue_fast(at: 4.00, yaw: yaw_b, pitch: pitch_b)
+            emit(butterfly_ring_red_mid, at: 4.00, yaw: yaw_r, pitch: pitch_r)
+            emit(butterfly_ring_blue_fast, at: 4.00, yaw: yaw_b, pitch: pitch_b)
         }
     }
 }

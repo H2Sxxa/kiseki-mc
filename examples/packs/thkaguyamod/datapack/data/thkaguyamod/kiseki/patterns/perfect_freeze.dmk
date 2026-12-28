@@ -2,8 +2,9 @@
 // Rainbow orbs spray in all directions (0.25s..2.85s), then flash-freeze into
 // white ice bullets simultaneously at 3.20s before thawing 1.00s later into random trajectories.
 
-import asset { orb, energy_ring }
-import param { seed = 0.0 }
+extern {
+    asset { orb, energy_ring }
+}
 
 shot frost_wave {
     trajectory: linear(0.0)
@@ -17,7 +18,7 @@ shot frost_wave {
     hit: none
 }
 
-shot freeze_orb(hue, freeze_t, thaw_t, s_yaw, s_pitch) {
+shot freeze_orb(hue) {
     trajectory: accel(vel: (4.5, 0.0, 0.0), acc: (6.0, 0.0, 0.0))
     sdf: sphere(0.22)
     scale: 1.05
@@ -25,27 +26,28 @@ shot freeze_orb(hue, freeze_t, thaw_t, s_yaw, s_pitch) {
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.3
     asset: orb
+}
+
+behavior freeze_and_thaw(freeze_t, thaw_t, s_yaw, s_pitch) {
     on time(freeze_t) {
-        speed_scale: 0.0
-        accel: (0.0, 0.0, 0.0)
-        color: rgb(236, 248, 255)
-        emissive: 3.0
+        stop()
+        color(rgb(236, 248, 255))
+        emissive(3.0)
     }
     on time(thaw_t) {
         turn(s_yaw, s_pitch)
-        set_speed: 2.0
-        accel: (6.0, 0.0, 0.0)
-        emissive: 2.4
+        speed(2.0)
+        accel(6.0, 0.0, 0.0)
+        emissive(2.4)
     }
     on time(thaw_t + 0.70) {
-        set_speed: 6.2
-        accel: (0.0, 0.0, 0.0)
+        speed(6.2)
+        accel(0.0, 0.0, 0.0)
     }
 }
 
-pattern perfect_freeze {
-    pose: horizontal
-
+@pose(horizontal)
+main(seed = 0.0) {
     phase rainbow_spray {
         for w in 0..27 {
             let t = 0.25 + w * 0.10
@@ -58,12 +60,13 @@ pattern perfect_freeze {
                 let hue = ((idx % 7) * 51.42857) % 360.0
                 let s_yaw = hash(idx + 800, seed) * 180.0
                 let s_pitch = hash(idx + 1200, seed) * 55.0
-                emit freeze_orb(hue, freeze_t, thaw_t, s_yaw, s_pitch, at: t, origin: (cos_deg(yaw_ang), 0.2, sin_deg(yaw_ang)), yaw: yaw_ang, pitch: pitch_ang)
+                let orb = freeze_orb(hue) with freeze_and_thaw(freeze_t, thaw_t, s_yaw, s_pitch)
+                emit(orb, at: t, origin: (cos_deg(yaw_ang), 0.2, sin_deg(yaw_ang)), yaw: yaw_ang, pitch: pitch_ang)
             }
         }
     }
 
     phase freeze_snap {
-        emit frost_wave(at: 3.20)
+        emit(frost_wave, at: 3.20)
     }
 }

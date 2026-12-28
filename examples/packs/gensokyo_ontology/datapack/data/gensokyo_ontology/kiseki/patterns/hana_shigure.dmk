@@ -1,7 +1,8 @@
 // 春符「花时雨」 — Hana Shigure (SC_HanaShigure / HanaShigureSpellEntity)
 // Deterministic 3D pseudo-random diagonal sweeps via stateless hash(w, k), firing 4-way purple rice fans.
-import asset { rice }
-import param { seed = 0.0 }
+extern {
+    asset { rice }
+}
 
 shot shigure_rice(hue) {
     trajectory: linear(8.5)
@@ -12,8 +13,8 @@ shot shigure_rice(hue) {
     asset: rice
 }
 
-pattern hana_shigure {
-    pose: horizontal
+@pose(horizontal)
+main(seed = 0.0) {
     for w in 0..32 {
         let k = w + seed * 97.0
         let sx = hash(k, 0) * 7.5
@@ -27,7 +28,7 @@ pattern hana_shigure {
             let pz = lerp(sz, -sz, f)
             let t = w * 0.22 + step * 0.05
             for j in 0..4 {
-                emit shigure_rice(hue: 276.0 + j * 8.0, at: t, origin: (px, py + j * 0.08, pz), yaw: base_yaw + j * 6.0, pitch: -10.0)
+                emit(shigure_rice(hue: 276.0 + j * 8.0), at: t, origin: (px, py + j * 0.08, pz), yaw: base_yaw + j * 6.0, pitch: -10.0)
             }
         }
     }

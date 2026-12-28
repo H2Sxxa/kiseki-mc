@@ -1,21 +1,26 @@
 // 「信仰之山」 — Mountain of Faith (SC_MountainOfFaith / MountainOfFaithEntity)
 // Ported from MountainOfFaithEntity: 3 concentric layers of 5-petal formations pausing then blooming outward.
-import asset { orb_glow, amulet }
+extern {
+    asset { orb_glow, amulet }
+}
 
 let FAITH_GREEN = rgb(80, 245, 130)
 let FAITH_PINK = rgb(255, 115, 195)
 let FAITH_RED = rgb(255, 65, 85)
 
-shot faith_petal(hue, spd) {
+shot faith_petal(hue) {
     trajectory: linear(origin: (0.0, 0.8, 0.0), vel: (1.2, 0.0, 0.0))
     sdf: sphere(0.24)
     lifetime: 5.5
     color: hsv(hue, 0.85, 1.0)
     emissive: 2.5
     asset: orb_glow
+}
+
+behavior faith_bloom(spd) {
     on time(1.2) {
-        turn(yaw: 24.0)
-        set_speed: spd
+        turn(24.0)
+        speed(spd)
     }
 }
 
@@ -29,27 +34,27 @@ shot shrine_amulet {
 }
 
 emitter layer_inner {
-    repeat 25 star(points: 5, outer: 3.0, inner: 1.8, phase: 0.0): faith_petal(140.0, 7.5)
+    repeat 25 star(points: 5, outer: 3.0, inner: 1.8, phase: 0.0): faith_petal(140.0) with faith_bloom(7.5)
 }
 
 emitter layer_mid {
-    repeat 30 star(points: 5, outer: 5.5, inner: 3.4, phase: 36.0): faith_petal(330.0, 8.5)
+    repeat 30 star(points: 5, outer: 5.5, inner: 3.4, phase: 36.0): faith_petal(330.0) with faith_bloom(8.5)
 }
 
 emitter layer_outer {
-    repeat 35 star(points: 5, outer: 8.0, inner: 5.2, phase: 18.0): faith_petal(355.0, 9.5)
+    repeat 35 star(points: 5, outer: 8.0, inner: 5.2, phase: 18.0): faith_petal(355.0) with faith_bloom(9.5)
 }
 
 emitter amulet_wave {
     repeat 15 ring(radius: 1.5, phase: 0.0): shrine_amulet
 }
 
-pattern mountain_of_faith {
-    pose: horizontal
+@pose(horizontal)
+main {
     phase mahjong_mountain {
-        emit layer_inner(at: 0.0, repeat: 5, every: 1.35, phase_step: 18.0)
-        emit layer_mid(at: 0.25, repeat: 5, every: 1.35, phase_step: -18.0)
-        emit layer_outer(at: 0.5, repeat: 5, every: 1.35, phase_step: 18.0)
-        emit amulet_wave(at: 1.0, repeat: 8, every: 0.75, phase_step: 12.0)
+        emit(layer_inner, at: 0.0, repeat: 5, every: 1.35, phase_step: 18.0)
+        emit(layer_mid, at: 0.25, repeat: 5, every: 1.35, phase_step: -18.0)
+        emit(layer_outer, at: 0.5, repeat: 5, every: 1.35, phase_step: 18.0)
+        emit(amulet_wave, at: 1.0, repeat: 8, every: 0.75, phase_step: 12.0)
     }
 }

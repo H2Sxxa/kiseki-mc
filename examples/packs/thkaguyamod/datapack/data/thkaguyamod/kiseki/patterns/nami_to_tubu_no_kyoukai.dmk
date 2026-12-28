@@ -2,7 +2,9 @@
 // Continuous harmonic-sweeping 12-point purple light spheres from 0.25s to 14.0s,
 // reproducing the iconic wave-and-particle moire interference pattern.
 
-import asset { orb_glow }
+extern {
+    asset { orb_glow }
+}
 
 shot wave_particle_orb {
     trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (10.0, 0.0, 0.0))
@@ -12,19 +14,21 @@ shot wave_particle_orb {
     color: hsv(284.0, 0.82, 1.0)
     emissive: 2.6
     asset: orb_glow
+}
+
+behavior cruise_at_080 {
     on time(0.80) {
-        set_speed: 12.0
-        accel: (0.0, 0.0, 0.0)
+        speed(12.0)
+        accel(0.0, 0.0, 0.0)
     }
 }
 
 emitter purple_sphere_12 {
-    repeat 12 sphere(radius: 2.0): wave_particle_orb
+    repeat 12 sphere(radius: 2.0): wave_particle_orb with cruise_at_080
 }
 
-pattern nami_to_tubu_no_kyoukai {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     phase boundary_weave {
         for k in 0..138 {
             let tick = 5.0 + k * 2.0
@@ -33,7 +37,7 @@ pattern nami_to_tubu_no_kyoukai {
             // Exact integral of d(yaw)/dt = 17 * cos((tick + 75) / 50)
             let yaw_ang = 850.0 * sin(arg)
             let pitch_ang = 48.0 * sin(sin(arg) * 3.14159)
-            emit purple_sphere_12(at: t, yaw: yaw_ang, pitch: pitch_ang)
+            emit(purple_sphere_12, at: t, yaw: yaw_ang, pitch: pitch_ang)
         }
     }
 }

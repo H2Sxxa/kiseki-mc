@@ -3,7 +3,9 @@
 // surrounded by rising temperament spheres that burst into drifting crimson shards
 // and a celestial scarlet beam pillar.
 
-import asset { orb_glow, orb, diamond, energy_ring, beam_solid }
+extern {
+    asset { orb_glow, diamond, energy_ring, beam_solid }
+}
 
 shot scarlet_mote {
     trajectory: accel(vel: (0.4, 0.0, 0.0), acc: (1.8, 0.0, 0.0))
@@ -13,14 +15,6 @@ shot scarlet_mote {
     color: hsv(354.0, 0.92, 1.0)
     emissive: 2.5
     asset: diamond
-    on time(1.50) {
-        set_speed: 3.0
-        accel: (0.0, 0.0, 0.0)
-    }
-}
-
-emitter temperament_scatter {
-    repeat 14 sphere(radius: 0.35): scarlet_mote
 }
 
 shot core_hisouten_orb {
@@ -32,13 +26,6 @@ shot core_hisouten_orb {
     color: hsv(356.0, 0.95, 1.0)
     emissive: 3.5
     asset: orb_glow
-    on time(2.20) {
-        scale_rate: 0.45
-        emissive: 3.8
-    }
-    on time(4.50) {
-        scale_rate: 0.0
-    }
 }
 
 shot satellite_temperament_orb {
@@ -50,17 +37,12 @@ shot satellite_temperament_orb {
     color: hsv(4.0, 0.92, 1.0)
     emissive: 3.0
     asset: orb_glow
-    on time(1.00) {
-        scale_rate: 0.0
-    }
-    on time(1.85): burst(temperament_scatter)
 }
 
 shot sky_beam {
     trajectory: static()
     sdf: beam(length: 28.0, radius: 1.35)
-    lifetime: 5.5
-    envelope: (telegraph: 1.1, expand: 0.25, collapse: 0.45)
+    lifetime: envelope(5.5, telegraph: 1.1, expand: 0.25, collapse: 0.45)
     color: hsv(355.0, 0.88, 1.0)
     emissive: 3.4
     asset: beam_solid
@@ -79,25 +61,54 @@ shot heaven_ring {
     hit: none
 }
 
+behavior mote_cruise {
+    on time(1.50) {
+        speed(3.0)
+        accel(0.0, 0.0, 0.0)
+    }
+}
+
+behavior core_growth {
+    on time(2.20) {
+        scale_rate(0.45)
+        emissive(3.8)
+    }
+    on time(4.50) {
+        scale_rate(0.0)
+    }
+}
+
+behavior satellite_burst(sub) {
+    on time(1.00) {
+        scale_rate(0.0)
+    }
+    on time(1.85) {
+        burst(sub)
+    }
+}
+
+emitter temperament_scatter {
+    repeat 14 sphere(radius: 0.35): scarlet_mote with mote_cruise
+}
+
 emitter satellite_ring {
-    repeat 6 ring(radius: 1.8, phase: 0.0): satellite_temperament_orb
+    repeat 6 ring(radius: 1.8, phase: 0.0): satellite_temperament_orb with satellite_burst(temperament_scatter)
 }
 
 emitter scarlet_rain {
-    repeat 18 sphere(radius: 2.6): scarlet_mote
+    repeat 18 sphere(radius: 2.6): scarlet_mote with mote_cruise
 }
 
-pattern zenzinrui_no_hisouten {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     phase temperament_rise {
-        emit core_hisouten_orb(at: 0.15, origin: (0.0, 1.2, 0.0))
-        emit heaven_ring(at: 0.20, repeat: 4, every: 1.40, origin: (0.0, 0.6, 0.0))
-        emit sky_beam(at: 0.80, origin: (0.0, 0.2, 0.0), pitch: 90.0)
+        emit(core_hisouten_orb with core_growth, at: 0.15, origin: (0.0, 1.2, 0.0))
+        emit(heaven_ring, at: 0.20, repeat: 4, every: 1.40, origin: (0.0, 0.6, 0.0))
+        emit(sky_beam, at: 0.80, origin: (0.0, 0.2, 0.0), pitch: 90.0)
     }
 
     phase crimson_release {
-        emit satellite_ring(at: 1.20, repeat: 3, every: 1.60, phase_step: 30.0, origin: (0.0, 1.6, 0.0))
-        emit scarlet_rain(at: 2.40, repeat: 3, every: 1.50, origin: (0.0, 3.0, 0.0))
+        emit(satellite_ring, at: 1.20, repeat: 3, every: 1.60, phase_step: 30.0, origin: (0.0, 1.6, 0.0))
+        emit(scarlet_rain, at: 2.40, repeat: 3, every: 1.50, origin: (0.0, 3.0, 0.0))
     }
 }

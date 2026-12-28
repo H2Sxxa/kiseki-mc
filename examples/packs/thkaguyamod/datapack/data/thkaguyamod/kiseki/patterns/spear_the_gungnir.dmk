@@ -1,7 +1,9 @@
 // Divine Spear "Spear the Gungnir" (THSC_Spear_the_Gungnir)
 // Remilia Scarlet — high-speed crimson piercing beam spear with scarlet diamond wing bursts.
 
-import asset { beam_solid, beam_laser, diamond, orb_glow, energy_ring }
+extern {
+    asset { beam_solid, beam_laser, diamond, orb_glow, energy_ring }
+}
 
 let SPEAR_LEN = 38.0
 let SPEAR_SPEED = 36.0
@@ -19,8 +21,7 @@ shot gungnir_charge_ring {
 shot gungnir_main_shaft {
     trajectory: static()
     sdf: beam(length: SPEAR_LEN, radius: 0.52)
-    lifetime: 2.25
-    envelope: (telegraph: 0.45, expand: 0.08, collapse: 0.25)
+    lifetime: envelope(2.25, telegraph: 0.45, expand: 0.08, collapse: 0.25)
     color: rgb(255, 42, 62)
     emissive: 3.8
     asset: beam_solid
@@ -30,8 +31,7 @@ shot gungnir_main_shaft {
 shot gungnir_spearhead {
     trajectory: linear(SPEAR_SPEED)
     sdf: beam(length: 6.5, radius: 0.34, centered: true)
-    lifetime: 1.6
-    envelope: (expand: 0.05, collapse: 0.14)
+    lifetime: envelope(1.6, expand: 0.05, collapse: 0.14)
     color: rgb(255, 195, 200)
     emissive: 4.0
     asset: beam_laser
@@ -66,31 +66,30 @@ shot scarlet_orb {
     asset: orb_glow
 }
 
-emitter wing_fan_left {
-    repeat 9 fan(spread: 48.0, radius: 0.9, phase: 38.0, pitch: 8.0): alt(scarlet_wing_diamond(16.0, 352.0), scarlet_wing_diamond(13.5, 342.0), scarlet_wing_diamond(11.5, 4.0))
-}
-
-emitter wing_fan_right {
-    repeat 9 fan(spread: 48.0, radius: 0.9, phase: -38.0, pitch: 8.0): alt(scarlet_wing_diamond(16.0, 352.0), scarlet_wing_diamond(13.5, 342.0), scarlet_wing_diamond(11.5, 4.0))
+emitter wing_fan(phase_deg) {
+    repeat 9 fan(spread: 48.0, radius: 0.9, phase: phase_deg, pitch: 8.0): alt(
+        scarlet_wing_diamond(16.0, 352.0),
+        scarlet_wing_diamond(13.5, 342.0),
+        scarlet_wing_diamond(11.5, 4.0),
+    )
 }
 
 emitter scarlet_crown {
     repeat 18 ring(radius: 0.8, phase: 0.0): alt(scarlet_wing_diamond(13.0, 350.0), scarlet_orb)
 }
 
-pattern spear_the_gungnir {
-    pose: look
-
+@pose(look)
+main {
     phase charge_and_thrust {
-        emit gungnir_charge_ring(at: 0.0, repeat: 3, every: 0.14)
-        emit gungnir_main_shaft(at: 0.05)
-        emit gungnir_spearhead(at: 0.48, repeat: 3, every: 0.12)
-        emit gungnir_shock_ring(at: 0.50, repeat: 8, every: 0.16)
+        emit(gungnir_charge_ring, at: 0.0, repeat: 3, every: 0.14)
+        emit(gungnir_main_shaft, at: 0.05)
+        emit(gungnir_spearhead, at: 0.48, repeat: 3, every: 0.12)
+        emit(gungnir_shock_ring, at: 0.50, repeat: 8, every: 0.16)
     }
 
     phase scarlet_wings {
-        emit wing_fan_left(at: 0.52, repeat: 6, every: 0.26, phase_step: 4.5)
-        emit wing_fan_right(at: 0.52, repeat: 6, every: 0.26, phase_step: -4.5)
-        emit scarlet_crown(at: 1.15, repeat: 3, every: 0.45, phase_step: 10.0)
+        emit(wing_fan(38.0), at: 0.52, repeat: 6, every: 0.26, phase_step: 4.5)
+        emit(wing_fan(-38.0), at: 0.52, repeat: 6, every: 0.26, phase_step: -4.5)
+        emit(scarlet_crown, at: 1.15, repeat: 3, every: 0.45, phase_step: 10.0)
     }
 }

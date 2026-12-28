@@ -1,7 +1,9 @@
 // Flower Sign "Gorgeous Sweet Flower" / Houka Kenran (THSC_HoukaKenran)
 // Hong Meiling — 7-color rainbow waving ring curtain with periodic 32-way crimson/rainbow pulse rings.
 
-import asset { diamond, orb_glow }
+extern {
+    asset { diamond, orb_glow }
+}
 
 let CRYSTAL_SPEED = 8.0
 
@@ -58,44 +60,43 @@ emitter crimson_pulse_32 {
     repeat 32 ring(radius: 0.6, phase: 0.0): alt(pulse_crimson_crystal, pulse_gold_orb)
 }
 
-pattern houka_kenran {
-    pose: look
-
+@pose(look)
+main {
     phase rainbow_curtain {
         // 7-color waving counter-rotating 6-way rings over 7.5s
         for c in 0..4 {
             let base_t = c * 1.75
             let p0 = base_t * 40.0
-            emit wave_ring_r(at: base_t + 0.00, phase: p0, pitch: sin_deg(p0) * 32.0)
-            emit wave_ring_r(at: base_t + 0.00, phase: -p0, pitch: -sin_deg(p0) * 32.0)
+            emit(wave_ring_r, at: base_t + 0.00, phase: p0, pitch: sin_deg(p0) * 32.0)
+            emit(wave_ring_r, at: base_t + 0.00, phase: -p0, pitch: -sin_deg(p0) * 32.0)
 
             let p1 = (base_t + 0.25) * 40.0
-            emit wave_ring_o(at: base_t + 0.25, phase: p1, pitch: sin_deg(p1) * 32.0)
-            emit wave_ring_o(at: base_t + 0.25, phase: -p1, pitch: -sin_deg(p1) * 32.0)
+            emit(wave_ring_o, at: base_t + 0.25, phase: p1, pitch: sin_deg(p1) * 32.0)
+            emit(wave_ring_o, at: base_t + 0.25, phase: -p1, pitch: -sin_deg(p1) * 32.0)
 
             let p2 = (base_t + 0.50) * 40.0
-            emit wave_ring_y(at: base_t + 0.50, phase: p2, pitch: sin_deg(p2) * 32.0)
-            emit wave_ring_y(at: base_t + 0.50, phase: -p2, pitch: -sin_deg(p2) * 32.0)
+            emit(wave_ring_y, at: base_t + 0.50, phase: p2, pitch: sin_deg(p2) * 32.0)
+            emit(wave_ring_y, at: base_t + 0.50, phase: -p2, pitch: -sin_deg(p2) * 32.0)
 
             let p3 = (base_t + 0.75) * 40.0
-            emit wave_ring_g(at: base_t + 0.75, phase: p3, pitch: sin_deg(p3) * 32.0)
-            emit wave_ring_g(at: base_t + 0.75, phase: -p3, pitch: -sin_deg(p3) * 32.0)
+            emit(wave_ring_g, at: base_t + 0.75, phase: p3, pitch: sin_deg(p3) * 32.0)
+            emit(wave_ring_g, at: base_t + 0.75, phase: -p3, pitch: -sin_deg(p3) * 32.0)
 
             let p4 = (base_t + 1.00) * 40.0
-            emit wave_ring_c(at: base_t + 1.00, phase: p4, pitch: sin_deg(p4) * 32.0)
-            emit wave_ring_c(at: base_t + 1.00, phase: -p4, pitch: -sin_deg(p4) * 32.0)
+            emit(wave_ring_c, at: base_t + 1.00, phase: p4, pitch: sin_deg(p4) * 32.0)
+            emit(wave_ring_c, at: base_t + 1.00, phase: -p4, pitch: -sin_deg(p4) * 32.0)
 
             let p5 = (base_t + 1.25) * 40.0
-            emit wave_ring_b(at: base_t + 1.25, phase: p5, pitch: sin_deg(p5) * 32.0)
-            emit wave_ring_b(at: base_t + 1.25, phase: -p5, pitch: -sin_deg(p5) * 32.0)
+            emit(wave_ring_b, at: base_t + 1.25, phase: p5, pitch: sin_deg(p5) * 32.0)
+            emit(wave_ring_b, at: base_t + 1.25, phase: -p5, pitch: -sin_deg(p5) * 32.0)
 
             let p6 = (base_t + 1.50) * 40.0
-            emit wave_ring_p(at: base_t + 1.50, phase: p6, pitch: sin_deg(p6) * 32.0)
-            emit wave_ring_p(at: base_t + 1.50, phase: -p6, pitch: -sin_deg(p6) * 32.0)
+            emit(wave_ring_p, at: base_t + 1.50, phase: p6, pitch: sin_deg(p6) * 32.0)
+            emit(wave_ring_p, at: base_t + 1.50, phase: -p6, pitch: -sin_deg(p6) * 32.0)
         }
     }
 
     phase crimson_pulses {
-        emit crimson_pulse_32(at: 0.95, repeat: 7, every: 1.0, phase_step: -40.0)
+        emit(crimson_pulse_32, at: 0.95, repeat: 7, every: 1.0, phase_step: -40.0)
     }
 }

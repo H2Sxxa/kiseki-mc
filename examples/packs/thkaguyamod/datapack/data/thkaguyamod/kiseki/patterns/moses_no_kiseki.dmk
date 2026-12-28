@@ -2,7 +2,9 @@
 // Ported from THSC_MosesMiracle.java (Sanae Kochiya)
 // Parting twin vertical blue water walls swaying sinusoidally as they advance forward.
 
-import asset { orb_glow }
+extern {
+    asset { orb_glow }
+}
 
 shot sea_wall_orb {
     trajectory: linear(18.0)
@@ -19,14 +21,13 @@ emitter moses_twin_walls {
     repeat 9 line(start: (0.0, -4.0, -2.5), end: (0.0, 4.0, -2.5)): sea_wall_orb
 }
 
-pattern moses_no_kiseki {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     // 45 waves across 9.0s (180 ticks), swaying laterally with angle = time * 6 deg
     for w in 0..45 {
         let tick = 1.0 + w * 4.0
         let t = tick * 0.05
         let sway_z = sin_deg(tick * 6.0) * 3.0
-        emit moses_twin_walls(at: t, origin: (0.0, 0.0, sway_z))
+        emit(moses_twin_walls, at: t, origin: (0.0, 0.0, sway_z))
     }
 }

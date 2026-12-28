@@ -1,6 +1,8 @@
 // 心符「忧郁的躁狂」 — Mania Depress (SC_ManiaDepress / ManiaDepressEntity)
 // Exact parametric heart curves: outward pink hearts interleaved with inward-converging aqua hearts.
-import asset { heart }
+extern {
+    asset { heart }
+}
 
 shot mania_heart {
     trajectory: linear(10.0)
@@ -20,8 +22,8 @@ shot depress_heart {
     asset: heart
 }
 
-pattern mania_depress {
-    pose: horizontal
+@pose(horizontal)
+main {
     for w in 0..8 {
         let t_pink = w * 0.85
         let rot_p = w * 15.0
@@ -34,11 +36,11 @@ pattern mania_depress {
 
             let px = hx * cos_deg(rot_p) - hz * sin_deg(rot_p)
             let pz = hx * sin_deg(rot_p) + hz * cos_deg(rot_p)
-            emit mania_heart(at: t_pink, origin: (px, 0.7, pz), yaw: deg(atan2(-pz, px)))
+            emit(mania_heart, at: t_pink, origin: (px, 0.7, pz), yaw: deg(atan2(-pz, px)))
 
             let ax = (hx * 5.2) * cos_deg(rot_a) - (hz * 5.2) * sin_deg(rot_a)
             let az = (hx * 5.2) * sin_deg(rot_a) + (hz * 5.2) * cos_deg(rot_a)
-            emit depress_heart(at: t_aqua, origin: (ax, 0.7, az), yaw: deg(atan2(-az, ax)))
+            emit(depress_heart, at: t_aqua, origin: (ax, 0.7, az), yaw: deg(atan2(-az, ax)))
         }
     }
 }

@@ -2,54 +2,37 @@
 // Ported from THSC_Yasaka_no_Kamikaze.java (Sanae Kochiya)
 // Counter-rotating green and aqua rice tornado rings alternating every 23 ticks (1.15s).
 
-import asset { rice }
+extern {
+    asset { rice }
+}
 
-shot wind_rice_green {
+shot wind_rice(hue, em) {
     trajectory: linear(8.0)
     sdf: sphere(0.18)
     scale: 0.9
     lifetime: 2.0
-    color: hsv(132.0, 0.88, 1.0)
-    emissive: 2.3
+    color: hsv(hue, 0.88, 1.0)
+    emissive: em
     asset: rice
+}
+
+behavior vortex_spin(ang_vel) {
     on time(0.05) {
-        angular_velocity: 180.0
-        speed_scale: 1.85
+        omega(ang_vel)
+        speed_scale(1.85)
     }
 }
 
-shot wind_rice_aqua {
-    trajectory: linear(8.0)
-    sdf: sphere(0.18)
-    scale: 0.9
-    lifetime: 2.0
-    color: hsv(186.0, 0.88, 1.0)
-    emissive: 2.4
-    asset: rice
-    on time(0.05) {
-        angular_velocity: -180.0
-        speed_scale: 1.85
-    }
+emitter kamikaze_ring(s, b, radius) {
+    repeat 8 ring(radius: radius, phase: 0.0): s with b
 }
 
-emitter kamikaze_green_tight {
-    repeat 8 ring(radius: 1.8, phase: 0.0): wind_rice_green
-}
-
-emitter kamikaze_green_wide {
-    repeat 8 ring(radius: 3.6, phase: 0.0): wind_rice_green
-}
-
-emitter kamikaze_aqua_tight {
-    repeat 8 ring(radius: 1.8, phase: 0.0): wind_rice_aqua
-}
-
-emitter kamikaze_aqua_wide {
-    repeat 8 ring(radius: 3.6, phase: 0.0): wind_rice_aqua
-}
-
-pattern yasaka_no_kamikaze {
-    pose: look
+@pose(look)
+main {
+    let green = wind_rice(132.0, 2.3)
+    let aqua = wind_rice(186.0, 2.4)
+    let cw = vortex_spin(180.0)
+    let ccw = vortex_spin(-180.0)
 
     // 6 alternating cycles across 13.5s (270 ticks): 1.15s green CW, 1.15s aqua CCW
     for cycle in 0..6 {
@@ -60,17 +43,17 @@ pattern yasaka_no_kamikaze {
             let tick = base_tick + s * 3.0
             let t = tick * 0.05
             let ph = tick * 10.0
-            emit kamikaze_green_tight(at: t, phase: ph)
+            emit(kamikaze_ring(green, cw, 1.8), at: t, phase: ph)
         }
-        emit kamikaze_green_wide(at: (base_tick + 12.0) * 0.05, phase: (base_tick + 12.0) * 10.0)
+        emit(kamikaze_ring(green, cw, 3.6), at: (base_tick + 12.0) * 0.05, phase: (base_tick + 12.0) * 10.0)
 
         // Aqua counter-clockwise vortex (next 23 ticks of cycle)
         for s in 0..7 {
             let tick = base_tick + 23.0 + s * 3.0
             let t = tick * 0.05
             let ph = -tick * 10.0
-            emit kamikaze_aqua_tight(at: t, phase: ph)
+            emit(kamikaze_ring(aqua, ccw, 1.8), at: t, phase: ph)
         }
-        emit kamikaze_aqua_wide(at: (base_tick + 35.0) * 0.05, phase: -(base_tick + 35.0) * 10.0)
+        emit(kamikaze_ring(aqua, ccw, 3.6), at: (base_tick + 35.0) * 0.05, phase: -(base_tick + 35.0) * 10.0)
     }
 }

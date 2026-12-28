@@ -2,30 +2,12 @@
 // Ported from THSC_IcicleFall.java (Cirno)
 // Twin side crystal icicle arcs that decelerate, turn inward by +-90 deg with gravity, plus central aimed orbs.
 
-import asset { diamond, orb_glow }
-import tag { target }
-
-shot icicle_left(vx, vy) {
-    trajectory: linear((vx, vy, 0.0))
-    sdf: sphere(0.22)
-    scale: 0.95
-    lifetime: 6.0
-    color: hsv(205.0, 0.85, 1.0)
-    emissive: 2.3
-    asset: diamond
-    on time(0.20) {
-        speed_scale: 0.40
-    }
-    on time(0.40) {
-        turn(90.0)
-        set_speed: 6.0
-        accel: (0.0, -12.0, 0.0)
-        color: hsv(195.0, 0.78, 1.0)
-        emissive: 2.7
-    }
+extern {
+    asset { diamond, orb_glow }
+    tag { target }
 }
 
-shot icicle_right(vx, vy) {
+shot icicle_shard(vx, vy) {
     trajectory: linear((vx, vy, 0.0))
     sdf: sphere(0.22)
     scale: 0.95
@@ -33,21 +15,23 @@ shot icicle_right(vx, vy) {
     color: hsv(205.0, 0.85, 1.0)
     emissive: 2.3
     asset: diamond
+}
+
+behavior icicle_turn(angle) {
     on time(0.20) {
-        speed_scale: 0.40
+        speed_scale(0.40)
     }
     on time(0.40) {
-        turn(-90.0)
-        set_speed: 6.0
-        accel: (0.0, -12.0, 0.0)
-        color: hsv(195.0, 0.78, 1.0)
-        emissive: 2.7
+        turn(angle)
+        speed(6.0)
+        accel(0.0, -12.0, 0.0)
+        color(hsv(195.0, 0.78, 1.0))
+        emissive(2.7)
     }
 }
 
 shot cirno_aimed_orb {
     trajectory: linear(10.5)
-    aim: target, 10.5
     sdf: sphere(0.22)
     scale: 0.9
     lifetime: 4.5
@@ -56,12 +40,20 @@ shot cirno_aimed_orb {
     asset: orb_glow
 }
 
-emitter cirno_center_fan {
-    repeat 3 fan(spread: 24.0, radius: 0.3): cirno_aimed_orb
+behavior aim_target {
+    on spawn {
+        homing(target, 10.5)
+    }
 }
 
-pattern icicle_fall {
-    pose: horizontal
+emitter cirno_center_fan {
+    repeat 3 fan(spread: 24.0, radius: 0.3): cirno_aimed_orb with aim_target
+}
+
+@pose(horizontal)
+main {
+    let turn_left = icicle_turn(90.0)
+    let turn_right = icicle_turn(-90.0)
 
     // 36 twin-arc waves every 5 ticks (0.25s) across 9.0s (180 ticks)
     for w in 0..36 {
@@ -72,11 +64,11 @@ pattern icicle_fall {
             let spd = i * 2.8
             let vx = spd * cos_deg(30.0)
             let vy = spd * sin_deg(30.0)
-            emit icicle_left(vx, vy, at: t, yaw: sweep)
-            emit icicle_right(vx, vy, at: t, yaw: -sweep)
+            emit(icicle_shard(vx, vy) with turn_left, at: t, yaw: sweep)
+            emit(icicle_shard(vx, vy) with turn_right, at: t, yaw: -sweep)
         }
     }
 
     // Periodic central aimed yellow orbs every 1.0s
-    emit cirno_center_fan(at: 0.50, repeat: 9, every: 1.0)
+    emit(cirno_center_fan, at: 0.50, repeat: 9, every: 1.0)
 }

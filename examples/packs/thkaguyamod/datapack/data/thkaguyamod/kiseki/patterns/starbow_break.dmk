@@ -2,9 +2,11 @@
 // Ported from THSC_StarbowBreak.java (Flandre Scarlet)
 // Two 7-band rainbow star arcs unfolding outward, pausing, then scattering with gentle drift.
 
-import asset { star_5 }
+extern {
+    asset { star_5 }
+}
 
-shot starbow_star(hue, turn_deg) {
+shot starbow_star(hue) {
     trajectory: linear(8.0)
     sdf: sphere(0.22)
     scale: 0.9
@@ -12,59 +14,41 @@ shot starbow_star(hue, turn_deg) {
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.5
     asset: star_5
+}
+
+behavior starbow_scatter(turn_deg) {
     on time(0.40) {
-        speed_scale: 0.0
-        emissive: 3.1
+        stop()
+        emissive(3.1)
     }
     on time(0.90) {
         turn(turn_deg)
-        set_speed: 6.5
-        accel: (0.0, -1.6, 0.0)
-        emissive: 2.4
+        speed(6.5)
+        accel(0.0, -1.6, 0.0)
+        emissive(2.4)
     }
 }
 
-// 7 rainbow bands: Purple, Blue, Aqua, Green, Yellow, Orange, Red
-emitter band_purple {
-    repeat 6 ring(radius: 0.6, phase: 0.0): alt(starbow_star(285.0, 173.0), starbow_star(285.0, 187.0))
+// Parameterized rainbow band emitter
+emitter rainbow_band(count, radius, phase_deg, hue, turn_a, turn_b) {
+    let s = starbow_star(hue)
+    repeat count ring(radius: radius, phase: phase_deg): alt(
+        s with starbow_scatter(turn_a),
+        s with starbow_scatter(turn_b),
+    )
 }
 
-emitter band_blue {
-    repeat 12 ring(radius: 1.2, phase: 15.0): alt(starbow_star(225.0, 174.0), starbow_star(225.0, 186.0))
-}
-
-emitter band_aqua {
-    repeat 18 ring(radius: 1.8, phase: 30.0): alt(starbow_star(185.0, 172.0), starbow_star(185.0, 188.0))
-}
-
-emitter band_green {
-    repeat 24 ring(radius: 2.4, phase: 45.0): alt(starbow_star(125.0, 175.0), starbow_star(125.0, 185.0))
-}
-
-emitter band_yellow {
-    repeat 30 ring(radius: 3.0, phase: 60.0): alt(starbow_star(55.0, 173.0), starbow_star(55.0, 187.0))
-}
-
-emitter band_orange {
-    repeat 36 ring(radius: 3.6, phase: 75.0): alt(starbow_star(28.0, 174.0), starbow_star(28.0, 186.0))
-}
-
-emitter band_red {
-    repeat 42 ring(radius: 4.2, phase: 90.0): alt(starbow_star(0.0, 172.0), starbow_star(0.0, 188.0))
-}
-
-pattern starbow_break {
-    pose: look
-
+@pose(look)
+main {
     // 2 rainbow cycles at t = 0.0s and t = 3.0s (time % 60 == 3..21 step 3 ticks -> 0.15s..1.05s)
     for cycle in 0..2 {
         let base_t = cycle * 3.0
-        emit band_purple(at: base_t + 0.15, origin: (0.4, 0.0, 0.0))
-        emit band_blue(at: base_t + 0.30, origin: (0.8, 0.0, 0.0))
-        emit band_aqua(at: base_t + 0.45, origin: (1.2, 0.0, 0.0))
-        emit band_green(at: base_t + 0.60, origin: (1.6, 0.0, 0.0))
-        emit band_yellow(at: base_t + 0.75, origin: (2.0, 0.0, 0.0))
-        emit band_orange(at: base_t + 0.90, origin: (2.4, 0.0, 0.0))
-        emit band_red(at: base_t + 1.05, origin: (2.8, 0.0, 0.0))
+        emit(rainbow_band(6, 0.6, 0.0, 285.0, 173.0, 187.0), at: base_t + 0.15, origin: (0.4, 0.0, 0.0))
+        emit(rainbow_band(12, 1.2, 15.0, 225.0, 174.0, 186.0), at: base_t + 0.30, origin: (0.8, 0.0, 0.0))
+        emit(rainbow_band(18, 1.8, 30.0, 185.0, 172.0, 188.0), at: base_t + 0.45, origin: (1.2, 0.0, 0.0))
+        emit(rainbow_band(24, 2.4, 45.0, 125.0, 175.0, 185.0), at: base_t + 0.60, origin: (1.6, 0.0, 0.0))
+        emit(rainbow_band(30, 3.0, 60.0, 55.0, 173.0, 187.0), at: base_t + 0.75, origin: (2.0, 0.0, 0.0))
+        emit(rainbow_band(36, 3.6, 75.0, 28.0, 174.0, 186.0), at: base_t + 0.90, origin: (2.4, 0.0, 0.0))
+        emit(rainbow_band(42, 4.2, 90.0, 0.0, 172.0, 188.0), at: base_t + 1.05, origin: (2.8, 0.0, 0.0))
     }
 }

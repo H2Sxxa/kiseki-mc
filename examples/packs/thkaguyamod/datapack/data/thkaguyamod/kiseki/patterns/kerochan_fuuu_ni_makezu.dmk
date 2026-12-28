@@ -2,8 +2,9 @@
 // Ported from THSC_Kerochan_Fuuu_ni_Makezu.java (Suwako Moriya)
 // 4-way oscillating parabolic blue rain fountain + random aqua rice downpour.
 
-import asset { orb_glow, rice }
-import param { seed = 0.0 }
+extern {
+    asset { orb_glow, rice }
+}
 
 shot blue_rain(vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -4.0, 0.0))
@@ -23,9 +24,8 @@ shot aqua_rice(vx, vy) {
     asset: rice
 }
 
-pattern kerochan_fuuu_ni_makezu {
-    pose: horizontal
-
+@pose(horizontal)
+main(seed = 0.0) {
     // Stream 1: 4-way oscillating parabolic blue rain (time 2..140 ticks -> 0.1s..7.0s)
     for step in 0..70 {
         let tick = 2.0 + step * 2.0
@@ -36,7 +36,7 @@ pattern kerochan_fuuu_ni_makezu {
             let spd = 10.0
             let vx = spd * cos_deg(elev)
             let vy = spd * sin_deg(elev)
-            emit blue_rain(vx, vy, at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
+            emit(blue_rain(vx, vy), at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
         }
     }
 
@@ -51,7 +51,7 @@ pattern kerochan_fuuu_ni_makezu {
             let spd = 9.0 + hash01(seed + k, 37.0) * 4.0
             let vx = spd * cos_deg(elev)
             let vy = spd * sin_deg(elev)
-            emit aqua_rice(vx, vy, at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
+            emit(aqua_rice(vx, vy), at: t, origin: (0.0, -0.4, 0.0), yaw: yaw)
         }
     }
 }

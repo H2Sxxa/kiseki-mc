@@ -1,7 +1,9 @@
 // Hourai "South Wind, Clear Sky -Fujiyama Volcano-" (THSC_FujiyamaVolcano)
 // Fujiwara no Mokou — decelerating volcanic fire cores erupting into gravity-arcing magma spheres and ember splatter.
 
-import asset { orb_glow, orb, sparkle_4 }
+extern {
+    asset { orb_glow, orb, sparkle_4 }
+}
 
 let GRAVITY = -12.0
 
@@ -9,8 +11,7 @@ shot magma_big {
     trajectory: accel(vel: (10.0, 5.5, 0.0), acc: (0.0, GRAVITY, 0.0))
     sdf: sphere(0.42)
     lifetime: 2.2
-    color: hsv(6.0, 0.94, 1.0)
-    color_cycle: [hsv(4.0, 0.95, 1.0), hsv(28.0, 0.92, 1.0)], freq: 3.0, mode: smooth
+    color: cycle([hsv(4.0, 0.95, 1.0), hsv(28.0, 0.92, 1.0)], freq: 3.0, mode: smooth)
     emissive: 3.0
     asset: orb_glow
 }
@@ -42,31 +43,34 @@ shot volcano_core(vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (-vx * 1.4, -4.0, 0.0))
     sdf: sphere(0.48)
     lifetime: 0.72
-    color: hsv(215.0, 0.85, 1.0)
-    color_cycle: [hsv(215.0, 0.85, 1.0), hsv(18.0, 0.95, 1.0)], freq: 4.0, mode: smooth
+    color: cycle([hsv(215.0, 0.85, 1.0), hsv(18.0, 0.95, 1.0)], freq: 4.0, mode: smooth)
     emissive: 3.2
     scale: 1.0
     scale_rate: 0.9
     asset: orb_glow
-    on time(0.65): burst(volcano_eruption)
 }
 
-pattern fujiyama_volcano {
-    pose: look
+behavior volcano_split {
+    on time(0.65) {
+        burst(volcano_eruption)
+    }
+}
 
+@pose(look)
+main {
     phase opening_eruptions {
         // 3 heavy volcanic cores (time 0, 15, 30 ticks -> 0.0, 0.75, 1.50s)
-        emit volcano_core(15.0, 4.5, at: 0.00, yaw: 0.0)
-        emit volcano_core(16.0, 5.2, at: 0.75, yaw: -12.0)
-        emit volcano_core(16.0, 5.2, at: 1.50, yaw: 12.0)
+        emit(volcano_core(15.0, 4.5) with volcano_split, at: 0.00, yaw: 0.0)
+        emit(volcano_core(16.0, 5.2) with volcano_split, at: 0.75, yaw: -12.0)
+        emit(volcano_core(16.0, 5.2) with volcano_split, at: 1.50, yaw: 12.0)
     }
 
     phase rapid_eruptions {
         // 5 rapid volcanic cores (time 60..90 every 7 ticks -> 3.00s..4.40s)
-        emit volcano_core(14.5, 4.2, at: 3.00, yaw: -18.0)
-        emit volcano_core(16.5, 5.5, at: 3.35, yaw: 0.0)
-        emit volcano_core(14.5, 4.2, at: 3.70, yaw: 18.0)
-        emit volcano_core(17.5, 6.0, at: 4.05, yaw: -9.0)
-        emit volcano_core(17.5, 6.0, at: 4.40, yaw: 9.0)
+        emit(volcano_core(14.5, 4.2) with volcano_split, at: 3.00, yaw: -18.0)
+        emit(volcano_core(16.5, 5.5) with volcano_split, at: 3.35, yaw: 0.0)
+        emit(volcano_core(14.5, 4.2) with volcano_split, at: 3.70, yaw: 18.0)
+        emit(volcano_core(17.5, 6.0) with volcano_split, at: 4.05, yaw: -9.0)
+        emit(volcano_core(17.5, 6.0) with volcano_split, at: 4.40, yaw: 9.0)
     }
 }

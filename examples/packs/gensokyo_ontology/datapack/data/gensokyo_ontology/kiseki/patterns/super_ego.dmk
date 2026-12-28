@@ -1,6 +1,8 @@
 // 抑制「超我」 — Superego (SC_SuperEgo / SuperEgoSpellEntity)
 // Ported from SuperEgoSpellEntity: dual 6-way counter-rotating aqua heart spirals converging inward from outer ring.
-import asset { heart }
+extern {
+    asset { heart }
+}
 
 let SUPEREGO_AQUA = rgb(70, 235, 255)
 let SUPEREGO_ICE = rgb(165, 248, 255)
@@ -12,10 +14,6 @@ shot superego_cw {
     color: SUPEREGO_AQUA
     emissive: 2.5
     asset: heart
-    on time(0.85) {
-        turn(yaw: 22.0)
-        set_speed: 8.0
-    }
 }
 
 shot superego_ccw {
@@ -25,24 +23,27 @@ shot superego_ccw {
     color: SUPEREGO_ICE
     emissive: 2.5
     asset: heart
+}
+
+behavior superego_curve(yaw) {
     on time(0.85) {
-        turn(yaw: -22.0)
-        set_speed: 8.0
+        turn(yaw)
+        speed(8.0)
     }
 }
 
 emitter converge_cw {
-    repeat 6 ring(radius: 15.0, phase: 0.0): superego_cw
+    repeat 6 ring(radius: 15.0, phase: 0.0): superego_cw with superego_curve(22.0)
 }
 
 emitter converge_ccw {
-    repeat 6 ring(radius: 15.0, phase: 30.0): superego_ccw
+    repeat 6 ring(radius: 15.0, phase: 30.0): superego_ccw with superego_curve(-22.0)
 }
 
-pattern super_ego {
-    pose: horizontal
+@pose(horizontal)
+main {
     phase suppression {
-        emit converge_cw(at: 0.0, repeat: 28, every: 0.22, phase_step: 9.0)
-        emit converge_ccw(at: 0.11, repeat: 28, every: 0.22, phase_step: -9.0)
+        emit(converge_cw, at: 0.0, repeat: 28, every: 0.22, phase_step: 9.0)
+        emit(converge_ccw, at: 0.11, repeat: 28, every: 0.22, phase_step: -9.0)
     }
 }

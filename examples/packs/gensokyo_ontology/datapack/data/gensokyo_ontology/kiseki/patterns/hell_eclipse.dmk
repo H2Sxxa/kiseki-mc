@@ -4,7 +4,9 @@
 // - Emitter: every 1 tick (0.05s) on radius 5.0 (1+4) orbiting 3 deg/tick (60 deg/s), 8-way rotating 1.8 deg/tick (36 deg/s), speed 0.5/tick (10.0/s)
 // - Lunar eats eclipse_shot within radius 1.45 via native shot proximity trigger
 // @texture fake_lunar assets/gensokyo_ontology/kiseki/assets/fake_lunar.png billboard
-import asset { fake_lunar, orb }
+extern {
+    asset { fake_lunar, orb }
+}
 
 shot fake_lunar {
     trajectory: arc(center: (0.0, 1.0, 0.0), radius: 2.0, angle: 0.0, omega: 114.59, vy: 0.0)
@@ -23,22 +25,25 @@ shot eclipse_shot {
     color: rgb(255, 45, 55)
     emissive: 2.4
     asset: orb
+}
+
+behavior lunar_eclipse {
     on enter(fake_lunar, 1.45) {
-        kill
+        kill()
     }
 }
 
 emitter burst_8way {
-    repeat 8 ring(radius: 0.1, phase: 0.0): eclipse_shot
+    repeat 8 ring(radius: 0.1, phase: 0.0): eclipse_shot with lunar_eclipse
 }
 
-pattern hell_eclipse {
-    pose: horizontal
-    emit fake_lunar(at: 0.0)
+@pose(horizontal)
+main {
+    emit(fake_lunar, at: 0.0)
     for w in 0..160 {
         let orbit_deg = w * 3.0
         let ox = 5.0 * cos_deg(orbit_deg)
         let oz = 5.0 * sin_deg(orbit_deg)
-        emit burst_8way(at: w * 0.05, origin: (ox, 1.0, oz), phase: w * 1.8)
+        emit(burst_8way, at: w * 0.05, origin: (ox, 1.0, oz), phase: w * 1.8)
     }
 }

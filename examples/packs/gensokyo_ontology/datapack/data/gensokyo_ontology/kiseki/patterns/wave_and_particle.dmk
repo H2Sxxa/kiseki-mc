@@ -1,6 +1,8 @@
 // 境符「波与粒的境界」 — Boundary of Wave and Particle (SC_WaveAndParticle / WaveAndParticleEntity)
 // Exact 1:1 MC tick constants: every 1 tick (0.05s), 3-way ring, speed 0.6/tick (12.0/s), yaw = ticks * ticks / 5 deg
-import asset { rice }
+extern {
+    asset { rice }
+}
 
 shot wave_rice {
     trajectory: linear(origin: (0.0, 0.7, 0.0), vel: (12.0, 0.0, 0.0))
@@ -15,9 +17,9 @@ emitter tri_ring {
     repeat 3 ring(radius: 0.2, phase: 0.0): wave_rice
 }
 
-pattern wave_and_particle {
-    pose: horizontal
+@pose(horizontal)
+main {
     for w in 0..200 {
-        emit tri_ring(at: w * 0.05, phase: w * w * 0.2)
+        emit(tri_ring, at: w * 0.05, phase: w * w * 0.2)
     }
 }

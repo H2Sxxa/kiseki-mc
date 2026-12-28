@@ -1,6 +1,8 @@
 // 红囚「笼中鸟」 — Scarlet Prisoner / Hyperboloid Laser (SC_HyperboloidLaser / ScarletPrisoner)
 // Ported from ScarletPrisoner: 20-beam hyperboloid crimson laser cage + overhead 3D spherical red orb bursts.
-import asset { beam_laser, orb_glow }
+extern {
+    asset { beam_laser, orb_glow }
+}
 
 let CRIMSON = rgb(255, 35, 60)
 let RUBY = rgb(255, 75, 105)
@@ -8,8 +10,7 @@ let RUBY = rgb(255, 75, 105)
 shot cage_beam {
     trajectory: static(origin: (0.0, -1.0, 0.0))
     sdf: beam(length: 26.0, radius: 0.24)
-    lifetime: 8.5
-    envelope: (telegraph: 0.9, expand: 0.18, collapse: 0.45)
+    lifetime: envelope(8.5, telegraph: 0.9, expand: 0.18, collapse: 0.45)
     color: CRIMSON
     emissive: 3.4
     asset: beam_laser
@@ -37,13 +38,13 @@ emitter overhead_orb_sphere {
     repeat 36 sphere(radius: 1.4, phase: 0.0): scarlet_orb
 }
 
-pattern scarlet_prisoner {
-    pose: horizontal
+@pose(horizontal)
+main {
     phase cage_lock {
-        emit hyperboloid_cage_a(at: 0.0)
-        emit hyperboloid_cage_b(at: 0.15)
+        emit(hyperboloid_cage_a, at: 0.0)
+        emit(hyperboloid_cage_b, at: 0.15)
     }
     phase crimson_rain {
-        emit overhead_orb_sphere(at: 1.0, repeat: 6, every: 1.15, phase_step: 25.0)
+        emit(overhead_orb_sphere, at: 1.0, repeat: 6, every: 1.15, phase_step: 25.0)
     }
 }

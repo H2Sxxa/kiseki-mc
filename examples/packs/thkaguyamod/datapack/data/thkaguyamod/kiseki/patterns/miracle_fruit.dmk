@@ -3,7 +3,9 @@
 // Two 8-way red orb rings that decelerate and burst into 8x6 staggered crimson trails.
 
 // @texture magic_circle assets/thkaguyamod/kiseki/assets/magic_circle.quad.png quad
-import asset { oval, orb, magic_circle }
+extern {
+    asset { oval, orb, magic_circle }
+}
 
 shot miracle_circle {
     trajectory: linear((0.0, 0.001, 0.0))
@@ -16,9 +18,6 @@ shot miracle_circle {
     emissive: 1.9
     asset: magic_circle
     hit: none
-    on time(0.55) {
-        scale_rate: 0.0
-    }
 }
 
 shot fruit_seed(spd) {
@@ -31,15 +30,6 @@ shot fruit_seed(spd) {
     asset: orb
 }
 
-emitter fruit_burst {
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.15): fruit_seed(10.0)
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.25): fruit_seed(9.2)
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.35): fruit_seed(8.4)
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.45): fruit_seed(7.6)
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.55): fruit_seed(6.8)
-    repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.65): fruit_seed(6.0)
-}
-
 shot miracle_oval {
     trajectory: linear(14.0)
     sdf: sphere(0.32)
@@ -48,21 +38,38 @@ shot miracle_oval {
     color: hsv(352.0, 0.92, 1.0)
     emissive: 2.7
     asset: oval
+}
+
+behavior stop_growth {
+    on time(0.55) {
+        scale_rate(0.0)
+    }
+}
+
+behavior oval_decel_burst(sub) {
     on time(0.25) {
-        speed_scale: 0.45
+        speed_scale(0.45)
     }
     on time(0.60) {
-        speed_scale: 0.15
+        speed_scale(0.15)
     }
-    on time(1.00): burst(fruit_burst)
+    on time(1.00) {
+        burst(sub)
+    }
+}
+
+emitter fruit_burst {
+    for i in 0..6 {
+        repeat 8 ring(radius: 0.12, phase: 0.0, at: 0.15 + i * 0.10): fruit_seed(10.0 - i * 0.8)
+    }
 }
 
 emitter miracle_ring {
-    repeat 8 ring(radius: 0.2, phase: 0.0): miracle_oval
+    repeat 8 ring(radius: 0.2, phase: 0.0): miracle_oval with oval_decel_burst(fruit_burst)
 }
 
-pattern miracle_fruit {
-    pose: look
-    emit miracle_circle(at: 0.0, origin: (0.0, -0.8, 0.0))
-    emit miracle_ring(at: 0.30, repeat: 2, every: 1.50, phase_step: 22.5)
+@pose(look)
+main {
+    emit(miracle_circle with stop_growth, at: 0.0, origin: (0.0, -0.8, 0.0))
+    emit(miracle_ring, at: 0.30, repeat: 2, every: 1.50, phase_step: 22.5)
 }

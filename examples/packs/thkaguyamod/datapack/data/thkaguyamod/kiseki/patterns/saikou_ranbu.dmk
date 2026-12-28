@@ -1,7 +1,9 @@
 // Colorful Sign "Colorful Light Dance" / Saikou Ranbu (THSC_SaikouRanbu)
 // Hong Meiling — 7-color gravity fountain rings and alternating CW/CCW accelerating spiral rings.
 
-import asset { diamond, orb_glow }
+extern {
+    asset { diamond, orb_glow }
+}
 
 let GRAVITY = -12.0
 
@@ -21,11 +23,6 @@ shot spiral_crystal_cw(hue) {
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.5
     asset: diamond
-    on time(0.55) {
-        turn(55.0)
-        set_speed: 14.0
-        emissive: 2.9
-    }
 }
 
 shot spiral_crystal_ccw(hue) {
@@ -35,10 +32,13 @@ shot spiral_crystal_ccw(hue) {
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.5
     asset: orb_glow
+}
+
+behavior spiral_whip(turn_deg) {
     on time(0.55) {
-        turn(-55.0)
-        set_speed: 14.0
-        emissive: 2.9
+        turn(turn_deg)
+        speed(14.0)
+        emissive(2.9)
     }
 }
 
@@ -47,25 +47,26 @@ emitter fountain_ring_cool {
 }
 
 emitter spiral_ring_cw {
-    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: 14.0): alt(spiral_crystal_cw(0.0), spiral_crystal_cw(28.0), spiral_crystal_cw(55.0), spiral_crystal_cw(125.0), spiral_crystal_cw(188.0), spiral_crystal_cw(232.0), spiral_crystal_cw(290.0))
+    let b = spiral_whip(55.0)
+    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: 14.0): alt(spiral_crystal_cw(0.0) with b, spiral_crystal_cw(28.0) with b, spiral_crystal_cw(55.0) with b, spiral_crystal_cw(125.0) with b, spiral_crystal_cw(188.0) with b, spiral_crystal_cw(232.0) with b, spiral_crystal_cw(290.0) with b)
 }
 
 emitter spiral_ring_ccw {
-    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: -14.0): alt(spiral_crystal_ccw(290.0), spiral_crystal_ccw(232.0), spiral_crystal_ccw(188.0), spiral_crystal_ccw(125.0), spiral_crystal_ccw(55.0), spiral_crystal_ccw(28.0), spiral_crystal_ccw(0.0))
+    let b = spiral_whip(-55.0)
+    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: -14.0): alt(spiral_crystal_ccw(290.0) with b, spiral_crystal_ccw(232.0) with b, spiral_crystal_ccw(188.0) with b, spiral_crystal_ccw(125.0) with b, spiral_crystal_ccw(55.0) with b, spiral_crystal_ccw(28.0) with b, spiral_crystal_ccw(0.0) with b)
 }
 
-pattern saikou_ranbu {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     phase cycle_one {
-        emit fountain_ring_cool(at: 0.05, repeat: 5, every: 0.10, phase_step: 8.0)
-        emit spiral_ring_cw(at: 0.50, repeat: 5, every: 0.10, phase_step: 15.0)
-        emit spiral_ring_ccw(at: 1.00, repeat: 5, every: 0.10, phase_step: -15.0)
+        emit(fountain_ring_cool, at: 0.05, repeat: 5, every: 0.10, phase_step: 8.0)
+        emit(spiral_ring_cw, at: 0.50, repeat: 5, every: 0.10, phase_step: 15.0)
+        emit(spiral_ring_ccw, at: 1.00, repeat: 5, every: 0.10, phase_step: -15.0)
     }
 
     phase cycle_two {
-        emit fountain_ring_cool(at: 1.55, repeat: 5, every: 0.10, phase_step: -8.0)
-        emit spiral_ring_cw(at: 2.00, repeat: 5, every: 0.10, phase_step: 15.0)
-        emit spiral_ring_ccw(at: 2.50, repeat: 5, every: 0.10, phase_step: -15.0)
+        emit(fountain_ring_cool, at: 1.55, repeat: 5, every: 0.10, phase_step: -8.0)
+        emit(spiral_ring_cw, at: 2.00, repeat: 5, every: 0.10, phase_step: 15.0)
+        emit(spiral_ring_ccw, at: 2.50, repeat: 5, every: 0.10, phase_step: -15.0)
     }
 }

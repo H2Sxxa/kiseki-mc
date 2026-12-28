@@ -2,7 +2,9 @@
 // Ported from THSC_Mishagujisama.java (Suwako Moriya)
 // Crisscrossing counter-rotating 32-way green rice rings around the caster.
 
-import asset { rice }
+extern {
+    asset { rice }
+}
 
 shot misha_cw {
     trajectory: linear(14.0)
@@ -12,36 +14,30 @@ shot misha_cw {
     color: hsv(128.0, 0.88, 1.0)
     emissive: 2.3
     asset: rice
-    on time(0.05) {
-        angular_velocity: 24.0
-        speed_scale: 0.55
-    }
-    on time(1.50) {
-        angular_velocity: 0.0
-        speed_scale: 0.35
-    }
 }
 
 shot misha_ccw : misha_cw {
     color: hsv(142.0, 0.85, 1.0)
+}
+
+behavior misha_spin(w) {
     on time(0.05) {
-        angular_velocity: -24.0
-        speed_scale: 0.55
+        omega(w)
+        speed_scale(0.55)
     }
     on time(1.50) {
-        angular_velocity: 0.0
-        speed_scale: 0.35
+        omega(0.0)
+        speed_scale(0.35)
     }
 }
 
 emitter misha_pair {
-    repeat 32 ring(radius: 0.7, phase: 0.0): misha_cw
-    repeat 32 ring(radius: 0.7, phase: 0.0): misha_ccw
+    repeat 32 ring(radius: 0.7, phase: 0.0): misha_cw with misha_spin(24.0)
+    repeat 32 ring(radius: 0.7, phase: 0.0): misha_ccw with misha_spin(-24.0)
 }
 
-pattern mishagujisama {
-    pose: horizontal
-
+@pose(horizontal)
+main {
     // 10 waves every 9 ticks (0.45s) starting at tick 3 (0.15s) across 4.5s
-    emit misha_pair(at: 0.15, repeat: 10, every: 0.45, origin: (0.0, 0.2, 0.0), phase_step: 23.0)
+    emit(misha_pair, at: 0.15, repeat: 10, every: 0.45, origin: (0.0, 0.2, 0.0), phase_step: 23.0)
 }

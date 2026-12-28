@@ -2,7 +2,9 @@
 // Mini-Hakkero charge (0.05s..1.50s), massive piercing rainbow beam (1.50s..4.95s),
 // and 7-way rotating rainbow star barrage accelerating forward along the beam.
 
-import asset { beam_rainbow, star_5, energy_ring, sparkle_4 }
+extern {
+    asset { beam_rainbow, star_5, energy_ring, sparkle_4 }
+}
 
 let BEAM_LEN = 44.0
 
@@ -29,8 +31,7 @@ shot charge_spark {
 shot spark_main_beam {
     trajectory: static()
     sdf: beam(length: BEAM_LEN, radius: 2.1)
-    lifetime: 5.05
-    envelope: (telegraph: 1.45, expand: 0.16, collapse: 0.35)
+    lifetime: envelope(5.05, telegraph: 1.45, expand: 0.16, collapse: 0.35)
     color: rgb(255, 250, 242)
     emissive: 3.6
     asset: beam_rainbow
@@ -62,16 +63,15 @@ emitter hakkero_charge {
     repeat 10 ring(radius: 0.0, phase: 18.0): charge_spark
 }
 
-pattern master_spark {
-    pose: look
-
+@pose(look)
+main {
     phase charge {
-        emit hakkero_charge(at: 0.05)
-        emit spark_main_beam(at: 0.05)
+        emit(hakkero_charge, at: 0.05)
+        emit(spark_main_beam, at: 0.05)
     }
 
     phase spark_barrage {
-        emit spark_shock_ring(at: 1.50, repeat: 10, every: 0.34)
+        emit(spark_shock_ring, at: 1.50, repeat: 10, every: 0.34)
 
         for w in 0..35 {
             let tick = 30.0 + w * 2.0
@@ -83,7 +83,7 @@ pattern master_spark {
                 let a = base_ang + i * (360.0 / 7.0)
                 let vy = 4.0 * sin_deg(a)
                 let vz = 4.0 * cos_deg(a)
-                emit spark_star(hue, vy, vz, g_rate, at: t, origin: (0.4, 0.35 * sin_deg(a), 0.35 * cos_deg(a)))
+                emit(spark_star(hue, vy, vz, g_rate), at: t, origin: (0.4, 0.35 * sin_deg(a), 0.35 * cos_deg(a)))
             }
         }
     }
