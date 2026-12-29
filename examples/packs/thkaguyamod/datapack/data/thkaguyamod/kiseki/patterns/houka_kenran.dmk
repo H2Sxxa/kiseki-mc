@@ -1,15 +1,18 @@
 // Flower Sign "Gorgeous Sweet Flower" / Houka Kenran (THSC_HoukaKenran)
 // Hong Meiling — 7-color rainbow waving ring curtain with periodic 32-way crimson/rainbow pulse rings.
 
+use { sdf_rice, sdf_jewel } from "../lib/common"
+
 extern {
     asset { diamond, orb_glow }
 }
 
 let CRYSTAL_SPEED = 8.0
+let WAVE_HUES = [0.0, 28.0, 55.0, 125.0, 188.0, 232.0, 288.0]
 
 shot rainbow_crystal(hue) {
     trajectory: linear(CRYSTAL_SPEED)
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 3.4
     color: hsv(hue, 0.88, 1.0)
     emissive: 2.2
@@ -18,45 +21,24 @@ shot rainbow_crystal(hue) {
 
 shot pulse_crimson_crystal {
     trajectory: linear(CRYSTAL_SPEED * 1.05)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 3.6
     color: hsv(0.0, 0.90, 1.0)
     emissive: 2.5
     asset: diamond
 }
 
-shot pulse_gold_orb {
-    trajectory: linear(CRYSTAL_SPEED * 0.95)
-    sdf: sphere(0.20)
-    lifetime: 3.6
-    color: hsv(48.0, 0.88, 1.0)
-    emissive: 2.3
-    asset: orb_glow
-}
-
-emitter wave_ring_r {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(0.0)
-}
-emitter wave_ring_o {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(28.0)
-}
-emitter wave_ring_y {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(55.0)
-}
-emitter wave_ring_g {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(125.0)
-}
-emitter wave_ring_c {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(188.0)
-}
-emitter wave_ring_b {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(232.0)
-}
-emitter wave_ring_p {
-    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(288.0)
+emitter wave_ring(hue) {
+    repeat 6 ring(radius: 0.6, phase: 0.0): rainbow_crystal(hue)
 }
 
 emitter crimson_pulse_32 {
+    let pulse_gold_orb = pulse_crimson_crystal {
+        trajectory: linear(CRYSTAL_SPEED * 0.95),
+        color: hsv(48.0, 0.88, 1.0),
+        emissive: 2.3,
+        asset: orb_glow
+    }
     repeat 32 ring(radius: 0.6, phase: 0.0): alt(pulse_crimson_crystal, pulse_gold_orb)
 }
 
@@ -66,33 +48,13 @@ main {
         // 7-color waving counter-rotating 6-way rings over 7.5s
         for c in 0..4 {
             let base_t = c * 1.75
-            let p0 = base_t * 40.0
-            emit(wave_ring_r, at: base_t + 0.00, phase: p0, pitch: sin_deg(p0) * 32.0)
-            emit(wave_ring_r, at: base_t + 0.00, phase: -p0, pitch: -sin_deg(p0) * 32.0)
-
-            let p1 = (base_t + 0.25) * 40.0
-            emit(wave_ring_o, at: base_t + 0.25, phase: p1, pitch: sin_deg(p1) * 32.0)
-            emit(wave_ring_o, at: base_t + 0.25, phase: -p1, pitch: -sin_deg(p1) * 32.0)
-
-            let p2 = (base_t + 0.50) * 40.0
-            emit(wave_ring_y, at: base_t + 0.50, phase: p2, pitch: sin_deg(p2) * 32.0)
-            emit(wave_ring_y, at: base_t + 0.50, phase: -p2, pitch: -sin_deg(p2) * 32.0)
-
-            let p3 = (base_t + 0.75) * 40.0
-            emit(wave_ring_g, at: base_t + 0.75, phase: p3, pitch: sin_deg(p3) * 32.0)
-            emit(wave_ring_g, at: base_t + 0.75, phase: -p3, pitch: -sin_deg(p3) * 32.0)
-
-            let p4 = (base_t + 1.00) * 40.0
-            emit(wave_ring_c, at: base_t + 1.00, phase: p4, pitch: sin_deg(p4) * 32.0)
-            emit(wave_ring_c, at: base_t + 1.00, phase: -p4, pitch: -sin_deg(p4) * 32.0)
-
-            let p5 = (base_t + 1.25) * 40.0
-            emit(wave_ring_b, at: base_t + 1.25, phase: p5, pitch: sin_deg(p5) * 32.0)
-            emit(wave_ring_b, at: base_t + 1.25, phase: -p5, pitch: -sin_deg(p5) * 32.0)
-
-            let p6 = (base_t + 1.50) * 40.0
-            emit(wave_ring_p, at: base_t + 1.50, phase: p6, pitch: sin_deg(p6) * 32.0)
-            emit(wave_ring_p, at: base_t + 1.50, phase: -p6, pitch: -sin_deg(p6) * 32.0)
+            for i in 0..len(WAVE_HUES) {
+                let t = base_t + i * 0.25
+                let p = t * 40.0
+                let ring_e = wave_ring(WAVE_HUES[i])
+                emit(ring_e, at: t, phase: p, pitch: sin_deg(p) * 32.0)
+                emit(ring_e, at: t, phase: -p, pitch: -sin_deg(p) * 32.0)
+            }
         }
     }
 

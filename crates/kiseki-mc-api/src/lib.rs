@@ -391,8 +391,56 @@ pub fn native_advance_overworld_tick() -> i64 {
     native_advance_dimension_tick(0)
 }
 
+static DATAPACK_DMK_MODULES: OnceLock<std::sync::RwLock<kiseki_mc_core::MemoryModuleResolver>> =
+    OnceLock::new();
+
+fn datapack_dmk_modules() -> &'static std::sync::RwLock<kiseki_mc_core::MemoryModuleResolver> {
+    DATAPACK_DMK_MODULES.get_or_init(|| std::sync::RwLock::new(kiseki_mc_core::MemoryModuleResolver::new()))
+}
+
+/// Clears cached datapack `.dmk` library modules before a `/reload`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_clear_datapack_libs() {
+    if let Ok(mut guard) = datapack_dmk_modules().write() {
+        *guard = kiseki_mc_core::MemoryModuleResolver::new();
+    }
+}
+
+/// Registers a reusable `.dmk` library module from `data/<ns>/kiseki/lib/<path>.dmk`.
+#[mocha_native(class = "dev/kiseki/internal/KisekiRuntime")]
+pub fn native_register_datapack_lib(namespace: String, path: String, bytes: Vec<u8>) -> bool {
+    let Ok(source) = String::from_utf8(bytes) else {
+        eprintln!("[kiseki-mc] invalid UTF-8 in library data/{namespace}/{path}");
+        return false;
+    };
+    let module_key = format!("{namespace}/{path}");
+    if let Ok(mut guard) = datapack_dmk_modules().write() {
+        guard.insert(module_key, source);
+        return true;
+    }
+    false
+}
+
 /// Registers (or hot-replaces) a named `.dmk` spell on both server and client registries.
 pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId, usize), String> {
+    register_named_dmk_spell_inner(name, dmk_source, None)
+}
+
+/// Registers (or hot-replaces) a named `.dmk` spell with relative module resolution.
+pub fn register_named_dmk_spell_with_resolver(
+    name: &str,
+    dmk_source: &str,
+    current_path: &str,
+    resolver: std::sync::Arc<kiseki_mc_core::MemoryModuleResolver>,
+) -> Result<(SpellId, usize), String> {
+    register_named_dmk_spell_inner(name, dmk_source, Some((current_path, resolver)))
+}
+
+fn register_named_dmk_spell_inner(
+    name: &str,
+    dmk_source: &str,
+    module_ctx: Option<(&str, std::sync::Arc<kiseki_mc_core::MemoryModuleResolver>)>,
+) -> Result<(SpellId, usize), String> {
     let docs = spells::parse_import_doc_comments(dmk_source);
     let id = spells::lookup_named_spell(name)
         .unwrap_or_else(|| spells::upsert_named_spell_id(name, 0, docs.clone()));
@@ -404,10 +452,16 @@ pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId
         let Ok(mut server) = lock.lock() else {
             return Err("server scheduler lock poisoned".to_string());
         };
-        let asset = server
-            .spells_mut()
-            .register_dmk(id, dmk_source)
-            .map_err(|e| e.to_string())?;
+        let asset = match &module_ctx {
+            Some((current_path, resolver)) => server
+                .spells_mut()
+                .register_dmk_with_resolver(id, dmk_source, current_path, std::sync::Arc::clone(resolver))
+                .map_err(|e| e.to_string())?,
+            None => server
+                .spells_mut()
+                .register_dmk(id, dmk_source)
+                .map_err(|e| e.to_string())?,
+        };
         let syms: Vec<String> = asset
             .manifest
             .bindings
@@ -429,10 +483,25 @@ pub fn register_named_dmk_spell(name: &str, dmk_source: &str) -> Result<(SpellId
     }
 
     if let Ok(mut client) = client_scheduler().lock() {
-        client
-            .spells_mut()
-            .register_dmk(id, dmk_source)
-            .map_err(|e| e.to_string())?;
+        match &module_ctx {
+            Some((current_path, resolver)) => {
+                client
+                    .spells_mut()
+                    .register_dmk_with_resolver(
+                        id,
+                        dmk_source,
+                        current_path,
+                        std::sync::Arc::clone(resolver),
+                    )
+                    .map_err(|e| e.to_string())?;
+            }
+            None => {
+                client
+                    .spells_mut()
+                    .register_dmk(id, dmk_source)
+                    .map_err(|e| e.to_string())?;
+            }
+        }
     }
 
     spells::upsert_named_spell_id(name, count, docs);
@@ -467,6 +536,15 @@ pub fn native_register_datapack_dmk(namespace: String, path: String, bytes: Vec<
         eprintln!("[kiseki-mc] invalid UTF-8 in data/{namespace}/{path}");
         return false;
     };
+    let module_key = format!("{namespace}/{path}");
+    let resolver_snap = {
+        if let Ok(mut guard) = datapack_dmk_modules().write() {
+            guard.insert(module_key.clone(), source.clone());
+            std::sync::Arc::new(guard.clone())
+        } else {
+            std::sync::Arc::new(kiseki_mc_core::MemoryModuleResolver::new())
+        }
+    };
     let stem = path
         .strip_prefix("kiseki/patterns/")
         .unwrap_or(&path);
@@ -475,10 +553,15 @@ pub fn native_register_datapack_dmk(namespace: String, path: String, bytes: Vec<
         .or_else(|| stem.strip_suffix(".DMK"))
         .unwrap_or(stem);
     let full_id = format!("{namespace}:{stem}");
-    match register_named_dmk_spell(&full_id, &source) {
+    match register_named_dmk_spell_with_resolver(&full_id, &source, &module_key, resolver_snap.clone()) {
         Ok(_) => {
             if namespace == "kiseki" && stem == "demo" {
-                let _ = register_named_dmk_spell("demo", &source);
+                let _ = register_named_dmk_spell_with_resolver(
+                    "demo",
+                    &source,
+                    &module_key,
+                    resolver_snap,
+                );
             }
             true
         }

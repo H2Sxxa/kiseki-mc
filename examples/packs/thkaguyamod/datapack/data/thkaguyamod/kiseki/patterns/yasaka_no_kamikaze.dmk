@@ -6,9 +6,11 @@ extern {
     asset { rice }
 }
 
+use { sdf_rice } from "../lib/common"
+
 shot wind_rice(hue, em) {
     trajectory: linear(8.0)
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     scale: 0.9
     lifetime: 2.0
     color: hsv(hue, 0.88, 1.0)

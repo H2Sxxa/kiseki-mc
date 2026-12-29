@@ -1,13 +1,15 @@
 // Wriggle Sign "Little Bug Storm" (THSC_LittleBugStorm)
 // Wriggle Nightbug — 4-phase rotating bug spheres with scale growth, firefly flicker, and sharp timed turns.
 
+use { sdf_rice } from "../lib/common"
+
 extern {
     asset { rice, orb_glow }
 }
 
 shot bug_swarm_base {
     trajectory: accel(vel: (12.0, 0.0, 0.0), acc: (-10.0, 0.0, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 5.5
     color: rgb(245, 250, 255)
     emissive: 2.0

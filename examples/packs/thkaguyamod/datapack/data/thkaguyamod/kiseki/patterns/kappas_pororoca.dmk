@@ -4,23 +4,20 @@
 // on time { burst(...) } into cascades of parabolic water droplets.
 // @world floor
 
+use { sdf_orb } from "../lib/common"
+
 extern {
     asset { orb_glow, orb }
 }
 
 shot water_droplet_fwd {
     trajectory: accel(vel: (12.0, 3.6, 0.0), acc: (0.0, -12.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.90
     lifetime: 4.5
     color: hsv(204.0, 0.85, 1.0)
     emissive: 2.3
     asset: orb
-}
-
-shot water_droplet_high : water_droplet_fwd {
-    trajectory: accel(vel: (10.5, 5.2, 0.0), acc: (0.0, -12.0, 0.0))
-    color: hsv(194.0, 0.78, 1.0)
 }
 
 shot pororoca_bouncer {
@@ -43,10 +40,6 @@ shot pororoca_splitter {
     asset: orb_glow
 }
 
-shot pororoca_crest : pororoca_splitter {
-    trajectory: accel(vel: (3.6, 6.2, 0.0), acc: (0.0, -12.0, 0.0))
-}
-
 behavior bounce(restitution = 0.90, bounces = 4) {
     on wall_hit {
         reflect(restitution: restitution, max_bounces: bounces)
@@ -61,6 +54,10 @@ behavior burst_at(delay, sub) {
 
 emitter water_splash(phase_deg) {
     let drop_bounce = bounce(0.85, 1)
+    let water_droplet_high = water_droplet_fwd {
+        trajectory: accel(vel: (10.5, 5.2, 0.0), acc: (0.0, -12.0, 0.0)),
+        color: hsv(194.0, 0.78, 1.0)
+    }
     repeat 7 fan(spread: 36.0, radius: 0.2, phase: phase_deg): alt(water_droplet_fwd with drop_bounce, water_droplet_high with drop_bounce)
 }
 
@@ -70,6 +67,7 @@ main {
         let splash_left = water_splash(-90.0)
         let splash_right = water_splash(90.0)
         let bouncer = pororoca_bouncer with bounce(0.90, 4)
+        let pororoca_crest = pororoca_splitter { trajectory: accel(vel: (3.6, 6.2, 0.0), acc: (0.0, -12.0, 0.0)) }
 
         emit(bouncer, at: 0.50, repeat: 13, every: 0.50, yaw: 90.0)
         emit(bouncer, at: 0.50, repeat: 13, every: 0.50, yaw: -90.0)

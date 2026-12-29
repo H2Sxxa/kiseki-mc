@@ -3,25 +3,16 @@ extern {
     asset { rice, orb_glow }
 }
 
-let SAKURA_PINK = rgb(255, 165, 210)
-let SAKURA_WHITE = rgb(255, 240, 248)
-let SAKURA_DEEP = rgb(255, 95, 160)
+use { sdf_rice } from "../lib/common"
 
-shot petal_cw {
+let SAKURA_COLORS = [rgb(255, 165, 210), rgb(255, 240, 248), rgb(255, 95, 160)]
+
+shot petal {
     trajectory: linear(origin: (0.0, 0.4, 0.0), vel: (7.5, 0.25, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 4.5
-    color: SAKURA_PINK
+    color: SAKURA_COLORS[0]
     emissive: 2.2
-    asset: rice
-}
-
-shot petal_ccw {
-    trajectory: linear(origin: (0.0, 0.4, 0.0), vel: (7.5, 0.25, 0.0))
-    sdf: sphere(0.18)
-    lifetime: 4.5
-    color: SAKURA_WHITE
-    emissive: 2.3
     asset: rice
 }
 
@@ -29,7 +20,7 @@ shot blossom_core {
     trajectory: accel(origin: (0.0, 0.8, 0.0), vel: (5.2, 1.4, 0.0), acc: (0.0, -0.45, 0.0))
     sdf: sphere(0.28)
     lifetime: 4.0
-    color: SAKURA_DEEP
+    color: SAKURA_COLORS[2]
     emissive: 2.6
     asset: orb_glow
 }
@@ -42,11 +33,15 @@ behavior petal_curve(yaw) {
 }
 
 emitter sakura_ring_a {
-    repeat 24 ring(radius: 0.8, phase: 0.0, tilt: 14.0): alt(petal_cw with petal_curve(18.0), petal_ccw with petal_curve(-18.0))
+    let cw = petal with petal_curve(18.0)
+    let ccw = petal { color: SAKURA_COLORS[1], emissive: 2.3 } with petal_curve(-18.0)
+    repeat 24 ring(radius: 0.8, phase: 0.0, tilt: 14.0): alt(cw, ccw)
 }
 
 emitter sakura_ring_b {
-    repeat 24 ring(radius: 0.8, phase: 7.5, tilt: -14.0): alt(petal_ccw with petal_curve(-18.0), petal_cw with petal_curve(18.0))
+    let cw = petal with petal_curve(18.0)
+    let ccw = petal { color: SAKURA_COLORS[1], emissive: 2.3 } with petal_curve(-18.0)
+    repeat 24 ring(radius: 0.8, phase: 7.5, tilt: -14.0): alt(ccw, cw)
 }
 
 emitter blossom_crown {

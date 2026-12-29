@@ -4,13 +4,13 @@ extern {
     asset { orb_glow, amulet }
 }
 
-let FAITH_GREEN = rgb(80, 245, 130)
-let FAITH_PINK = rgb(255, 115, 195)
+use { sdf_amulet, sdf_heart } from "../lib/common"
+
 let FAITH_RED = rgb(255, 65, 85)
 
 shot faith_petal(hue) {
     trajectory: linear(origin: (0.0, 0.8, 0.0), vel: (1.2, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_heart
     lifetime: 5.5
     color: hsv(hue, 0.85, 1.0)
     emissive: 2.5
@@ -26,7 +26,7 @@ behavior faith_bloom(spd) {
 
 shot shrine_amulet {
     trajectory: linear(origin: (0.0, 1.2, 0.0), vel: (8.5, 0.0, 0.0))
-    sdf: sphere(0.20)
+    sdf: sdf_amulet
     lifetime: 4.0
     color: FAITH_RED
     emissive: 2.4

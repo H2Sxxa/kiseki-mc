@@ -4,6 +4,8 @@ extern {
     asset { beam_laser, orb_glow }
 }
 
+use { sdf_large } from "../lib/common"
+
 let CRIMSON = rgb(255, 35, 60)
 let RUBY = rgb(255, 75, 105)
 
@@ -19,7 +21,7 @@ shot cage_beam {
 
 shot scarlet_orb {
     trajectory: linear(origin: (0.0, 9.0, 0.0), vel: (9.5, -1.2, 0.0))
-    sdf: sphere(0.32)
+    sdf: sdf_large
     lifetime: 4.0
     color: RUBY
     emissive: 2.5

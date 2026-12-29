@@ -5,6 +5,8 @@ extern {
     asset { beam_laser, star_5, orb_glow, energy_ring }
 }
 
+use { sdf_jewel, sdf_medium } from "../lib/common"
+
 let LASER_LEN = 20.8
 let LASER_RAD = 0.35
 let ORBIT_RAD = 1.5
@@ -33,7 +35,7 @@ shot nd_charge_ring {
 
 shot nd_star(hue, spd) {
     trajectory: linear(spd)
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     lifetime: 2.8
     color: hsv(hue, 0.86, 1.0)
     emissive: 2.4
@@ -42,7 +44,7 @@ shot nd_star(hue, spd) {
 
 shot nd_orb(hue, spd) {
     trajectory: linear(spd)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 3.0
     color: hsv(hue, 0.78, 1.0)
     emissive: 2.2

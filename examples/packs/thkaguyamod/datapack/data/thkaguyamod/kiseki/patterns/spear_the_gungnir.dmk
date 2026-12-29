@@ -5,6 +5,8 @@ extern {
     asset { beam_solid, beam_laser, diamond, orb_glow, energy_ring }
 }
 
+use { sdf_jewel, sdf_medium } from "../lib/common"
+
 let SPEAR_LEN = 38.0
 let SPEAR_SPEED = 36.0
 
@@ -50,7 +52,7 @@ shot gungnir_shock_ring {
 
 shot scarlet_wing_diamond(spd, hue) {
     trajectory: accel(vel: (spd, 0.0, 0.0), acc: (-2.5, 0.0, 0.0))
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 2.4
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.5
@@ -59,7 +61,7 @@ shot scarlet_wing_diamond(spd, hue) {
 
 shot scarlet_orb {
     trajectory: linear(11.5)
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     lifetime: 2.4
     color: hsv(355.0, 0.92, 1.0)
     emissive: 2.6

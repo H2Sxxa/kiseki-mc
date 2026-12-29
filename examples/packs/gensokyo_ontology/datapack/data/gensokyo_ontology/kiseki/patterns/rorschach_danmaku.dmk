@@ -5,9 +5,11 @@ extern {
     asset { orb }
 }
 
+use { sdf_orb } from "../lib/common"
+
 shot inkblot(hue) {
     trajectory: linear(origin: (0.0, 2.0, 0.0), vel: (0.4, 0.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     lifetime: 5.8
     color: hsv(hue, 0.88, 1.0)
     emissive: 2.5

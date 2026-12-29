@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kiseki_core::{BindingKind, HostBindings};
-use kiseki_dsl::{CompileBudget, compile_dmk_to_kir, compile_dmk_to_kir_with_params};
+use kiseki_dsl::{
+    CompileBudget, MemoryModuleResolver, compile_dmk_to_kir, compile_dmk_to_kir_with_params,
+    compile_dmk_to_kir_with_resolver,
+};
 use kiseki_ir::{Aabb3, BindingManifest, CURRENT_SCHEMA_VERSION, KirProgram, PoseMode, Vec3};
 
 use crate::error::BridgeError;
@@ -72,6 +75,10 @@ pub struct SpellAsset {
     /// Optional original `.dmk` source retained when the pattern declares `import param` symbols
     /// so each cast can specialize deterministically with host params / `seed = cast_id`.
     pub dmk_source: Option<Arc<str>>,
+    /// Logical `.dmk` path used when re-specializing parameterized patterns that use `use ... from`.
+    pub dmk_path: Option<Arc<str>>,
+    /// Snapshot of in-memory `.dmk` library modules for re-specializing parameterized patterns.
+    pub resolver: Option<Arc<MemoryModuleResolver>>,
     /// Exact total expanded instance count.
     pub instance_count: usize,
     /// Estimated maximum natural end time in local spell seconds.
@@ -146,7 +153,16 @@ impl SpellAsset {
                 params.insert(entry.symbol.clone(), def);
             }
         }
-        let specialized = compile_dmk_to_kir_with_params(src, CompileBudget::default(), &params)?;
+        let specialized = match (self.dmk_path.as_deref(), self.resolver.as_deref()) {
+            (Some(path), Some(resolver)) => compile_dmk_to_kir_with_resolver(
+                src,
+                path,
+                CompileBudget::default(),
+                &params,
+                resolver,
+            )?,
+            _ => compile_dmk_to_kir_with_params(src, CompileBudget::default(), &params)?,
+        };
         Ok(Cow::Owned(specialized))
     }
 
@@ -213,6 +229,17 @@ impl SpellRegistry {
         kir_bytes: Vec<u8>,
         dmk_source: Option<&str>,
     ) -> Result<&SpellAsset, BridgeError> {
+        self.register_kir_with_module(id, kir_bytes, dmk_source, None, None)
+    }
+
+    fn register_kir_with_module(
+        &mut self,
+        id: SpellId,
+        kir_bytes: Vec<u8>,
+        dmk_source: Option<&str>,
+        dmk_path: Option<&str>,
+        resolver: Option<Arc<MemoryModuleResolver>>,
+    ) -> Result<&SpellAsset, BridgeError> {
         let program = KirProgram::decode(&kir_bytes, CURRENT_SCHEMA_VERSION)?;
         let instance_count = program.total_instance_count()?;
         let max_end_time = program.estimated_max_end_time();
@@ -237,6 +264,12 @@ impl SpellRegistry {
             } else {
                 None
             },
+            dmk_path: if has_params {
+                dmk_path.map(Arc::from)
+            } else {
+                None
+            },
+            resolver: if has_params { resolver } else { None },
             instance_count,
             max_end_time,
             local_bounds,
@@ -253,6 +286,32 @@ impl SpellRegistry {
     pub fn register_dmk(&mut self, id: SpellId, dmk_source: &str) -> Result<&SpellAsset, BridgeError> {
         let kir = compile_dmk_to_kir(dmk_source)?;
         self.register_kir_with_source(id, kir, Some(dmk_source))
+    }
+
+    /// Compiles `.dmk` source text with relative `use ... from "./..."` module resolution and
+    /// registers it under `id`.
+    pub fn register_dmk_with_resolver(
+        &mut self,
+        id: SpellId,
+        dmk_source: &str,
+        current_path: &str,
+        resolver: Arc<MemoryModuleResolver>,
+    ) -> Result<&SpellAsset, BridgeError> {
+        let empty = HashMap::new();
+        let kir = compile_dmk_to_kir_with_resolver(
+            dmk_source,
+            current_path,
+            CompileBudget::default(),
+            &empty,
+            resolver.as_ref(),
+        )?;
+        self.register_kir_with_module(
+            id,
+            kir,
+            Some(dmk_source),
+            Some(current_path),
+            Some(resolver),
+        )
     }
 
     /// Looks up a registered spell asset by `id`.

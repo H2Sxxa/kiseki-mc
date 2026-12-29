@@ -4,9 +4,11 @@ extern {
     asset { heart }
 }
 
+use { sdf_heart } from "../lib/common"
+
 shot mania_heart {
     trajectory: linear(10.0)
-    sdf: sphere(0.24)
+    sdf: sdf_heart
     lifetime: 3.6
     color: rgb(255, 95, 175)
     emissive: 2.5
@@ -15,7 +17,7 @@ shot mania_heart {
 
 shot depress_heart {
     trajectory: linear(-5.8)
-    sdf: sphere(0.24)
+    sdf: sdf_heart
     lifetime: 3.8
     color: rgb(75, 235, 255)
     emissive: 2.5

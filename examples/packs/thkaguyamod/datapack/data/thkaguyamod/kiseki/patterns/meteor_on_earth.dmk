@@ -1,6 +1,8 @@
 // Firefly Sign "Meteor on Earth" (THSC_MeteorOnEarth)
 // Wriggle Nightbug — arcing green meteor orbs shedding hovering aqua/lime rice trails that accelerate outward.
 
+use { sdf_large } from "../lib/common"
+
 extern {
     asset { orb_glow, rice }
 }
@@ -14,24 +16,11 @@ shot trail_rice_aqua {
     asset: rice
 }
 
-shot trail_rice_lime : trail_rice_aqua {
-    color: hsv(112.0, 0.82, 1.0)
-}
-
 shot meteor_orb_cw {
     trajectory: arc(radius: 4.5, omega: 40.0, vy: 0.4)
-    sdf: sphere(0.32)
+    sdf: sdf_large
     lifetime: 3.0
     color: hsv(118.0, 0.90, 1.0)
-    emissive: 3.0
-    asset: orb_glow
-}
-
-shot meteor_orb_ccw {
-    trajectory: arc(radius: 4.5, omega: -40.0, vy: -0.4)
-    sdf: sphere(0.32)
-    lifetime: 3.0
-    color: hsv(132.0, 0.88, 1.0)
     emissive: 3.0
     asset: orb_glow
 }
@@ -51,6 +40,7 @@ behavior shed_trail(sub) {
 }
 
 emitter meteor_trail_drop {
+    let trail_rice_lime = trail_rice_aqua { color: hsv(112.0, 0.82, 1.0) }
     repeat 3 ring(radius: 0.15, phase: 0.0): alt(
         trail_rice_aqua with rice_surge(10.0, 155.0, 0.82, 2.8),
         trail_rice_lime with rice_surge(9.2, 86.0, 0.88, 2.9),
@@ -70,6 +60,10 @@ main {
     }
 
     phase second_meteor_wave {
+        let meteor_orb_ccw = meteor_orb_cw {
+            trajectory: arc(radius: 4.5, omega: -40.0, vy: -0.4),
+            color: hsv(132.0, 0.88, 1.0)
+        }
         // time == 65 ticks -> 3.25s
         emit(meteor_ring(meteor_orb_ccw, 15.0, -28.0), at: 3.25)
         emit(meteor_ring(meteor_orb_ccw, 45.0, 45.0), at: 3.25)

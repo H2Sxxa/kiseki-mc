@@ -6,18 +6,16 @@ extern {
     asset { rice }
 }
 
+use { sdf_rice } from "../lib/common"
+
 shot misha_cw {
     trajectory: linear(14.0)
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     scale: 0.9
     lifetime: 6.0
     color: hsv(128.0, 0.88, 1.0)
     emissive: 2.3
     asset: rice
-}
-
-shot misha_ccw : misha_cw {
-    color: hsv(142.0, 0.85, 1.0)
 }
 
 behavior misha_spin(w) {
@@ -33,7 +31,7 @@ behavior misha_spin(w) {
 
 emitter misha_pair {
     repeat 32 ring(radius: 0.7, phase: 0.0): misha_cw with misha_spin(24.0)
-    repeat 32 ring(radius: 0.7, phase: 0.0): misha_ccw with misha_spin(-24.0)
+    repeat 32 ring(radius: 0.7, phase: 0.0): misha_cw { color: hsv(142.0, 0.85, 1.0) } with misha_spin(-24.0)
 }
 
 @pose(horizontal)

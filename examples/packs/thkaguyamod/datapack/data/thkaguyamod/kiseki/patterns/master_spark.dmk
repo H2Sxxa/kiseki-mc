@@ -2,6 +2,8 @@
 // Mini-Hakkero charge (0.05s..1.50s), massive piercing rainbow beam (1.50s..4.95s),
 // and 7-way rotating rainbow star barrage accelerating forward along the beam.
 
+use { sdf_jewel, sdf_large } from "../lib/common"
+
 extern {
     asset { beam_rainbow, star_5, energy_ring, sparkle_4 }
 }
@@ -10,7 +12,7 @@ let BEAM_LEN = 44.0
 
 shot hakkero_sigil {
     trajectory: linear(1.5)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 1.40
     color: hsva(52.0, 0.88, 1.0, 0.90)
     emissive: 2.8
@@ -50,7 +52,7 @@ shot spark_shock_ring {
 
 shot spark_star(hue, vy, vz, ax) {
     trajectory: accel(vel: (4.0, vy, vz), acc: (ax, 0.0, 0.0))
-    sdf: sphere(0.32)
+    sdf: sdf_large
     scale: 1.15
     lifetime: 2.75
     color: hsv(hue, 0.90, 1.0)

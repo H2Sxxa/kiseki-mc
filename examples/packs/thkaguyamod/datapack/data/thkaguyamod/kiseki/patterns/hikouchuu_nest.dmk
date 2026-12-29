@@ -2,6 +2,8 @@
 // 16 spatial gaps open around the caster at randomized 3D offsets,
 // each firing a piercing violet laser and twin fans of luminous light-insect needles.
 
+use { sdf_rice } from "../lib/common"
+
 extern {
     asset { energy_ring, beam_laser, rice, sparkle_4 }
 }
@@ -29,17 +31,12 @@ shot nest_laser {
 
 shot light_insect_needle {
     trajectory: accel(vel: (6.0, 0.0, 0.0), acc: (10.0, 0.0, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     scale: 0.95
     lifetime: 2.6
     color: hsv(192.0, 0.80, 1.0)
     emissive: 2.7
     asset: rice
-}
-
-shot light_insect_spark : light_insect_needle {
-    color: hsv(52.0, 0.85, 1.0)
-    asset: sparkle_4
 }
 
 behavior needle_cruise {
@@ -50,12 +47,14 @@ behavior needle_cruise {
 }
 
 emitter gap_volley {
+    let light_insect_spark = light_insect_needle { color: hsv(52.0, 0.85, 1.0), asset: sparkle_4 }
     repeat 1 point(): sukima_portal
     repeat 1 point(): nest_laser
     repeat 7 fan(spread: 42.0, radius: 0.4): alt(light_insect_needle with needle_cruise, light_insect_spark with needle_cruise)
 }
 
 emitter gap_followup {
+    let light_insect_spark = light_insect_needle { color: hsv(52.0, 0.85, 1.0), asset: sparkle_4 }
     repeat 7 fan(spread: 56.0, radius: 0.4): alt(light_insect_spark with needle_cruise, light_insect_needle with needle_cruise)
 }
 

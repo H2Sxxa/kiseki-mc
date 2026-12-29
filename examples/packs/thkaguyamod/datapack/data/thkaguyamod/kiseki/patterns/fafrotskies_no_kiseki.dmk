@@ -2,13 +2,15 @@
 // Ported from THSC_Fafurotskies_no_Kiseki.java (Sanae Kochiya)
 // Upward parabolic aqua water orbs splitting at apex into falling colorful rain shards.
 
+use { sdf_orb, sdf_rice, sdf_large } from "../lib/common"
+
 extern {
     asset { orb_glow, diamond, rice }
 }
 
 shot rain_blade(hue, vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.9
     lifetime: 6.0
     color: hsv(hue, 0.85, 1.0)
@@ -18,7 +20,7 @@ shot rain_blade(hue, vx, vy) {
 
 shot rain_drop(hue, vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     scale: 0.85
     lifetime: 6.0
     color: hsv(hue, 0.88, 1.0)
@@ -41,7 +43,7 @@ emitter fafrotskies_burst {
 
 shot water_orb(vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -12.0, 0.0))
-    sdf: sphere(0.32)
+    sdf: sdf_large
     scale: 1.05
     lifetime: 1.05
     color: hsv(188.0, 0.88, 1.0)

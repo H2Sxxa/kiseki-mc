@@ -1,6 +1,8 @@
 // Thunder Arrow "Gagouji Cyclone" (THSC_GagoujiCyclone)
 // Soga no Tojiko — zig-zagging lightning arrow rings, thunder orb rings, and delayed homing crimson arrows.
 
+use { sdf_rice, sdf_medium } from "../lib/common"
+
 extern {
     asset { arrow, orb_glow }
     tag { target }
@@ -8,7 +10,7 @@ extern {
 
 shot thunder_arrow_zigzag {
     trajectory: accel(vel: (18.0, 0.0, 0.0), acc: (-18.0, 0.0, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 2.6
     color: hsv(52.0, 0.92, 1.0)
     emissive: 2.6
@@ -38,7 +40,7 @@ behavior zigzag_flight {
 
 shot thunder_circle_orb {
     trajectory: accel(vel: (18.0, 0.0, 0.0), acc: (-14.0, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     lifetime: 4.5
     color: hsv(48.0, 0.88, 1.0)
     emissive: 2.4
@@ -53,7 +55,7 @@ behavior orb_slowdown {
 
 shot thunder_homing_arrow {
     trajectory: accel(vel: (14.0, 0.0, 0.0), acc: (-12.0, 0.0, 0.0))
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 4.2
     color: hsv(6.0, 0.90, 1.0)
     emissive: 2.6

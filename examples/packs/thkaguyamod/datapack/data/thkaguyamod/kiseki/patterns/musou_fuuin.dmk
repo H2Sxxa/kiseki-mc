@@ -7,9 +7,22 @@ extern {
     tag { target }
 }
 
+use { sdf_medium, sdf_rice } from "../lib/common"
+
+let POP_HUES = [0.0, 34.0, 58.0, 128.0, 190.0, 232.0, 292.0]
+let POP_ORIGINS = [
+    (2.0, 0.8, 0.0),
+    (1.2, 1.0, 1.6),
+    (-0.5, 0.9, 1.9),
+    (-1.8, 0.7, 0.8),
+    (-1.8, 0.8, -0.8),
+    (-0.5, 1.0, -1.9),
+    (1.2, 0.9, -1.6),
+]
+
 shot seal_halo {
     trajectory: linear(1.8)
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     lifetime: 0.9
     color: hsva(350.0, 0.78, 1.0, 0.85)
     emissive: 2.4
@@ -19,7 +32,7 @@ shot seal_halo {
 
 shot burst_sparkle(hue) {
     trajectory: linear(5.5)
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 0.75
     color: hsv(hue, 0.88, 1.0)
     emissive: 2.6
@@ -27,32 +40,8 @@ shot burst_sparkle(hue) {
     hit: none
 }
 
-emitter seal_pop_red {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(0.0)
-}
-
-emitter seal_pop_orange {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(34.0)
-}
-
-emitter seal_pop_yellow {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(58.0)
-}
-
-emitter seal_pop_green {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(128.0)
-}
-
-emitter seal_pop_cyan {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(190.0)
-}
-
-emitter seal_pop_blue {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(232.0)
-}
-
-emitter seal_pop_purple {
-    repeat 7 sphere(radius: 0.15): burst_sparkle(292.0)
+emitter seal_pop(hue) {
+    repeat 7 sphere(radius: 0.15): burst_sparkle(hue)
 }
 
 shot musou_orb(hue) {
@@ -105,12 +94,8 @@ main {
     }
 
     phase afterglow {
-        emit(seal_pop_red, at: 3.80, origin: (2.0, 0.8, 0.0))
-        emit(seal_pop_orange, at: 3.90, origin: (1.2, 1.0, 1.6))
-        emit(seal_pop_yellow, at: 4.00, origin: (-0.5, 0.9, 1.9))
-        emit(seal_pop_green, at: 4.10, origin: (-1.8, 0.7, 0.8))
-        emit(seal_pop_cyan, at: 4.20, origin: (-1.8, 0.8, -0.8))
-        emit(seal_pop_blue, at: 4.30, origin: (-0.5, 1.0, -1.9))
-        emit(seal_pop_purple, at: 4.40, origin: (1.2, 0.9, -1.6))
+        for i in 0..len(POP_HUES) {
+            emit(seal_pop(POP_HUES[i]), at: 3.80 + i * 0.10, origin: POP_ORIGINS[i])
+        }
     }
 }

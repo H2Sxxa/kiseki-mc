@@ -23,6 +23,7 @@ pub use kiseki_core::{
     AnalyticSolid, BindingKind, EntityContact, EntitySnapshot, EntityVolume, HostBindings, SimTime,
     Vec3, VoxelDelta,
 };
+pub use kiseki_dsl::MemoryModuleResolver;
 pub use kiseki_ir::{BindingEntry, BindingManifest, HitPolicy};
 pub use kiseki_render::{
     CameraSnapshot, ExportBatch, ExportInstanceAbi, GpuSegmentAbi, GpuSegmentBatch,

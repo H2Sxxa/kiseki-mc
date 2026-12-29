@@ -6,6 +6,8 @@ extern {
     tag { target }
 }
 
+use { sdf_jewel, sdf_orb } from "../lib/common"
+
 let BEAM_LEN = 38.0
 let AIM_SPEED = 11.5
 
@@ -31,7 +33,7 @@ shot cage_moon_beam {
 
 shot moonlight_aim_orb {
     trajectory: linear(AIM_SPEED)
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     lifetime: 2.8
     color: hsv(205.0, 0.65, 1.0)
     emissive: 2.5
@@ -46,7 +48,7 @@ behavior aim_at_target(spd) {
 
 shot moonlight_fan_orb {
     trajectory: linear(10.0)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 2.8
     color: hsv(230.0, 0.72, 1.0)
     emissive: 2.3
@@ -55,7 +57,7 @@ shot moonlight_fan_orb {
 
 shot moonlight_crescent {
     trajectory: linear(9.2)
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     lifetime: 2.8
     color: rgb(225, 238, 255)
     emissive: 2.6

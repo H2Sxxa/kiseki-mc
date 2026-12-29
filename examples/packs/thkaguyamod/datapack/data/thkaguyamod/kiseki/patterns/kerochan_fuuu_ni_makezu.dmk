@@ -2,13 +2,15 @@
 // Ported from THSC_Kerochan_Fuuu_ni_Makezu.java (Suwako Moriya)
 // 4-way oscillating parabolic blue rain fountain + random aqua rice downpour.
 
+use { sdf_tiny, sdf_orb } from "../lib/common"
+
 extern {
     asset { orb_glow, rice }
 }
 
 shot blue_rain(vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -4.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     lifetime: 6.0
     color: hsv(215.0, 0.86, 1.0)
     emissive: 2.2
@@ -17,7 +19,7 @@ shot blue_rain(vx, vy) {
 
 shot aqua_rice(vx, vy) {
     trajectory: accel(vel: (vx, vy, 0.0), acc: (0.0, -7.2, 0.0))
-    sdf: sphere(0.15)
+    sdf: sdf_tiny
     lifetime: 6.0
     color: hsv(185.0, 0.88, 1.0)
     emissive: 2.0

@@ -6,9 +6,11 @@ extern {
     asset { orb_glow }
 }
 
+use { sdf_medium } from "../lib/common"
+
 shot wave_particle_orb {
     trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (10.0, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     scale: 0.95
     lifetime: 2.0
     color: hsv(284.0, 0.82, 1.0)

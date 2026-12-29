@@ -1,0 +1,28 @@
+// Shared SDF hitboxes and color palettes for THKaguyaMod spell cards.
+
+// Standardized bullet hitboxes (single source of truth for collision tuning)
+let sdf_tiny = sphere(0.15)
+let sdf_rice = sphere(0.18)
+let sdf_jewel = sphere(0.20)
+let sdf_orb = sphere(0.22)
+let sdf_medium = sphere(0.24)
+let sdf_large = sphere(0.32)
+let sdf_big_orb = sphere(0.42)
+
+// Common palettes
+let five_jewel_palette = [
+    hsv(0.0, 0.92, 1.0),
+    hsv(52.0, 0.90, 1.0),
+    hsv(135.0, 0.85, 1.0),
+    hsv(210.0, 0.90, 1.0),
+    hsv(288.0, 0.85, 1.0),
+]
+let rainbow_palette = [
+    hsv(0.0, 0.90, 1.0),
+    hsv(35.0, 0.90, 1.0),
+    hsv(60.0, 0.90, 1.0),
+    hsv(130.0, 0.85, 1.0),
+    hsv(195.0, 0.90, 1.0),
+    hsv(240.0, 0.88, 1.0),
+    hsv(290.0, 0.86, 1.0),
+]

@@ -6,9 +6,11 @@ extern {
     asset { scale, star_5 }
 }
 
+use { sdf_jewel, sdf_medium } from "../lib/common"
+
 shot spoiler_scale(hue) {
     trajectory: linear(14.0)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     scale: 0.85
     lifetime: 3.5
     color: hsv(hue, 0.85, 1.0)
@@ -18,7 +20,7 @@ shot spoiler_scale(hue) {
 
 shot spoiler_star {
     trajectory: linear(6.5)
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     scale: 0.95
     lifetime: 3.2
     color: hsv(140.0, 0.82, 1.0)

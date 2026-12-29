@@ -1,35 +1,19 @@
 // Divine Treasure "Brilliant Dragon Bullet" (THSC_BrilliantDragonBullet)
 // Kaguya Houraisan — twin sweeping dragon orbs splitting into 5-color jewel rings and piercing laser shafts.
 
+use { sdf_jewel, sdf_large } from "../lib/common"
+
 extern {
     asset { orb_glow, diamond, beam_laser }
 }
 
 shot jewel_red {
     trajectory: accel(vel: (12.0, 0.0, 0.0), acc: (-4.0, 0.0, 0.0))
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 3.0
     color: hsv(0.0, 0.90, 1.0)
     emissive: 2.5
     asset: orb_glow
-}
-
-shot jewel_blue : jewel_red {
-    color: hsv(222.0, 0.88, 1.0)
-}
-
-shot jewel_yellow : jewel_red {
-    color: hsv(52.0, 0.90, 1.0)
-}
-
-shot jewel_purple : jewel_red {
-    color: hsv(285.0, 0.86, 1.0)
-    asset: diamond
-}
-
-shot jewel_aqua : jewel_red {
-    color: hsv(185.0, 0.86, 1.0)
-    asset: diamond
 }
 
 shot dragon_laser_purple {
@@ -42,22 +26,24 @@ shot dragon_laser_purple {
     hit: pierce
 }
 
-shot dragon_laser_aqua : dragon_laser_purple {
-    color: hsv(186.0, 0.88, 1.0)
-}
-
-shot dragon_laser_yellow : dragon_laser_purple {
-    color: hsv(50.0, 0.90, 1.0)
-}
-
 emitter dragon_jewel_split {
-    repeat 10 ring(radius: 0.15, phase: 0.0): alt(jewel_red, jewel_blue, jewel_yellow, jewel_purple, jewel_aqua)
-    repeat 3 fan(spread: 56.0, radius: 0.10): alt(dragon_laser_purple, dragon_laser_aqua, dragon_laser_yellow)
+    repeat 10 ring(radius: 0.15, phase: 0.0): alt(
+        jewel_red,
+        jewel_red { color: hsv(222.0, 0.88, 1.0) },
+        jewel_red { color: hsv(52.0, 0.90, 1.0) },
+        jewel_red { color: hsv(285.0, 0.86, 1.0), asset: diamond },
+        jewel_red { color: hsv(185.0, 0.86, 1.0), asset: diamond },
+    )
+    repeat 3 fan(spread: 56.0, radius: 0.10): alt(
+        dragon_laser_purple,
+        dragon_laser_purple { color: hsv(186.0, 0.88, 1.0) },
+        dragon_laser_purple { color: hsv(50.0, 0.90, 1.0) },
+    )
 }
 
 shot dragon_familiar {
     trajectory: linear(8.0)
-    sdf: sphere(0.32)
+    sdf: sdf_large
     lifetime: 0.30
     color: hsv(354.0, 0.92, 1.0)
     emissive: 3.0

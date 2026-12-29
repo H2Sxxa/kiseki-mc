@@ -6,9 +6,11 @@ extern {
     asset { orb_glow, orb }
 }
 
+use { sdf_jewel } from "../lib/common"
+
 shot red_spark {
     trajectory: linear(0.3)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     scale: 0.85
     lifetime: 7.5
     color: hsv(0.0, 0.92, 1.0)
@@ -48,32 +50,15 @@ behavior purple_orb_spin(w) {
 }
 
 behavior purple_orb_trail {
-    on time(0.25) {
-        burst(red_magic_trail)
-    }
-    on time(0.50) {
-        burst(red_magic_trail)
-    }
-    on time(0.75) {
-        burst(red_magic_trail)
-    }
-    on time(1.00) {
-        burst(red_magic_trail)
-    }
-    on time(1.25) {
-        burst(red_magic_trail)
-    }
-    on time(1.50) {
-        burst(red_magic_trail)
+    for k in 1..7 {
+        on time(k * 0.25) {
+            burst(red_magic_trail)
+        }
     }
 }
 
-emitter red_magic_ring_ccw {
-    repeat 6 ring(radius: 0.7, phase: 0.0): purple_orb with purple_orb_spin(-100.0) + purple_orb_trail
-}
-
-emitter red_magic_ring_cw {
-    repeat 6 ring(radius: 0.7, phase: 0.0): purple_orb with purple_orb_spin(100.0) + purple_orb_trail
+emitter red_magic_ring(w) {
+    repeat 6 ring(radius: 0.7, phase: 0.0): purple_orb with purple_orb_spin(w) + purple_orb_trail
 }
 
 @pose(look)
@@ -81,14 +66,14 @@ main {
     // Wave 1 (time = 5 -> 0.25s): 3 pitch layers x 2 orthogonal orientations, CCW
     for i in 0..3 {
         let p = i * 60.0
-        emit(red_magic_ring_ccw, at: 0.25, yaw: 0.0, pitch: p)
-        emit(red_magic_ring_ccw, at: 0.25, yaw: 90.0, pitch: 90.0 + p)
+        emit(red_magic_ring(-100.0), at: 0.25, yaw: 0.0, pitch: p)
+        emit(red_magic_ring(-100.0), at: 0.25, yaw: 90.0, pitch: 90.0 + p)
     }
 
     // Wave 2 (time = 75 -> 3.75s): 3 pitch layers x 2 orthogonal orientations, CW
     for i in 0..3 {
         let p = i * 60.0
-        emit(red_magic_ring_cw, at: 3.75, yaw: 0.0, pitch: p)
-        emit(red_magic_ring_cw, at: 3.75, yaw: 90.0, pitch: 90.0 + p)
+        emit(red_magic_ring(100.0), at: 3.75, yaw: 0.0, pitch: p)
+        emit(red_magic_ring(100.0), at: 3.75, yaw: 90.0, pitch: 90.0 + p)
     }
 }

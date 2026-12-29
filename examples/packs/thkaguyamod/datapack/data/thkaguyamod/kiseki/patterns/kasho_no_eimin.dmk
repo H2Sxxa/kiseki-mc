@@ -2,13 +2,15 @@
 // 15 waves (every 0.30s from 0.15s to 4.35s) of dual counter-curving 15-way butterfly rings
 // alternating purple and golden-yellow (every 3rd wave).
 
+use { sdf_medium } from "../lib/common"
+
 extern {
     asset { butterfly }
 }
 
 shot butterfly_orb(hue) {
     trajectory: accel(vel: (4.0, 0.0, 0.0), acc: (4.0, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     scale: 1.15
     lifetime: 3.5
     color: hsv(hue, 0.85, 1.0)

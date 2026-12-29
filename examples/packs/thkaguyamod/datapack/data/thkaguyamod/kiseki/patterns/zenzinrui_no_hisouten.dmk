@@ -7,9 +7,11 @@ extern {
     asset { orb_glow, diamond, energy_ring, beam_solid }
 }
 
+use { sdf_orb } from "../lib/common"
+
 shot scarlet_mote {
     trajectory: accel(vel: (0.4, 0.0, 0.0), acc: (1.8, 0.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.90
     lifetime: 4.5
     color: hsv(354.0, 0.92, 1.0)

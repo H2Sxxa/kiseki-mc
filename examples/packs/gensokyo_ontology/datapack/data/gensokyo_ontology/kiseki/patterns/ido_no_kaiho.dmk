@@ -4,23 +4,15 @@ extern {
     asset { heart }
 }
 
-let KOISHI_PINK = rgb(255, 110, 185)
-let KOISHI_ROSE = rgb(255, 160, 215)
+use { sdf_heart } from "../lib/common"
 
-shot id_heart_cw {
-    trajectory: linear(origin: (0.0, 0.6, 0.0), vel: (8.0, 0.0, 0.0))
-    sdf: sphere(0.24)
-    lifetime: 4.8
-    color: KOISHI_PINK
-    emissive: 2.5
-    asset: heart
-}
+let ID_COLORS = [rgb(255, 110, 185), rgb(255, 160, 215)]
 
-shot id_heart_ccw {
+shot id_heart {
     trajectory: linear(origin: (0.0, 0.6, 0.0), vel: (8.0, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_heart
     lifetime: 4.8
-    color: KOISHI_ROSE
+    color: ID_COLORS[0]
     emissive: 2.5
     asset: heart
 }
@@ -33,11 +25,12 @@ behavior id_curve(yaw) {
 }
 
 emitter id_spiral_cw {
-    repeat 6 ring(radius: 0.6, phase: 0.0): id_heart_cw with id_curve(26.0)
+    repeat 6 ring(radius: 0.6, phase: 0.0): id_heart with id_curve(26.0)
 }
 
 emitter id_spiral_ccw {
-    repeat 6 ring(radius: 0.6, phase: 30.0): id_heart_ccw with id_curve(-26.0)
+    let rose = id_heart { color: ID_COLORS[1] }
+    repeat 6 ring(radius: 0.6, phase: 30.0): rose with id_curve(-26.0)
 }
 
 @pose(horizontal)

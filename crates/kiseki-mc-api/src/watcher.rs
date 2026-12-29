@@ -177,15 +177,28 @@ fn extract_pattern_id(path: &Path) -> Option<String> {
     None
 }
 
-fn handle_dmk_change(path: &Path, _dp_root: &Path) {
+fn handle_dmk_change(path: &Path, dp_root: &Path) {
+    // Reload any `kiseki/lib/*.dmk` libraries under `dp_root` into a fresh resolver snapshot so
+    // hot-reloaded patterns resolve `use ... from "../lib/..."` seamlessly.
     let Some(pattern_id) = extract_pattern_id(path) else {
         return;
     };
     let Ok(source) = fs::read_to_string(path) else {
         return;
     };
+    let (ns, stem) = pattern_id.split_once(':').unwrap_or(("kiseki", &pattern_id));
+    let module_key = format!("{ns}/kiseki/patterns/{stem}.dmk");
+    let mut resolver = kiseki_mc_core::MemoryModuleResolver::new();
+    let lib_dir = dp_root.join("data").join(ns).join("kiseki").join("lib");
+    collect_dmk_tree(&lib_dir, &format!("{ns}/kiseki/lib"), &mut resolver);
+    resolver.insert(module_key.clone(), source.clone());
     let t0 = Instant::now();
-    match crate::register_named_dmk_spell(&pattern_id, &source) {
+    match crate::register_named_dmk_spell_with_resolver(
+        &pattern_id,
+        &source,
+        &module_key,
+        std::sync::Arc::new(resolver),
+    ) {
         Ok((_, count)) => {
             let ms = t0.elapsed().as_secs_f64() * 1000.0;
             push_message(format!(
@@ -196,6 +209,27 @@ fn handle_dmk_change(path: &Path, _dp_root: &Path) {
             push_message(format!(
                 "\u{00a7}c\u{2716} \u{00a7}fReload failed \u{00a7}b{pattern_id} \u{00a7}8\u{2502} \u{00a7}7{err}"
             ));
+        }
+    }
+}
+
+fn collect_dmk_tree(
+    dir: &Path,
+    prefix: &str,
+    resolver: &mut kiseki_mc_core::MemoryModuleResolver,
+) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if p.is_dir() {
+            collect_dmk_tree(&p, &format!("{prefix}/{name}"), resolver);
+        } else if name.to_ascii_lowercase().ends_with(".dmk")
+            && let Ok(text) = fs::read_to_string(&p)
+        {
+            resolver.insert(format!("{prefix}/{name}"), text);
         }
     }
 }

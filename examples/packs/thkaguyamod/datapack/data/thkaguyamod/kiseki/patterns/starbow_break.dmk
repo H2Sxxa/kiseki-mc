@@ -6,9 +6,14 @@ extern {
     asset { star_5 }
 }
 
+use { sdf_orb } from "../lib/common"
+
+let BAND_HUES = [285.0, 225.0, 185.0, 125.0, 55.0, 28.0, 0.0]
+let BAND_TURNS = [173.0, 174.0, 172.0, 175.0, 173.0, 174.0, 172.0]
+
 shot starbow_star(hue) {
     trajectory: linear(8.0)
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.9
     lifetime: 5.0
     color: hsv(hue, 0.90, 1.0)
@@ -43,12 +48,10 @@ main {
     // 2 rainbow cycles at t = 0.0s and t = 3.0s (time % 60 == 3..21 step 3 ticks -> 0.15s..1.05s)
     for cycle in 0..2 {
         let base_t = cycle * 3.0
-        emit(rainbow_band(6, 0.6, 0.0, 285.0, 173.0, 187.0), at: base_t + 0.15, origin: (0.4, 0.0, 0.0))
-        emit(rainbow_band(12, 1.2, 15.0, 225.0, 174.0, 186.0), at: base_t + 0.30, origin: (0.8, 0.0, 0.0))
-        emit(rainbow_band(18, 1.8, 30.0, 185.0, 172.0, 188.0), at: base_t + 0.45, origin: (1.2, 0.0, 0.0))
-        emit(rainbow_band(24, 2.4, 45.0, 125.0, 175.0, 185.0), at: base_t + 0.60, origin: (1.6, 0.0, 0.0))
-        emit(rainbow_band(30, 3.0, 60.0, 55.0, 173.0, 187.0), at: base_t + 0.75, origin: (2.0, 0.0, 0.0))
-        emit(rainbow_band(36, 3.6, 75.0, 28.0, 174.0, 186.0), at: base_t + 0.90, origin: (2.4, 0.0, 0.0))
-        emit(rainbow_band(42, 4.2, 90.0, 0.0, 172.0, 188.0), at: base_t + 1.05, origin: (2.8, 0.0, 0.0))
+        for k in 0..len(BAND_HUES) {
+            let n = k + 1
+            let turn_a = BAND_TURNS[k]
+            emit(rainbow_band(6 * n, 0.6 * n, k * 15.0, BAND_HUES[k], turn_a, 360.0 - turn_a), at: base_t + 0.15 * n, origin: (0.4 * n, 0.0, 0.0))
+        }
     }
 }

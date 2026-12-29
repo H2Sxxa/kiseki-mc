@@ -4,9 +4,11 @@ extern {
     asset { rice }
 }
 
+use { sdf_petal } from "../lib/common"
+
 shot shigure_rice(hue) {
     trajectory: linear(8.5)
-    sdf: sphere(0.16)
+    sdf: sdf_petal
     lifetime: 3.8
     color: hsv(hue, 0.72, 1.0)
     emissive: 2.3

@@ -8,6 +8,10 @@ extern {
     tag { target }
 }
 
+use { sdf_jewel } from "../lib/common"
+
+let BLUE_SPEEDS = [12.0, 13.5, 14.5, 13.0, 15.0]
+
 shot time_stop_circle {
     trajectory: linear((0.0, 0.001, 0.0))
     sdf: sphere(3.4)
@@ -29,7 +33,7 @@ behavior freeze_circle_scale {
 
 shot blue_knife {
     trajectory: linear(8.0)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     scale: 1.10
     lifetime: 5.2
     color: hsv(218.0, 0.90, 1.0)
@@ -37,14 +41,11 @@ shot blue_knife {
     asset: knife
 }
 
-shot red_knife {
-    trajectory: linear(8.0)
-    sdf: sphere(0.20)
+shot red_knife : blue_knife {
     scale: 1.15
     lifetime: 5.0
     color: hsv(354.0, 0.92, 1.0)
     emissive: 2.5
-    asset: knife
 }
 
 behavior knife_time_stop(stop_t, relaunch_t, spd, stop_emissive) {
@@ -59,49 +60,27 @@ behavior knife_time_stop(stop_t, relaunch_t, spd, stop_emissive) {
     }
 }
 
-emitter blue_sphere_a {
-    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(1.55, 2.30, 12.0, 2.9)
+emitter blue_sphere(stop_t, relaunch_t, spd) {
+    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(stop_t, relaunch_t, spd, 2.9)
 }
 
-emitter blue_sphere_b {
-    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(1.45, 2.50, 13.5, 2.9)
-}
-
-emitter blue_sphere_c {
-    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(1.35, 2.70, 14.5, 2.9)
-}
-
-emitter blue_sphere_d {
-    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(1.25, 2.90, 13.0, 2.9)
-}
-
-emitter blue_sphere_e {
-    repeat 24 sphere(radius: 1.0): blue_knife with knife_time_stop(1.15, 3.10, 15.0, 2.9)
-}
-
-emitter red_ring_a {
-    repeat 9 ring(radius: 1.0, tilt: 90.0): red_knife with knife_time_stop(1.00, 2.15, 14.0, 3.0)
-}
-
-emitter red_ring_b {
-    repeat 9 ring(radius: 1.0, tilt: 90.0): red_knife with knife_time_stop(0.80, 2.35, 15.0, 3.0)
+emitter red_ring(stop_t, relaunch_t, spd) {
+    repeat 9 ring(radius: 1.0, tilt: 90.0): red_knife with knife_time_stop(stop_t, relaunch_t, spd, 3.0)
 }
 
 @pose(look)
 main {
     phase blue_knives {
-        emit(blue_sphere_a, at: 0.25, phase: 30.0)
-        emit(blue_sphere_b, at: 0.35, phase: 42.0)
-        emit(blue_sphere_c, at: 0.45, phase: 54.0)
-        emit(blue_sphere_d, at: 0.55, phase: 66.0)
-        emit(blue_sphere_e, at: 0.65, phase: 78.0)
+        for i in 0..len(BLUE_SPEEDS) {
+            emit(blue_sphere(1.55 - i * 0.10, 2.30 + i * 0.20, BLUE_SPEEDS[i]), at: 0.25 + i * 0.10, phase: 30.0 + i * 12.0)
+        }
     }
 
     phase red_knives {
-        emit(red_ring_a, at: 0.80, yaw: 0.0)
-        emit(red_ring_a, at: 0.80, yaw: 5.0)
-        emit(red_ring_b, at: 1.00, yaw: 0.0)
-        emit(red_ring_b, at: 1.00, yaw: 5.0)
+        emit(red_ring(1.00, 2.15, 14.0), at: 0.80, yaw: 0.0)
+        emit(red_ring(1.00, 2.15, 14.0), at: 0.80, yaw: 5.0)
+        emit(red_ring(0.80, 2.35, 15.0), at: 1.00, yaw: 0.0)
+        emit(red_ring(0.80, 2.35, 15.0), at: 1.00, yaw: 5.0)
     }
 
     phase private_square {

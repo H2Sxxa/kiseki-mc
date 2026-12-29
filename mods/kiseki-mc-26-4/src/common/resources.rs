@@ -272,6 +272,25 @@ impl KisekiResourceLoader {
 
     fn reload_from_manager(rm: ResourceManager) -> i32 {
         let jrm: JResourceManager = rm.cast::<JResourceManager>();
+        kiseki_mc_api::native_clear_datapack_libs();
+
+        // 1. Preload shared `.dmk` library modules under `data/<ns>/kiseki/lib/`.
+        let lib_map: JMap = JResourceManager::list_resources(jrm, "kiseki/lib", Self::selector());
+        let lib_set: JSet = JMap::entry_set(lib_map);
+        let lib_iter: JIterator = JSet::iterator(lib_set);
+        while JIterator::has_next(lib_iter) {
+            let entry: JMapEntry = JIterator::next(lib_iter).cast::<JMapEntry>();
+            let id: Identifier = JMapEntry::get_key(entry).cast::<Identifier>();
+            let res: JResource = JMapEntry::get_value(entry).cast::<JResource>();
+            let stream: JInputStream = JResource::open(res);
+            let bytes: Array<i8> = JInputStream::read_all_bytes(stream);
+            JInputStream::close(stream);
+            let ns: String = Identifier::getNamespace(id);
+            let path: String = Identifier::getPath(id);
+            let _ = kiseki_mc_api::native_register_datapack_lib(ns, path, bytes);
+        }
+
+        // 2. Compile and register playable `.dmk` patterns under `data/<ns>/kiseki/patterns/`.
         let map: JMap = JResourceManager::list_resources(jrm, "kiseki/patterns", Self::selector());
         let set: JSet = JMap::entry_set(map);
         let iter: JIterator = JSet::iterator(set);

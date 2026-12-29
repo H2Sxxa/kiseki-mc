@@ -7,6 +7,8 @@ extern {
     asset { orb_glow, orb }
 }
 
+use { sdf_jewel, sdf_large } from "../lib/common"
+
 shot scarlet_big {
     trajectory: linear(20.0)
     sdf: sphere(0.55)
@@ -19,7 +21,7 @@ shot scarlet_big {
 
 shot scarlet_med(spd) {
     trajectory: linear(spd)
-    sdf: sphere(0.32)
+    sdf: sdf_large
     scale: 1.15
     lifetime: 6.0
     color: hsv(358.0, 0.90, 1.0)
@@ -29,7 +31,7 @@ shot scarlet_med(spd) {
 
 shot scarlet_small(spd) {
     trajectory: linear(spd)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     scale: 0.80
     lifetime: 6.0
     color: hsv(4.0, 0.88, 1.0)

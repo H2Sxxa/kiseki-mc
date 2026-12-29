@@ -5,33 +5,26 @@ extern {
     asset { diamond, orb_glow }
 }
 
+use { sdf_jewel } from "../lib/common"
+
 let GRAVITY = -12.0
 
 shot fountain_crystal(hue) {
     trajectory: accel(vel: (9.5, 10.5, 0.0), acc: (0.0, GRAVITY, 0.0))
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 3.0
     color: hsv(hue, 0.88, 1.0)
     emissive: 2.3
     asset: diamond
 }
 
-shot spiral_crystal_cw(hue) {
+shot spiral_crystal(hue) {
     trajectory: accel(vel: (16.0, 0.0, 0.0), acc: (-8.0, 0.0, 0.0))
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 2.6
     color: hsv(hue, 0.90, 1.0)
     emissive: 2.5
     asset: diamond
-}
-
-shot spiral_crystal_ccw(hue) {
-    trajectory: accel(vel: (16.0, 0.0, 0.0), acc: (-8.0, 0.0, 0.0))
-    sdf: sphere(0.20)
-    lifetime: 2.6
-    color: hsv(hue, 0.90, 1.0)
-    emissive: 2.5
-    asset: orb_glow
 }
 
 behavior spiral_whip(turn_deg) {
@@ -48,12 +41,12 @@ emitter fountain_ring_cool {
 
 emitter spiral_ring_cw {
     let b = spiral_whip(55.0)
-    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: 14.0): alt(spiral_crystal_cw(0.0) with b, spiral_crystal_cw(28.0) with b, spiral_crystal_cw(55.0) with b, spiral_crystal_cw(125.0) with b, spiral_crystal_cw(188.0) with b, spiral_crystal_cw(232.0) with b, spiral_crystal_cw(290.0) with b)
+    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: 14.0): alt(spiral_crystal(0.0) with b, spiral_crystal(28.0) with b, spiral_crystal(55.0) with b, spiral_crystal(125.0) with b, spiral_crystal(188.0) with b, spiral_crystal(232.0) with b, spiral_crystal(290.0) with b)
 }
 
 emitter spiral_ring_ccw {
     let b = spiral_whip(-55.0)
-    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: -14.0): alt(spiral_crystal_ccw(290.0) with b, spiral_crystal_ccw(232.0) with b, spiral_crystal_ccw(188.0) with b, spiral_crystal_ccw(125.0) with b, spiral_crystal_ccw(55.0) with b, spiral_crystal_ccw(28.0) with b, spiral_crystal_ccw(0.0) with b)
+    repeat 21 ring(radius: 0.6, phase: 0.0, tilt: -14.0): alt(spiral_crystal(290.0) { asset: orb_glow } with b, spiral_crystal(232.0) { asset: orb_glow } with b, spiral_crystal(188.0) { asset: orb_glow } with b, spiral_crystal(125.0) { asset: orb_glow } with b, spiral_crystal(55.0) { asset: orb_glow } with b, spiral_crystal(28.0) { asset: orb_glow } with b, spiral_crystal(0.0) { asset: orb_glow } with b)
 }
 
 @pose(horizontal)

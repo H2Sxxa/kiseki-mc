@@ -2,6 +2,8 @@
 // Ported from THSC_IcicleFall.java (Cirno)
 // Twin side crystal icicle arcs that decelerate, turn inward by +-90 deg with gravity, plus central aimed orbs.
 
+use { sdf_orb } from "../lib/common"
+
 extern {
     asset { diamond, orb_glow }
     tag { target }
@@ -9,7 +11,7 @@ extern {
 
 shot icicle_shard(vx, vy) {
     trajectory: linear((vx, vy, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.95
     lifetime: 6.0
     color: hsv(205.0, 0.85, 1.0)
@@ -32,7 +34,7 @@ behavior icicle_turn(angle) {
 
 shot cirno_aimed_orb {
     trajectory: linear(10.5)
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 0.9
     lifetime: 4.5
     color: hsv(52.0, 0.88, 1.0)

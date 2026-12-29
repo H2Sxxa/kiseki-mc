@@ -6,6 +6,8 @@ extern {
     asset { orb, energy_ring }
 }
 
+use { sdf_orb } from "../lib/common"
+
 shot frost_wave {
     trajectory: linear(0.0)
     sdf: ring(2.8)
@@ -20,7 +22,7 @@ shot frost_wave {
 
 shot freeze_orb(hue) {
     trajectory: accel(vel: (4.5, 0.0, 0.0), acc: (6.0, 0.0, 0.0))
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     scale: 1.05
     lifetime: 6.5
     color: hsv(hue, 0.90, 1.0)

@@ -1,6 +1,8 @@
 // Illusion Sign "Eternal Meek" (THSC_EternalMeek)
 // Sakuya Izayoi — high-speed pseudo-random blue/white knife spray in a 50-degree cone.
 
+use { sdf_tiny } from "../lib/common"
+
 extern {
     asset { knife }
 }
@@ -11,29 +13,26 @@ let CONE_PITCH = 32.0
 
 shot meek_knife_blue {
     trajectory: linear(KNIFE_SPEED)
-    sdf: sphere(0.15)
+    sdf: sdf_tiny
     lifetime: 3.0
     color: hsv(215.0, 0.85, 1.0)
     emissive: 2.3
     asset: knife
 }
 
-shot meek_knife_cyan : meek_knife_blue {
-    trajectory: linear(KNIFE_SPEED * 0.94)
-    color: hsv(198.0, 0.72, 1.0)
-    emissive: 2.5
-}
-
-shot meek_knife_white : meek_knife_blue {
-    trajectory: linear(KNIFE_SPEED * 1.06)
-    color: rgb(235, 246, 255)
-    emissive: 2.8
-    asset: knife
-}
-
 @pose(look)
 main(seed = 0.0) {
     phase spray {
+        let meek_knife_cyan = meek_knife_blue {
+            trajectory: linear(KNIFE_SPEED * 0.94),
+            color: hsv(198.0, 0.72, 1.0),
+            emissive: 2.5
+        }
+        let meek_knife_white = meek_knife_blue {
+            trajectory: linear(KNIFE_SPEED * 1.06),
+            color: rgb(235, 246, 255),
+            emissive: 2.8
+        }
         // 40 ticks (0.0s..2.0s), 3 pseudo-random knives per tick = 120 knives
         for t in 0..40 {
             let at_t = t * 0.05

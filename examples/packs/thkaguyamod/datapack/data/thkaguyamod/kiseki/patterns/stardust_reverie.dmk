@@ -6,6 +6,8 @@ extern {
     asset { star_5, sparkle_4 }
 }
 
+use { sdf_big_orb } from "../lib/common"
+
 shot trail_star(hue) {
     trajectory: linear(4.2)
     sdf: sphere(0.16)
@@ -28,7 +30,7 @@ shot trail_sparkle(hue) {
 
 shot big_star(hue) {
     trajectory: linear(6.0)
-    sdf: sphere(0.42)
+    sdf: sdf_big_orb
     scale: 1.4
     lifetime: 6.0
     color: hsv(hue, 0.88, 1.0)

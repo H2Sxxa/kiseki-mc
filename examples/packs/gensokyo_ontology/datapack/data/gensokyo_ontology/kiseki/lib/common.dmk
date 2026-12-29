@@ -1,0 +1,20 @@
+// Shared SDF hitboxes and color palettes for Gensokyo Ontology spell cards.
+
+// Standardized bullet hitboxes (single source of truth for collision tuning)
+let sdf_petal = sphere(0.16)
+let sdf_rice = sphere(0.18)
+let sdf_amulet = sphere(0.20)
+let sdf_orb = sphere(0.22)
+let sdf_heart = sphere(0.24)
+let sdf_large = sphere(0.32)
+
+// Common palettes
+let cherry_palette = [hsv(338.0, 0.45, 1.0), hsv(348.0, 0.72, 1.0), hsv(312.0, 0.55, 1.0)]
+let koishi_palette = [hsv(345.0, 0.85, 1.0), hsv(215.0, 0.85, 1.0), hsv(145.0, 0.80, 1.0), hsv(50.0, 0.90, 1.0)]
+let rainbow_palette = [
+    hsv(0.0, 0.88, 1.0),
+    hsv(45.0, 0.88, 1.0),
+    hsv(120.0, 0.84, 1.0),
+    hsv(200.0, 0.88, 1.0),
+    hsv(280.0, 0.86, 1.0),
+]

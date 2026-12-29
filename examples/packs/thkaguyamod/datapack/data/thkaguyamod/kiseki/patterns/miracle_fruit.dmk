@@ -3,6 +3,8 @@
 // Two 8-way red orb rings that decelerate and burst into 8x6 staggered crimson trails.
 
 // @texture magic_circle assets/thkaguyamod/kiseki/assets/magic_circle.quad.png quad
+use { sdf_large } from "../lib/common"
+
 extern {
     asset { oval, orb, magic_circle }
 }
@@ -32,7 +34,7 @@ shot fruit_seed(spd) {
 
 shot miracle_oval {
     trajectory: linear(14.0)
-    sdf: sphere(0.32)
+    sdf: sdf_large
     scale: 1.15
     lifetime: 1.05
     color: hsv(352.0, 0.92, 1.0)

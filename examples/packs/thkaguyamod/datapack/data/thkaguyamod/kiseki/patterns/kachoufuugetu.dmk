@@ -1,6 +1,8 @@
 // Fantasy "Flower, Bird, Wind, Moon" (THSC_Kachoufuugetu)
 // Yuuka Kazami — 5-fold flower-frame beam lasers and counter-rotating blooming petal rings.
 
+use { sdf_jewel, sdf_orb, sdf_medium } from "../lib/common"
+
 extern {
     asset { beam_laser, orb_glow, star_5, butterfly }
 }
@@ -29,7 +31,7 @@ shot flower_mother_orb {
 
 shot petal_yellow {
     trajectory: accel(vel: (ORB_SPD, 0.0, 0.0), acc: (-1.5, 0.0, 0.0))
-    sdf: sphere(0.24)
+    sdf: sdf_medium
     lifetime: 4.0
     color: hsv(50.0, 0.88, 1.0)
     emissive: 2.3
@@ -38,7 +40,7 @@ shot petal_yellow {
 
 shot petal_pink {
     trajectory: linear(PETAL_SPD)
-    sdf: sphere(0.22)
+    sdf: sdf_orb
     lifetime: 3.4
     color: hsv(330.0, 0.78, 1.0)
     emissive: 2.4
@@ -47,7 +49,7 @@ shot petal_pink {
 
 shot petal_emerald {
     trajectory: linear(PETAL_SPD * 0.88)
-    sdf: sphere(0.20)
+    sdf: sdf_jewel
     lifetime: 3.4
     color: hsv(135.0, 0.76, 1.0)
     emissive: 2.2

@@ -8,6 +8,8 @@ extern {
     asset { fake_lunar, orb }
 }
 
+use { sdf_rice } from "../lib/common"
+
 shot fake_lunar {
     trajectory: arc(center: (0.0, 1.0, 0.0), radius: 2.0, angle: 0.0, omega: 114.59, vy: 0.0)
     sdf: sphere(1.1)
@@ -20,7 +22,7 @@ shot fake_lunar {
 
 shot eclipse_shot {
     trajectory: linear(10.0)
-    sdf: sphere(0.18)
+    sdf: sdf_rice
     lifetime: 4.0
     color: rgb(255, 45, 55)
     emissive: 2.4
