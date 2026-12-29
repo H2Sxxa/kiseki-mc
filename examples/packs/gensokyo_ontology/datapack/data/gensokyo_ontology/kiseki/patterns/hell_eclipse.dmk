@@ -3,7 +3,7 @@
 // - FakeLunar: speed 0.2/tick (4.0/s), omega 0.1 rad/tick (114.59 deg/s) => orbit radius 2.0
 // - Emitter: every 1 tick (0.05s) on radius 5.0 (1+4) orbiting 3 deg/tick (60 deg/s), 8-way rotating 1.8 deg/tick (36 deg/s), speed 0.5/tick (10.0/s)
 // - Lunar eats eclipse_shot within radius 1.45 via native shot proximity trigger
-// @texture fake_lunar assets/gensokyo_ontology/kiseki/assets/fake_lunar.png billboard
+// @texture fake_lunar ../../../../../resourcepack/assets/gensokyo_ontology/kiseki/assets/fake_lunar.png billboard
 extern {
     asset { fake_lunar, orb }
 }
