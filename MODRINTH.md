@@ -16,7 +16,7 @@ Instead of spawning thousands of Minecraft `Entity` objects and integrating posi
   - `*.sphere.png` — 3D UV-mapped textured spheres (e.g. planets, globes)
   - `*.obj` (with optional `*.png`) — custom Wavefront 3D meshes
 - **Continuous-Time Server Collision**: Server-authoritative swept SDF hit detection, solid block terrain reflection (`on wall_hit: reflect`), homing & timed triggers, built-in entity tags (`caster`, `target`, `ally`, `living`, `player`, `hostile`), ally pass-through (`Entity.isAlliedTo`), and deduplicated player graze events.
-- **Multiplayer Ready (Zero Client Data Packs)**: Place `.dmk` patterns under `data/<namespace>/kiseki/patterns/` on the server and run `/reload`. Compiled patterns and bindings are automatically synced to connected clients over the `kiseki:sync` channel—clients do **not** need server data packs installed, and optional resource packs gracefully fall back when absent.
+- **Multiplayer Ready (Zero Client Data Packs)**: Place `.dmk` patterns under `data/<namespace>/kiseki/patterns/` (and optional shared library modules under `data/<namespace>/kiseki/lib/*.dmk` imported via `use ... from "../lib/..."`) on the server and run `/reload`. Compiled patterns and bindings are automatically synced to connected clients over the `kiseki:sync` channel—clients do **not** need server data packs installed, and optional resource packs gracefully fall back when absent.
 - **Loader-Agnostic Java API (`dev.kiseki.api.*`)**: Fluent Java API with full JVM `MethodParameters` and generic `Signature` metadata (`Consumer<KisekiBulletHitEvent>`, `Predicate<Entity>`) for seamless IDE autocompletion across NeoForge and Fabric.
 
 ---

@@ -16,7 +16,7 @@ Kiseki MC 不为每颗弹幕创建 Minecraft `Entity` 或逐 tick 积分位置�
 | **客户端渲染** | RenderPearl 硬件实例化：19 种内置 3D 弹幕与光束网格常驻静态顶点缓冲（每实例 48 字节），3-Pass 着色器（核心、外壳、加色泛光）、自定义贴图/模型载体（`*.png` / `*.quad.png` / `*.sphere.png` / `*.obj`）与远距 Billboard LOD |
 | **碰撞与地形** | 服务端连续时间扫掠 SDF 查询（球体与 3D 胶囊光束），Rayon 多核并行、体素地形同步与反弹（`on wall_hit: reflect`）、友方穿透（`Entity.isAlliedTo`）与按弹幕单位去重擦弹 |
 | **联机同步** | 按维度隔离的 `kiseki:sync`（`CustomPacketPayload`）；服务端加载的 `.kir` 符卡定义、已解析绑定（`RegisterSpell`）与施法状态（`EnterCast`）同 tick 合包自动下发——远端客户端无需安装服务端数据包 |
-| **弹幕编写** | 声明式 `.dmk` DSL，内置数学函数、`hsv()`、`spin`、10 种发射阵列（`point`、`ring`、`fan`、`spiral`、`sphere`、`line`、`polygon`、`star`、`helix`、`grid`）、参数化 `shot`、激光 `envelope`、触发器（`on time` / `homing` / `on wall_hit`）与 `/kiseki reload` / `/kiseki watch` 热重载 |
+| **弹幕编写** | 声明式 `.dmk` DSL，支持内置数学函数、编译期列表（`...` 展开、`list.*`）、相对路径公共库（`data/<ns>/kiseki/lib/` + `use ... from "../lib/..."`）、`hsv()`、`spin`、10 种发射阵列、参数化 `shot` 与内联覆写、可组合 `behavior`（`+` / `with`）、激光 `envelope`、触发器（`on time` / `on expire` / `on every` / `homing` / `on wall_hit`）与 `/kiseki reload` / `/kiseki watch` 热重载 |
 
 ---
 
@@ -47,7 +47,7 @@ Kiseki MC 不为每颗弹幕创建 Minecraft `Entity` 或逐 tick 积分位置�
 
 ## 游戏内命令
 
-将 `.dmk` 文件放入模组或数据包的 `data/<namespace>/kiseki/patterns/<name>.dmk` 中，执行 `/reload`（或 `/kiseki reload`）即可加载。所有 `/kiseki` 命令需要管理员权限（`gamemaster`）。
+将 `.dmk` 弹幕放入模组或数据包的 `data/<namespace>/kiseki/patterns/<name>.dmk`（可选将复用常量、SDF 与模板放入 `data/<namespace>/kiseki/lib/*.dmk`，通过 `use ... from "../lib/..."` 导入），执行 `/reload`（或 `/kiseki reload`）即可加载。所有 `/kiseki` 命令需要管理员权限（`gamemaster`）。
 
 | 命令 | 说明 |
 | :--- | :--- |

@@ -16,7 +16,7 @@ Instead of spawning Minecraft `Entity` objects and integrating positions per tic
 | **Rendering** | RenderPearl hardware instancing with 19 built-in 3D shapes & beams in static vertex buffers (`48 B/instance`), 3-pass shaders (Core, Shell, Additive Bloom), custom textured carriers (`*.png`, `*.quad.png`, `*.sphere.png`, `*.obj`), and distant billboard LOD |
 | **Collision** | Server-side continuous-time swept SDF queries (spheres and 3D capsule beams), Rayon parallel evaluation, voxel terrain sync & reflection (`on wall_hit: reflect`), ally pass-through (`Entity.isAlliedTo`), and per-unit player graze tracking |
 | **Networking** | Dimension-scoped `kiseki:sync` (`CustomPacketPayload`); server-loaded `.kir` patterns, resolved bindings (`RegisterSpell`), and casts (`EnterCast`) are batched and synced automatically—remote clients do not need server data packs installed |
-| **Authoring** | Declarative `.dmk` DSL with math builtins, `hsv()`, `spin`, 10 spawn patterns (`point`, `ring`, `fan`, `spiral`, `sphere`, `line`, `polygon`, `star`, `helix`, `grid`), parameterized `shot`, laser `envelope`, triggers (`on time`, `homing`, `on wall_hit`), and `/kiseki reload` / `/kiseki watch` hot-reload |
+| **Authoring** | Declarative `.dmk` DSL with math builtins, compile-time lists (`...` spread, `list.*`), relative shared modules (`use ... from "../lib/..."` via `data/<ns>/kiseki/lib/`), `hsv()`, `spin`, 10 spawn patterns, parameterized `shot` & inline overrides, composable `behavior` (`+` / `with`), laser `envelope`, triggers (`on time`, `on expire`, `on every`, `homing`, `on wall_hit`), and `/kiseki reload` / `/kiseki watch` hot-reload |
 
 ---
 
@@ -47,7 +47,7 @@ Instead of spawning Minecraft `Entity` objects and integrating positions per tic
 
 ## In-Game Commands
 
-Place `.dmk` files under `data/<namespace>/kiseki/patterns/<name>.dmk` in your mod or data pack and run `/reload` (or `/kiseki reload`). All `/kiseki` commands require operator permissions (`gamemaster`).
+Place `.dmk` patterns under `data/<namespace>/kiseki/patterns/<name>.dmk` (and optional shared library modules under `data/<namespace>/kiseki/lib/*.dmk`, imported via `use ... from "../lib/..."`) in your mod or data pack and run `/reload` (or `/kiseki reload`). All `/kiseki` commands require operator permissions (`gamemaster`).
 
 | Command | Description |
 | :--- | :--- |

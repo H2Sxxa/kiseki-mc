@@ -27,7 +27,9 @@ import net.minecraft.world.level.Level;
 
 public final class FrostWandPatterns {
     private static final String FROST_BOLT_DMK = """
-        import asset { star_5 }
+        extern {
+            asset { star_5 }
+        }
 
         let ICE_CYAN = hsv(195.0, 0.80, 1.0)
 
@@ -44,8 +46,9 @@ public final class FrostWandPatterns {
             repeat 5 fan(spread: 36.0, radius: 0.6): alt(frost_star(16.0), frost_star(14.5))
         }
 
-        pattern frost_bolt {
-            emit frost_fan(at: 0.0)
+        @pose(look)
+        main {
+            emit(frost_fan, at: 0.0)
         }
         """;
 
@@ -97,12 +100,14 @@ long ownedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg,
 
 ## 2. Writing `.dmk` Patterns
 
-Both single-shot projectiles and multi-phase boss attacks are authored as `.dmk` `pattern` blocks. Total duration is inferred from emitted shot start times and lifetimes.
+Both single-shot projectiles and multi-phase boss attacks are authored as `.dmk` modules with a `main` entry block. Total duration is inferred from emitted shot start times and lifetimes.
 
 ### Single-Shot Pattern
 
 ```dmk
-import asset { rice }
+extern {
+    asset { rice }
+}
 
 shot needle {
     trajectory: linear(24.0)
@@ -113,16 +118,19 @@ shot needle {
     asset: rice
 }
 
-pattern option_needle {
-    emit needle(at: 0.0)
+@pose(look)
+main {
+    emit(needle, at: 0.0)
 }
 ```
 
-### Multi-Phase Pattern (Parameterized Shots, Beams, and Triggers)
+### Multi-Phase Pattern (Parameterized Shots, Beams, and Composable Behaviors)
 
 ```dmk
-import asset { beam_rainbow, energy_ring, star_5 }
-import tag { living, caster }
+extern {
+    asset { beam_rainbow, energy_ring, star_5 }
+    tag { living, caster }
+}
 
 let CYAN = hsv(190.0, 0.85, 1.0)
 let BEAM_LEN = 40.0
@@ -130,8 +138,7 @@ let BEAM_LEN = 40.0
 shot main_beam {
     trajectory: static()
     sdf: beam(length: BEAM_LEN, radius: 1.75)   // capsule beam along +X
-    lifetime: 5.0
-    envelope: (telegraph: 1.2, expand: 0.18, collapse: 0.35)
+    lifetime: envelope(5.0, telegraph: 1.2, expand: 0.18, collapse: 0.35)
     color: rgb(255, 250, 240)
     emissive: 3.6
     asset: beam_rainbow
@@ -147,45 +154,55 @@ shot shock_ring {
     hit: none                                   // visual only, skips collision
 }
 
+behavior sharp_turn {
+    on time(0.8) {
+        turn(yaw: 35.0, pitch: 5.0)             // analytical heading turn
+        set_speed(14.0)
+    }
+}
+
 shot star(hue, spd) {
     trajectory: linear(spd)
     sdf: sphere(0.28)
     lifetime: 3.0
     color: hsv(hue, 0.85, 1.0)
     asset: star_5
-    on time(0.8) {
-        turn(yaw: 35.0, pitch: 5.0)             // analytical heading turn
-        set_speed: 14.0
-    }
 }
 
 emitter star_volley {
-    repeat 7 fan(spread: 60.0, radius: 1.0): alt(star(48.0, 10.0), star(190.0, 11.5), star(320.0, 9.5))
+    repeat 7 fan(spread: 60.0, radius: 1.0): alt(
+        star(48.0, 10.0) with sharp_turn,
+        star(190.0, 11.5) with sharp_turn,
+        star(320.0, 9.5) with sharp_turn,
+    )
 }
 
-pattern master_spark_mini {
+@pose(look)
+main {
     phase charge {
-        emit main_beam(at: 0.0)
+        emit(main_beam, at: 0.0)
     }
     phase blast {
-        emit shock_ring(at: 1.25, repeat: 6, every: 0.4)
-        emit star_volley(at: 1.3, repeat: 4, every: 0.6)
+        emit(shock_ring, at: 1.25, repeat: 6, every: 0.4)
+        emit(star_volley, at: 1.3, repeat: 4, every: 0.6)
     }
 }
 ```
 
 ### `.dmk` Language Summary
-- **Typed `let` constants**: scalars (`let SPD = lerp(8.0, 12.0, 0.5)`), colors (`let CYAN = hsv(190.0, 0.85, 1.0)`), and 3D vectors (`let OFFSET = (0.5, 0.0, 0.0)`).
-- **Parameterized `shot name(p1, p2)`**: instantiate inline in `alt(...)` / `repeat ... :` or inherit via `shot child : parent(a, b) { ... }` (positional and named arguments supported).
+- **Typed `let` constants & lists**: scalars (`let SPD = lerp(8.0, 12.0, 0.5)`), colors (`let CYAN = hsv(190.0, 0.85, 1.0)`), 3D vectors (`(0.5, 0.0, 0.0)`), first-class `Sdf`/`Trajectory` values, and compile-time lists (`[a, b, ...spread]`, `list.rev` / `list.slice` / `list.range` / `list.fill` / `list.len`, `for item in list`).
+- **Parameterized `shot` & inline overrides**: declare reusable `shot name(p1, p2) { ... }` templates and derive variants inline with `base_shot { color: ..., scale: ... }`.
+- **Composable `behavior`**: separate dynamic triggers from static `shot` definitions, combine with `b1 + b2`, and attach with `shot_expr with b`.
+- **Relative module imports**: share common constants, SDFs, shots, and behaviors across patterns via `use { a, b } from "../lib/common"` or `use * from "../lib/common"`.
 - **SDF primitives**: `sphere(r)`, `beam(length: L, radius: R[, centered: true])`, `ring(r)`, `capsule((ax,ay,az), (bx,by,bz), radius: r)`.
 - **Spawn patterns**: `point`, `ring`, `fan` (centered on `+X`), `sphere`, `spiral`, `line`, `polygon`, `star`, `helix`, `grid`.
 - **Hit policies**: `hit: despawn` (default), `hit: pierce`, `hit: none`.
-- **Pattern orientation**: optional `pose: look` (default, full yaw+pitch), `pose: horizontal` (yaw only, pitch = 0), or `pose: world` (ignores caster yaw & pitch) inside `pattern { ... }`.
-- **Triggers**: `on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`, `on enter(tag_expr, radius) { ... }`, `on exit(...)`, `on wall_hit: reflect(restitution, max_bounces)`.
+- **Cast pose**: place `@pose(look)` (default, full yaw+pitch), `@pose(horizontal)` (yaw only, pitch = 0), or `@pose(world)` (fixed world orientation) directly above `main`.
+- **Triggers**: `on time(t)`, `on spell_time(t)`, `on spawn`, `on expire`, `on every(dt [, start:, count:])`, `on enter(tag_expr, radius)`, `on exit(...)`, and `on wall_hit { reflect(restitution, max_bounces) }` (actions: `speed_scale`, `set_speed`, `turn`, `accel`, `stop`, `color`, `emissive`, `homing`, `burst`, `kill`, `reset`).
 
 ---
 
-## 3. Bindings (`import asset / material / parameter / tag`)
+## 3. Bindings (`extern` & `main` Parameters)
 
 ### Built-in Assets (Pre-bound)
 
@@ -209,7 +226,7 @@ pattern master_spark_mini {
 
 ### Binding Custom Symbols on `KisekiPattern`
 
-When a `.dmk` file declares custom `import` symbols (such as `import tag { undead }`, `import anchor { boss_hand }`, or `import parameter { rank }`), bind them before calling `.register()`:
+When a `.dmk` file declares custom `extern` symbols (such as `extern { tag { undead } anchor { boss_hand } }`) or `main(rank = 0.5)` parameters, bind them before calling `.register()`:
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
@@ -229,7 +246,7 @@ Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 
 ### Custom 3D Meshes (`.obj`), 2D Textures & Shaders
 
-To register a custom Wavefront `.obj` bullet mesh (with optional `vt` UVs, automatically bound to `import asset { <symbol> }`), bind a 2D resource-pack texture, or register a custom resource-pack GLSL shader (compiled to SPIR-V by RenderPearl):
+To register a custom Wavefront `.obj` bullet mesh (with optional `vt` UVs, automatically bound to `extern { asset { <symbol> } }`), bind a 2D resource-pack texture, or register a custom resource-pack GLSL shader (compiled to SPIR-V by RenderPearl):
 
 ```java
 // Load a `.obj` mesh from `assets/mymod/models/kiseki/rose.obj` (or use `registerMeshObjSource` for inline strings):
@@ -274,14 +291,15 @@ Kiseki.registerCustomShader(
 
 ---
 
-## 5. Data-Pack Loading & `/reload` (`data/<namespace>/kiseki/patterns/`)
+## 5. Data-Pack Loading, Shared Libraries & `/reload`
 
-`.dmk` patterns follow standard Minecraft data-pack conventions and reload automatically on `/reload` (or `/kiseki reload`):
+`.dmk` patterns and shared library modules follow standard Minecraft data-pack conventions and reload automatically on `/reload` (or `/kiseki reload`):
 
-1. Place a file at `data/mymod/kiseki/patterns/my_attack.dmk` inside your mod resources or a world data pack.
-2. Run `/kiseki watch on` for automatic OS-native hot-reload on save, or run `/kiseki reload` (or vanilla `/reload`).
-3. Preview visually with `/kiseki preview mymod:my_attack`, inspect bindings with `/kiseki info mymod:my_attack`, or tune runtime settings with `/kiseki config`.
-4. To attach Java callbacks or cast a data-pack pattern from code, use `Kiseki.lookup("mymod:my_attack")`:
+1. Place playable patterns at `data/mymod/kiseki/patterns/my_attack.dmk` inside your mod resources or a world data pack.
+2. *(Optional)* Place reusable constants, palettes, SDFs, `shot`s, and `behavior`s under `data/mymod/kiseki/lib/common.dmk`, and import them from patterns with `use { orb_sdf, PALETTE } from "../lib/common"` (or `use * from "../lib/common"`). Libraries are preloaded before patterns and are not registered as castable spells.
+3. Run `/kiseki watch on` for automatic OS-native hot-reload on save (edits under `kiseki/lib/` also refresh dependent patterns), or run `/kiseki reload` (or vanilla `/reload`).
+4. Preview visually with `/kiseki preview mymod:my_attack`, inspect bindings with `/kiseki info mymod:my_attack`, or tune runtime settings with `/kiseki config`.
+5. To attach Java callbacks or cast a data-pack pattern from code, use `Kiseki.lookup("mymod:my_attack")`:
 
 ```java
 KisekiPattern external = Kiseki.lookup("mymod:my_attack")

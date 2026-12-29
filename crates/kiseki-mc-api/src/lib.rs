@@ -223,8 +223,9 @@ pub fn format_cli_overview() -> String {
             .collect::<Vec<_>>()
             .join("\u{00a7}8, ")
     };
+    let pkg_ver = env!("CARGO_PKG_VERSION");
     format!(
-        "\u{00a7}b\u{2726} kiseki \u{00a7}7v0.2.0 (MC {ver}) \u{00a7}8\u{2502} \u{00a7}7watch {watch_badge}\n\
+        "\u{00a7}b\u{2726} kiseki \u{00a7}7v{pkg_ver} (MC {ver}) \u{00a7}8\u{2502} \u{00a7}7watch {watch_badge}\n\
          \u{00a7}7  active \u{00a7}f{casts} cast(s) \u{00a7}8\u{00b7} \u{00a7}e{gpu_segs} \u{00a7}7gpu segs\n\
          \u{00a7}7  patterns ({}): {names}",
         list.len()

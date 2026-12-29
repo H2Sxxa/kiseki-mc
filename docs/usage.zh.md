@@ -27,7 +27,9 @@ import net.minecraft.world.level.Level;
 
 public final class FrostWandPatterns {
     private static final String FROST_BOLT_DMK = """
-        import asset { star_5 }
+        extern {
+            asset { star_5 }
+        }
 
         let ICE_CYAN = hsv(195.0, 0.80, 1.0)
 
@@ -44,8 +46,9 @@ public final class FrostWandPatterns {
             repeat 5 fan(spread: 36.0, radius: 0.6): alt(frost_star(16.0), frost_star(14.5))
         }
 
-        pattern frost_bolt {
-            emit frost_fan(at: 0.0)
+        @pose(look)
+        main {
+            emit(frost_fan, at: 0.0)
         }
         """;
 
@@ -97,12 +100,14 @@ long ownedId = FrostWandPatterns.FROST_BOLT.castAt(serverLevel, x, y, z, yawDeg,
 
 ## 2. 编写 `.dmk` 弹幕
 
-无论是单发子弹还是多阶段 Boss 攻击，都统一使用 `.dmk` `pattern` 定义。总时长由所有发射的起始时间与 `lifetime` 自动推导，无需声明 `duration`。
+无论是单发子弹还是多阶段 Boss 攻击，都统一使用 `.dmk` 模块与 `main` 入口块定义。总时长由所有发射的起始时间与 `lifetime` 自动推导，无需声明 `duration`。
 
 ### 单发弹幕示例
 
 ```dmk
-import asset { rice }
+extern {
+    asset { rice }
+}
 
 shot needle {
     trajectory: linear(24.0)
@@ -113,16 +118,19 @@ shot needle {
     asset: rice
 }
 
-pattern option_needle {
-    emit needle(at: 0.0)
+@pose(look)
+main {
+    emit(needle, at: 0.0)
 }
 ```
 
-### 多阶段弹幕示例（参数化 `shot`、光束与定时转向）
+### 多阶段弹幕示例（参数化 `shot`、光束与可组合 `behavior`）
 
 ```dmk
-import asset { beam_rainbow, energy_ring, star_5 }
-import tag { living, caster }
+extern {
+    asset { beam_rainbow, energy_ring, star_5 }
+    tag { living, caster }
+}
 
 let CYAN = hsv(190.0, 0.85, 1.0)
 let BEAM_LEN = 40.0
@@ -130,8 +138,7 @@ let BEAM_LEN = 40.0
 shot main_beam {
     trajectory: static()
     sdf: beam(length: BEAM_LEN, radius: 1.75)   // 沿 +X 方向的胶囊光束
-    lifetime: 5.0
-    envelope: (telegraph: 1.2, expand: 0.18, collapse: 0.35)
+    lifetime: envelope(5.0, telegraph: 1.2, expand: 0.18, collapse: 0.35)
     color: rgb(255, 250, 240)
     emissive: 3.6
     asset: beam_rainbow
@@ -147,45 +154,55 @@ shot shock_ring {
     hit: none                                   // 纯视觉，跳过碰撞
 }
 
+behavior sharp_turn {
+    on time(0.8) {
+        turn(yaw: 35.0, pitch: 5.0)             // 解析式转向
+        set_speed(14.0)
+    }
+}
+
 shot star(hue, spd) {
     trajectory: linear(spd)
     sdf: sphere(0.28)
     lifetime: 3.0
     color: hsv(hue, 0.85, 1.0)
     asset: star_5
-    on time(0.8) {
-        turn(yaw: 35.0, pitch: 5.0)             // 解析式转向
-        set_speed: 14.0
-    }
 }
 
 emitter star_volley {
-    repeat 7 fan(spread: 60.0, radius: 1.0): alt(star(48.0, 10.0), star(190.0, 11.5), star(320.0, 9.5))
+    repeat 7 fan(spread: 60.0, radius: 1.0): alt(
+        star(48.0, 10.0) with sharp_turn,
+        star(190.0, 11.5) with sharp_turn,
+        star(320.0, 9.5) with sharp_turn,
+    )
 }
 
-pattern master_spark_mini {
+@pose(look)
+main {
     phase charge {
-        emit main_beam(at: 0.0)
+        emit(main_beam, at: 0.0)
     }
     phase blast {
-        emit shock_ring(at: 1.25, repeat: 6, every: 0.4)
-        emit star_volley(at: 1.3, repeat: 4, every: 0.6)
+        emit(shock_ring, at: 1.25, repeat: 6, every: 0.4)
+        emit(star_volley, at: 1.3, repeat: 4, every: 0.6)
     }
 }
 ```
 
 ### `.dmk` 语法要点
-- **类型化 `let` 常量**：支持标量（`let SPD = lerp(8.0, 12.0, 0.5)`）、颜色（`let CYAN = hsv(190.0, 0.85, 1.0)`）与 3D 向量（`let OFFSET = (0.5, 0.0, 0.0)`）。
-- **参数化 `shot name(p1, p2)`**：支持在 `alt(...)` / `repeat ... :` 中内联传参，或通过 `shot child : parent(a, b) { ... }` 继承（支持位置参数与命名参数）。
+- **类型化 `let` 常量与列表**：支持标量（`let SPD = lerp(8.0, 12.0, 0.5)`）、颜色（`let CYAN = hsv(190.0, 0.85, 1.0)`）、3D 向量（`(0.5, 0.0, 0.0)`）、一等 `Sdf`/`Trajectory` 值，以及编译期列表（`[a, b, ...spread]`、`list.rev` / `list.slice` / `list.range` / `list.fill` / `list.len`、`for item in list`）。
+- **参数化 `shot` 与内联覆写**：通过 `shot name(p1, p2) { ... }` 定义参数化模板，并可直接用 `base_shot { color: ..., scale: ... }` 内联派生变体。
+- **可组合 `behavior`**：将动态触发器与静态 `shot` 解耦，支持 `b1 + b2` 组合与 `shot_expr with b` 附加。
+- **相对路径模块导入**：通过 `use { a, b } from "../lib/common"` 或 `use * from "../lib/common"` 跨文件复用常量、SDF、弹种与行为。
 - **SDF 原语**：`sphere(r)`、`beam(length: L, radius: R[, centered: true])`、`ring(r)`、`capsule((ax,ay,az), (bx,by,bz), radius: r)`。
 - **发射阵列**：`point`、`ring`、`fan`（默认沿 `+X` 居中）、`sphere`、`spiral`、`line`、`polygon`、`star`、`helix`、`grid`。
 - **碰撞策略**：`hit: despawn`（默认）、`hit: pierce`、`hit: none`。
-- **施放朝向策略**：在 `pattern { ... }` 内可选声明 `pose: look`（默认，跟随完整目光 yaw+pitch）、`pose: horizontal`（仅跟随水平 yaw，忽略抬头/低头 pitch）或 `pose: world`（固定世界水平朝向）。
-- **触发器**：`on time(t) { speed_scale, set_speed, turn(yaw, pitch), accel, color, emissive, homing(tag, speed), burst(emitter), kill, reset }`、`on enter(tag_expr, radius) { ... }`、`on exit(...)`、`on wall_hit: reflect(restitution, max_bounces)`。
+- **施放朝向策略**：在 `main` 上方标注 `@pose(look)`（默认，跟随完整目光 yaw+pitch）、`@pose(horizontal)`（仅跟随水平 yaw，忽略抬头/低头 pitch）或 `@pose(world)`（固定世界水平朝向）。
+- **触发器**：`on time(t)`、`on spell_time(t)`、`on spawn`、`on expire`、`on every(dt [, start:, count:])`、`on enter(tag_expr, radius)`、`on exit(...)`、`on wall_hit { reflect(restitution, max_bounces) }`（动作：`speed_scale`、`set_speed`、`turn`、`accel`、`stop`、`color`、`emissive`、`homing`、`burst`、`kill`、`reset`）。
 
 ---
 
-## 3. 自定义绑定（`import asset / material / parameter / tag`）
+## 3. 自定义绑定（`extern` 与 `main` 参数）
 
 ### 内置视觉资源（自动预绑定）
 
@@ -209,7 +226,7 @@ pattern master_spark_mini {
 
 ### 在 `KisekiPattern` 注册链中绑定自定义符号
 
-若 `.dmk` 声明了自定义 `import`（如 `import tag { undead }`、`import anchor { boss_hand }`、`import parameter { rank }`），可在 `.register()` 前链式绑定：
+若 `.dmk` 声明了自定义 `extern`（如 `extern { tag { undead } anchor { boss_hand } }`）或 `main(rank = 0.5)` 参数，可在 `.register()` 前链式绑定：
 
 ```java
 public static final KisekiPattern HOLY_SEEKER = Kiseki.pattern("mymod:holy_seeker", dmkSource)
@@ -229,7 +246,7 @@ Kiseki.attachAnchor(boss.level(), castId, "boss_hand", boss);
 
 ### 自定义 3D 网格（`.obj`）、2D 纹理贴图与自定义着色器
 
-可注册 Wavefront `.obj` 文本（支持 `vt` UV，自动绑定到 `import asset { <symbol> }`）、绑定资源包 2D PNG 纹理，或绑定自定义资源包着色器（由 MC 26.4 RenderPearl 自动编译为 SPIR-V）：
+可注册 Wavefront `.obj` 文本（支持 `vt` UV，自动绑定到 `extern { asset { <symbol> } }`）、绑定资源包 2D PNG 纹理，或绑定自定义资源包着色器（由 MC 26.4 RenderPearl 自动编译为 SPIR-V）：
 
 ```java
 // 从资源包 `assets/mymod/models/kiseki/rose.obj` 加载（内联字符串可用 `registerMeshObjSource`）：
@@ -274,14 +291,15 @@ Kiseki.registerCustomShader(
 
 ---
 
-## 5. 数据包加载与 `/reload`（`data/<namespace>/kiseki/patterns/`）
+## 5. 数据包加载、公共库与 `/reload`
 
-`.dmk` 弹幕遵循标准 Minecraft 数据包路径约定，随 `/reload`（或 `/kiseki reload`）自动重载：
+`.dmk` 弹幕与公共库模块遵循标准 Minecraft 数据包路径约定，随 `/reload`（或 `/kiseki reload`）自动重载：
 
-1. 将文件放入模组资源或存档数据包的 `data/mymod/kiseki/patterns/my_attack.dmk`；
-2. 游戏内执行 `/kiseki watch on` 开启系统原生文件监听自动热重载，或手动执行 `/kiseki reload`（及原版 `/reload`）；
-3. 使用 `/kiseki preview mymod:my_attack` 进行无害沙盒预览，`/kiseki info mymod:my_attack` 检查绑定契约，或用 `/kiseki config` 查看与调整运行时配置；
-4. 如需在 Java 中为数据包弹幕附加回调或调用，使用 `Kiseki.lookup("mymod:my_attack")`：
+1. 将可施放弹幕放入模组资源或存档数据包的 `data/mymod/kiseki/patterns/my_attack.dmk`；
+2. *（可选）* 将复用的常量、色板、SDF、`shot` 与 `behavior` 放入 `data/mymod/kiseki/lib/common.dmk`，在弹幕中通过 `use { orb_sdf, PALETTE } from "../lib/common"`（或 `use * from "../lib/common"`）导入。公共库会在弹幕之前预加载，且不会被注册为可施放弹幕；
+3. 游戏内执行 `/kiseki watch on` 开启系统原生文件监听自动热重载（修改 `kiseki/lib/` 时也会同步刷新依赖它的弹幕），或手动执行 `/kiseki reload`（及原版 `/reload`）；
+4. 使用 `/kiseki preview mymod:my_attack` 进行无害沙盒预览，`/kiseki info mymod:my_attack` 检查绑定契约，或用 `/kiseki config` 查看与调整运行时配置；
+5. 如需在 Java 中为数据包弹幕附加回调或调用，使用 `Kiseki.lookup("mymod:my_attack")`：
 
 ```java
 KisekiPattern external = Kiseki.lookup("mymod:my_attack")

@@ -287,7 +287,7 @@ impl KisekiResourceLoader {
             JInputStream::close(stream);
             let ns: String = Identifier::getNamespace(id);
             let path: String = Identifier::getPath(id);
-            let _ = kiseki_mc_api::native_register_datapack_lib(ns, path, bytes);
+            let _ok: bool = kiseki_mc_api::native_register_datapack_lib(ns, path, bytes);
         }
 
         // 2. Compile and register playable `.dmk` patterns under `data/<ns>/kiseki/patterns/`.
