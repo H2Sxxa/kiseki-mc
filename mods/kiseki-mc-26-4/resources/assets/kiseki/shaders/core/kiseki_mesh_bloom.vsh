@@ -97,7 +97,7 @@ void main() {
             return;
         }
         bloom_vis = smoothstep(0.0045, 0.011, ang);
-        float base_mult = (style > 0.15 && style < 0.38) ? 2.05 : 1.65;
+        float base_mult = (style > 0.15 && style < 0.38) ? 1.75 : 1.55;
         float close_clamp = 1.0 - smoothstep(0.22, 0.65, ang);
         float halo_mult = mix(1.18, base_mult, close_clamp);
 

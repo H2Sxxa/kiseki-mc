@@ -87,10 +87,10 @@ void main() {
         return;
     }
 
-    // Luminous Touhou magic bloom around all normal bullets (`orb_glow` wider & brighter,
-    // standard bullets rich colored halo without blowing out dense curtains into white soup).
-    float aura_power = (styleTag > 0.15 && styleTag < 0.38) ? 1.9 : 2.2;
-    float aura_gain = (styleTag > 0.15 && styleTag < 0.38) ? 0.72 : 0.50;
+    // Luminous Touhou magic bloom around all normal bullets (`orb_glow` softer pastel halo
+    // without blowing out dense curtains into blinding white soup).
+    float aura_power = (styleTag > 0.15 && styleTag < 0.38) ? 2.4 : 2.3;
+    float aura_gain = (styleTag > 0.15 && styleTag < 0.38) ? 0.44 : 0.42;
     float falloff = pow(facing, aura_power) * smoothstep(0.0, 0.24, facing);
     vec3 bloom_rgb = boost_vivid(vertexColor.rgb, aura_gain) * falloff * vis;
     if (max(bloom_rgb.r, max(bloom_rgb.g, bloom_rgb.b)) <= 0.002) {

@@ -66,8 +66,8 @@ void main() {
             core_rgb = mix(vec3(1.0), base_color, rim_tint * 0.16) * facet_sheen;
         }
     } else if (styleTag > 0.15 && styleTag < 0.38) {
-        // Luminous light orb (`orb_glow` / 光玉): softer pastel transition into outer aura.
-        core_rgb = mix(vec3(1.0), base_color, pow(1.0 - ndotv, 1.55) * 0.54);
+        // Luminous light orb (`orb_glow` / 光玉): gentle tinted center blending smoothly into outer aura.
+        core_rgb = mix(vec3(0.95), base_color, pow(1.0 - ndotv, 1.35) * 0.62);
     } else if (styleTag >= 0.38 && styleTag < 0.55) {
         // Amulet / Ofuda talisman card (`amulet`): bright paper center with colored rim accent.
         core_rgb = mix(vec3(1.0), base_color * 1.15, pow(1.0 - ndotv, 1.4) * 0.65);
