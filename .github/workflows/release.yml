@@ -145,6 +145,7 @@ jobs:
           fi
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "jar=kiseki-mc-26.4-${VERSION}-universal.jar" >> "$GITHUB_OUTPUT"
 
       - name: Build mocha CLI
@@ -162,6 +163,23 @@ jobs:
             --native macos-x86_64=../natives/native-macos-x86_64/libkiseki_mc_26_4.dylib \
             -o "dist/${{ steps.meta.outputs.jar }}"
 
+      - name: Pack example spell card packs
+        working-directory: kiseki-mc
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          for pack_dir in examples/packs/*/; do
+            [ -d "$pack_dir" ] || continue
+            pack_name="$(basename "$pack_dir")"
+            if [ -d "${pack_dir}datapack" ]; then
+              (cd "${pack_dir}datapack" && zip -r -9 "${OLDPWD}/dist/kiseki-pack-${pack_name}-${VERSION}-datapack.zip" .)
+            fi
+            if [ -d "${pack_dir}resourcepack" ]; then
+              (cd "${pack_dir}resourcepack" && zip -r -9 "${OLDPWD}/dist/kiseki-pack-${pack_name}-${VERSION}-resourcepack.zip" .)
+            fi
+          done
+          ls -lh dist/
+
       - name: Verify bundled natives & generate SHA256
         working-directory: kiseki-mc/dist
         run: |
@@ -175,7 +193,7 @@ jobs:
             "META-INF/natives/macos-x86_64/libkiseki_mc_26_4.dylib"; do
             unzip -l "$JAR" | grep -q "$entry" || { echo "Missing $entry"; exit 1; }
           done
-          sha256sum "$JAR" > SHA256SUMS.txt
+          sha256sum "$JAR" kiseki-pack-*.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload release artifact
@@ -194,4 +212,5 @@ jobs:
           generate_release_notes: true
           files: |
             kiseki-mc/dist/${{ steps.meta.outputs.jar }}
+            kiseki-mc/dist/kiseki-pack-*.zip
             kiseki-mc/dist/SHA256SUMS.txt

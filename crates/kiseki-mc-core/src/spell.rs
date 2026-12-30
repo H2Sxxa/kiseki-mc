@@ -223,13 +223,32 @@ impl SpellRegistry {
 
     /// Validates `.kir` bytecode atomically and registers it under `id` with optional `.dmk`
     /// source retained for parameterized casts (`import param`).
+    ///
+    /// If `id` is already registered with the same `dmk_source` and a local module resolver
+    /// (e.g., from a datapack reload prior to receiving `SyncPacket::RegisterSpell`), preserves
+    /// the existing `(dmk_path, resolver)` so relative `use ... from "../lib/..."` imports keep
+    /// resolving on subsequent casts.
     pub fn register_kir_with_source(
         &mut self,
         id: SpellId,
         kir_bytes: Vec<u8>,
         dmk_source: Option<&str>,
     ) -> Result<&SpellAsset, BridgeError> {
-        self.register_kir_with_module(id, kir_bytes, dmk_source, None, None)
+        let preserved = self.spells.get(&id).and_then(|existing| {
+            if existing.dmk_source.as_deref() == dmk_source
+                && existing.dmk_path.is_some()
+                && existing.resolver.is_some()
+            {
+                Some((existing.dmk_path.clone(), existing.resolver.clone()))
+            } else {
+                None
+            }
+        });
+        let (dmk_path, resolver) = match preserved {
+            Some((path, res)) => (path, res),
+            None => (None, None),
+        };
+        self.register_kir_with_module(id, kir_bytes, dmk_source, dmk_path.as_deref(), resolver)
     }
 
     fn register_kir_with_module(
