@@ -527,7 +527,7 @@ impl KisekiRenderBridge {
         let ct: ColorTargetState = ColorTargetState::new(blend);
         let _b7: RenderPipeline_Builder = RenderPipeline_Builder::withColorTargetState_1(b, ct);
         let ds: DepthStencilState =
-            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), false);
+            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), !entry.additive);
         let _b8: RenderPipeline_Builder = RenderPipeline_Builder::withDepthStencilState(b, ds);
         if entry.has_texture {
             let _b9: RenderPipeline_Builder =

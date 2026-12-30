@@ -7,7 +7,7 @@ use kiseki_core::{
     AdvancementConfig, AnchorId, BindingKind, EntityContact, EntitySnapshot, EntityVolume,
     EnvironmentField, HostBindings, HostEventKind, ProgramOrigin, ReplayLog, SimTime,
     SimulationWorld, TransitionReason, TriggerRule, UnitEvent, UnitId, Vec3, VoxelDelta,
-    VoxelEnvironmentSnapshot, WallBarrier, query_entity_contacts_direct,
+    VoxelEnvironmentSnapshot, WallBarrier, WallPolicy, query_entity_contacts_direct,
 };
 use kiseki_ir::{Aabb3, TimeInterval, TrajectoryPrimitive};
 
@@ -629,9 +629,10 @@ impl ServerScheduler {
             )?;
 
             for mut hit in raw_hits {
-                if cast
-                    .barrier
-                    .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
+                if !unit_collides_with_walls(world, hit.unit)
+                    || cast
+                        .barrier
+                        .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
                 {
                     let shot_name = world.unit_shot_name(hit.unit).to_string();
                     let velocity = world
@@ -823,9 +824,10 @@ impl ServerScheduler {
                 let raw_hits =
                     query_entity_contacts_direct(world, &rel_core, local_window, &advancement)?;
                 for mut hit in raw_hits {
-                    if cast
-                        .barrier
-                        .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
+                    if !unit_collides_with_walls(world, hit.unit)
+                        || cast
+                            .barrier
+                            .is_alive(world, &dim.env, hit.unit, hit.t_hit, &advancement)?
                     {
                         hit_pairs.insert((hit.unit.0, hit.entity_id));
                         let shot_name = world.unit_shot_name(hit.unit).to_string();
@@ -854,9 +856,10 @@ impl ServerScheduler {
                     if hit_pairs.contains(&pair) || cast.grazed_pairs.contains(&pair) {
                         continue;
                     }
-                    if cast
-                        .barrier
-                        .is_alive(world, &dim.env, g.unit, g.t_hit, &advancement)?
+                    if !unit_collides_with_walls(world, g.unit)
+                        || cast
+                            .barrier
+                            .is_alive(world, &dim.env, g.unit, g.t_hit, &advancement)?
                     {
                         cast.grazed_pairs.insert(pair);
                         let shot_name = world.unit_shot_name(g.unit).to_string();
@@ -918,7 +921,12 @@ impl ServerScheduler {
                 }
                 let uid = raw_idx as u32;
                 let unit = UnitId(uid);
-                // Units with `on wall_hit: reflect` are handled analytically by `step_triggers`.
+                // Only `wall: despawn` units report wall-despawn impacts (`wall: pass` passes
+                // through terrain on both client and server; `on wall_hit: reflect` is handled
+                // analytically by `step_triggers`).
+                if units.wall_policy[raw_idx] != WallPolicy::Despawn {
+                    continue;
+                }
                 if world
                     .unit_triggers(unit)
                     .iter()
@@ -1527,6 +1535,23 @@ fn build_cast_entity_snapshots(
         );
     }
     out
+}
+
+/// Returns `true` if `unit` interacts with solid terrain (`wall: despawn` or `on wall_hit`).
+///
+/// Default `wall: pass` shots skip server `WallBarrier` checks so server hit/graze detection
+/// stays 100% aligned with client rendering (no ghost bullets behind walls).
+#[inline]
+fn unit_collides_with_walls(world: &SimulationWorld, unit: UnitId) -> bool {
+    world
+        .units()
+        .wall_policy
+        .get(unit.0 as usize)
+        .is_some_and(|&p| p == WallPolicy::Despawn)
+        || world
+            .unit_triggers(unit)
+            .iter()
+            .any(|r| matches!(r, TriggerRule::WallReflect { .. }))
 }
 
 #[inline]

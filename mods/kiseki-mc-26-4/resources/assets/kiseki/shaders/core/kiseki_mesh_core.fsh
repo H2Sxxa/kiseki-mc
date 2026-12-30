@@ -88,10 +88,11 @@ void main() {
         core_rgb = mix(vec3(1.0), base_color * 1.25, pow(1.0 - ndotv, 3.0) * 0.45);
     }
 
-    float edge_aa = smoothstep(0.0, 0.22, ndotv);
-    float alpha = clamp(vertexColor.a * fog_factor * edge_aa, 0.0, 1.0);
-    if (alpha <= 0.004) {
+    // Solid opaque inner core (`depth_write = true`): never write depth on soft semi-transparent
+    // grazing pixels (`edge_aa < 1.0`), which would otherwise punch dark translucent cutouts into
+    // overlapping bullets behind this core. Smooth outer anti-aliasing is handled by `MESH_SHELL`.
+    if (ndotv < 0.14 || vertexColor.a < 0.5 || fog_factor <= 0.01) {
         discard;
     }
-    fragColor = vec4(core_rgb * alpha, alpha);
+    fragColor = vec4(core_rgb * fog_factor, 1.0);
 }

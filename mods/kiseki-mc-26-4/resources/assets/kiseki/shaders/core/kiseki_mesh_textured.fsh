@@ -15,7 +15,7 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     vec4 tex = texture(Sampler0, texCoord0);
     vec4 col = tex * vertexColor;
-    if (col.a < 0.01) {
+    if (col.a < 0.10) {
         discard;
     }
     float fog_factor = 1.0 - total_fog_value(
@@ -26,6 +26,10 @@ void main() {
         FogRenderDistanceStart,
         FogRenderDistanceEnd
     );
-    float out_a = col.a * fog_factor;
-    fragColor = vec4(col.rgb * out_a, out_a);
+    if (fog_factor <= 0.01) {
+        discard;
+    }
+    // Keep alpha unattenuated by fog so opaque custom sprites (e.g. `fake_lunar.png`) stay solid
+    // with `depth_write = true` and cleanly occlude distant MC clouds without turning see-through.
+    fragColor = vec4(col.rgb * fog_factor * col.a, col.a);
 }
