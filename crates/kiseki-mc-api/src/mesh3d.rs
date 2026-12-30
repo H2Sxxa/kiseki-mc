@@ -349,8 +349,14 @@ impl FramePackerScratch {
         ];
         let cam_up = [camera.up.x as f32, camera.up.y as f32, camera.up.z as f32];
         let lod_dist_sq = MESH_LOD_DISTANCE * MESH_LOD_DISTANCE;
+        // Angular-size LOD: downgrade tiny distant 3D bullets (`radius / dist < 0.0045`, ~6-8 px)
+        // to 2-triangle billboards while keeping large orbs/stars 3D across the full view range.
+        const MESH_MIN_ANGULAR_RADIUS_SQ: f32 = 0.0045 * 0.0045;
         let max_dist_sq = MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE;
         let sim_t_f32 = sim_time as f32;
+        let has_custom_atlas = !lib.custom_atlas_map.is_empty();
+        let has_custom_mat = !lib.custom_materials.is_empty();
+        let has_custom_pass = !lib.custom_pass_by_atlas.is_empty();
 
         let mut total_inst = 0usize;
         let mut total_bb = 0usize;
@@ -386,13 +392,24 @@ impl FramePackerScratch {
             .sqrt();
             let is_capsule = tube_r > 0.0 && half_len > 1e-4;
             let is_energy_ring = atlas_id == 4;
+            let approx_r = inst.pos_radius[3].max(0.14) * 1.15;
+            let custom_pass_id = if has_custom_pass {
+                lib.custom_pass_by_atlas.get(&atlas_id).copied()
+            } else {
+                None
+            };
+            let keep_3d = custom_pass_id.is_some()
+                || (dist_sq < lod_dist_sq
+                    && (approx_r * approx_r) >= dist_sq * MESH_MIN_ANGULAR_RADIUS_SQ);
 
             let mesh_slot: Option<(usize, bool)> = if is_energy_ring {
                 Some((MeshKind::Torus as usize, false))
             } else if is_capsule {
                 Some((MeshKind::Capsule as usize, true))
-            } else if dist_sq < lod_dist_sq {
-                if let Some(&(custom_slot, directional)) = lib.custom_atlas_map.get(&atlas_id) {
+            } else if keep_3d {
+                if has_custom_atlas
+                    && let Some(&(custom_slot, directional)) = lib.custom_atlas_map.get(&atlas_id)
+                {
                     Some((custom_slot, directional))
                 } else if let Some(kind) = MeshKind::from_atlas(atlas_id) {
                     Some((kind as usize, kind != MeshKind::Sphere))
@@ -407,7 +424,11 @@ impl FramePackerScratch {
             if let Some((slot_idx, is_directional)) = mesh_slot
                 && total_inst < MAX_INSTANCES
             {
-                let custom_mat = lib.custom_materials.get(&atlas_id).copied();
+                let custom_mat = if has_custom_mat {
+                    lib.custom_materials.get(&atlas_id).copied()
+                } else {
+                    None
+                };
                 let rec = if is_energy_ring {
                     let ring_r = if is_capsule {
                         tube_r.max(0.20)
@@ -509,7 +530,7 @@ impl FramePackerScratch {
                     )
                 };
 
-                if let Some(&pass_id) = lib.custom_pass_by_atlas.get(&atlas_id) {
+                if let Some(pass_id) = custom_pass_id {
                     self.per_custom
                         .entry((slot_idx, pass_id))
                         .or_default()
@@ -645,7 +666,7 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
     let mut ranges = vec![MeshIndexRange::default(); MeshKind::COUNT];
 
     ranges[MeshKind::Sphere as usize] = record_mesh(&mut indices, |idx| {
-        push_uv_sphere(&mut verts, idx, 24, 16);
+        push_uv_sphere(&mut verts, idx, 12, 8);
     });
     ranges[MeshKind::Star5 as usize] = record_mesh(&mut indices, |idx| {
         push_star5_3d(&mut verts, idx);
@@ -654,7 +675,7 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         push_cut_crystal(&mut verts, idx, 8, 0.62, 1.42, 1.42, 0.28);
     });
     ranges[MeshKind::Rice as usize] = record_mesh(&mut indices, |idx| {
-        push_smooth_spindle(&mut verts, idx, 16, 12, 0.48, 1.52, 1.08);
+        push_smooth_spindle(&mut verts, idx, 10, 8, 0.48, 1.52, 1.08);
     });
     ranges[MeshKind::Amulet as usize] = record_mesh(&mut indices, |idx| {
         push_beveled_amulet(&mut verts, idx, 0.58, 0.11, 0.98);
@@ -669,10 +690,10 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         push_crescent_3d(&mut verts, idx);
     });
     ranges[MeshKind::Torus as usize] = record_mesh(&mut indices, |idx| {
-        push_torus_3d(&mut verts, idx, 36, 14, 1.0, 0.085);
+        push_torus_3d(&mut verts, idx, 20, 8, 1.0, 0.085);
     });
     ranges[MeshKind::Capsule as usize] = record_mesh(&mut indices, |idx| {
-        push_capsule_3d(&mut verts, idx, 20, 6, 6);
+        push_capsule_3d(&mut verts, idx, 14, 4, 4);
     });
     ranges[MeshKind::Knife as usize] = record_mesh(&mut indices, |idx| {
         push_knife_3d(&mut verts, idx);
@@ -687,7 +708,7 @@ fn build_initial_mesh_library() -> DynamicMeshLibrary {
         push_kunai_3d(&mut verts, idx);
     });
     ranges[MeshKind::Oval as usize] = record_mesh(&mut indices, |idx| {
-        push_oval_3d(&mut verts, idx, 20, 14);
+        push_oval_3d(&mut verts, idx, 12, 8);
     });
     ranges[MeshKind::Quad as usize] = record_mesh(&mut indices, |idx| {
         let base = verts.len() as u32;
