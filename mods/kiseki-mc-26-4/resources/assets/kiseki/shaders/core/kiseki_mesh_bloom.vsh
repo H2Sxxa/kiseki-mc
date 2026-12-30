@@ -44,16 +44,22 @@ mat3 build_flight_basis(vec3 dir, float spin) {
 void main() {
     float style = InstMeta.z;
     float shell_scale = InstMeta.y;
+    float base_r = InstPosScale.w * shell_scale;
+    if (InstColor.a <= 0.004 || base_r <= 1e-4) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+    }
     vec3 world_offset;
     vec3 wn;
     vec4 bdata = vec4(0.5, 1.0, 0.0, 0.0);
+    float bloom_vis = 1.0;
 
     if (style >= 0.65) {
         // Wide volumetric bloom envelope around lasers & Master Spark
         mat3 basis = build_flight_basis(InstDirSpin.xyz, 0.0);
         float half_len = InstDirSpin.w;
         float bloom_mult = style > 0.88 ? 2.45 : (style < 0.74 ? 2.0 : 2.15);
-        float r = InstPosScale.w * shell_scale * bloom_mult;
+        float r = base_r * bloom_mult;
         float spine_z = clamp(LocalPos.z, -1.0, 1.0);
         float cap_z = LocalPos.z - spine_z;
         float along = clamp(0.5 * spine_z + 0.5, 0.0, 1.0);
@@ -81,10 +87,22 @@ void main() {
         float inside_bloom = cam_dist < (r * cam_flare * 1.04) ? 1.0 : 0.0;
         bdata = vec4(along, half_len, angle, inside_bloom);
     } else {
-        // Lush luminous magic halo around orbs, stars, crystals, butterflies, hearts & rings
+        // Angular-size adaptive bloom culling & close-up fill-rate clamp:
+        // - Cull sub-4px distant bullets before rasterization (zero bloom overdraw & no white-soup blowout).
+        // - Smoothly taper bloom expansion for point-blank giant orbs so single bullets never saturate fill-rate.
+        float cam_dist = length(InstPosScale.xyz);
+        float ang = base_r / max(cam_dist, 0.25);
+        if (ang < 0.0045) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+        }
+        bloom_vis = smoothstep(0.0045, 0.011, ang);
+        float base_mult = (style > 0.15 && style < 0.38) ? 2.05 : 1.65;
+        float close_clamp = 1.0 - smoothstep(0.22, 0.65, ang);
+        float halo_mult = mix(1.18, base_mult, close_clamp);
+
         mat3 basis = build_flight_basis(InstDirSpin.xyz, InstDirSpin.w);
-        float halo_mult = (style > 0.15 && style < 0.38) ? 2.05 : 1.65;
-        float r = InstPosScale.w * shell_scale * halo_mult;
+        float r = base_r * mix(1.0, halo_mult, bloom_vis);
         world_offset = basis * (LocalPos * r);
         wn = normalize(basis * LocalNormal);
     }
@@ -94,7 +112,7 @@ void main() {
     worldNormal = wn;
     float dist = length(world_rel);
     viewDir = dist > 1e-4 ? (-world_rel / dist) : vec3(0.0, 0.0, 1.0);
-    vertexColor = InstColor;
+    vertexColor = vec4(InstColor.rgb, InstColor.a * bloom_vis);
     styleTag = style;
     sphericalVertexDistance = fog_spherical_distance(world_rel);
     cylindricalVertexDistance = fog_cylindrical_distance(world_rel);

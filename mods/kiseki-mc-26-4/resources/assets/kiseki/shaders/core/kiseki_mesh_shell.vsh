@@ -44,6 +44,10 @@ mat3 build_flight_basis(vec3 dir, float spin) {
 void main() {
     float style = InstMeta.z;
     float shell_scale = InstMeta.y;
+    if (InstColor.a <= 0.004 || InstPosScale.w * shell_scale <= 1e-4) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+    }
     vec3 world_offset;
     vec3 wn;
     vec4 along_len = vec4(0.5, 1.0, 0.0, 0.0);

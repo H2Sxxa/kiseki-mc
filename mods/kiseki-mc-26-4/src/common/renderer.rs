@@ -543,6 +543,7 @@ impl KisekiRenderBridge {
         mesh_vfmt: VertexFormat,
         inst_vfmt: VertexFormat,
         blend: BlendFunction,
+        depth_write: bool,
     ) -> RenderPipeline {
         let snippet: RenderPipeline_Snippet = RenderPipelines::MATRICES_FOG_SNIPPET();
         let snippets: Array<RenderPipeline_Snippet> = Array::<RenderPipeline_Snippet>::new(1i32);
@@ -566,7 +567,7 @@ impl KisekiRenderBridge {
         let ct: ColorTargetState = ColorTargetState::new(blend);
         let _b7: RenderPipeline_Builder = RenderPipeline_Builder::withColorTargetState_1(b, ct);
         let ds: DepthStencilState =
-            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), false);
+            DepthStencilState::new_1(CompareOp::GREATER_THAN_OR_EQUAL(), depth_write);
         let _b8: RenderPipeline_Builder = RenderPipeline_Builder::withDepthStencilState(b, ds);
         let pipe: RenderPipeline = RenderPipeline_Builder::build(b);
         pipe
@@ -654,6 +655,7 @@ impl KisekiRenderBridge {
             mesh_vfmt,
             inst_vfmt,
             BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA(),
+            true,
         );
         let shell_p: RenderPipeline = Self::build_instanced_pipeline(
             "pipeline/kiseki_mesh_shell",
@@ -662,6 +664,7 @@ impl KisekiRenderBridge {
             mesh_vfmt,
             inst_vfmt,
             BlendFunction::TRANSLUCENT_PREMULTIPLIED_ALPHA(),
+            false,
         );
         let bloom_p: RenderPipeline = Self::build_instanced_pipeline(
             "pipeline/kiseki_mesh_bloom",
@@ -670,6 +673,7 @@ impl KisekiRenderBridge {
             mesh_vfmt,
             inst_vfmt,
             BlendFunction::ADDITIVE(),
+            false,
         );
         let bb_p: RenderPipeline = Self::build_billboard_pipeline();
         let bgl_b: BindGroupLayout_Builder = BindGroupLayout::builder();

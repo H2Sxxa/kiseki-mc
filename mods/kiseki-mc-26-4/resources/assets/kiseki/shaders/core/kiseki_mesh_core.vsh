@@ -44,25 +44,18 @@ mat3 build_flight_basis(vec3 dir, float spin) {
 void main() {
     float style = InstMeta.z;
     float core_scale = InstMeta.x;
-    vec3 world_offset;
-    vec3 wn;
+    float r = InstPosScale.w * core_scale;
 
-    if (style >= 0.65) {
-        // Volumetric 3D laser capsule: stretch spine independently of end hemispheres.
-        mat3 basis = build_flight_basis(InstDirSpin.xyz, 0.0);
-        float half_len = InstDirSpin.w;
-        float r = InstPosScale.w * core_scale;
-        float spine_z = clamp(LocalPos.z, -1.0, 1.0);
-        float cap_z = LocalPos.z - spine_z;
-        vec3 local_3d = vec3(LocalPos.x * r, LocalPos.y * r, spine_z * half_len + cap_z * r);
-        world_offset = basis * local_3d;
-        wn = normalize(basis * LocalNormal);
-    } else {
-        mat3 basis = build_flight_basis(InstDirSpin.xyz, InstDirSpin.w);
-        float r = InstPosScale.w * core_scale;
-        world_offset = basis * (LocalPos * r);
-        wn = normalize(basis * LocalNormal);
+    // Cull volumetric lasers (rendered purely in shell/bloom passes) and invisible/zero-scale
+    // instances in clip space before rasterization to eliminate wasted Core fragments.
+    if (style >= 0.65 || InstColor.a <= 0.004 || r <= 1e-4) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
     }
+
+    mat3 basis = build_flight_basis(InstDirSpin.xyz, InstDirSpin.w);
+    vec3 world_offset = basis * (LocalPos * r);
+    vec3 wn = normalize(basis * LocalNormal);
 
     vec3 world_rel = InstPosScale.xyz + world_offset;
     gl_Position = ProjMat * ModelViewMat * vec4(world_rel, 1.0);

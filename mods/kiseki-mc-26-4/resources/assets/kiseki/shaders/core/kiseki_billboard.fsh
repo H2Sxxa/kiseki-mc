@@ -127,7 +127,12 @@ void main() {
     float halo = 0.0;
     float white_hot = 0.0;
 
-    if (atlas == 2) {
+    // Distance-adaptive fast path: skip expensive per-pixel SDF & trig rotation for tiny distant billboards.
+    if (sphericalVertexDistance > 48.0) {
+        core = smoothstep(0.75, 0.50, r2);
+        white_hot = smoothstep(0.30, 0.10, r2);
+        halo = (1.0 - r2) * 0.42;
+    } else if (atlas == 2) {
         vec2 p = rotate2d(localUv, sim_time * 2.4);
         float d = sd_star5(p, 0.76, 0.44);
         core = smoothstep(0.06, -0.04, d);
